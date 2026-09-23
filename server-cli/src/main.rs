@@ -19,7 +19,8 @@ mod tuilog;
 mod web;
 use crate::{
     cli::{
-        Admin, ArgvApp, ArgvCommand, BenchParams, Message, MessageReturn, SharedCommand, Shutdown,
+        Admin, ArgvApp, ArgvCommand, BenchParams, Message, MessageReturn, PlayerEntry,
+        SharedCommand, Shutdown,
     },
     settings::Settings,
     shutdown_coordinator::ShutdownCoordinator,
@@ -30,11 +31,14 @@ use common::{
     clock::Clock,
     comp::{ChatType, Player},
     consts::MIN_RECOMMENDED_TOKIO_THREADS,
+    uid::Uid,
 };
 use common_base::span;
 use core::sync::atomic::{AtomicUsize, Ordering};
 use rand::distr::SampleString;
-use server::{Event, Input, Server, persistence::DatabaseSettings, settings::Protocol};
+use server::{
+    Event, Input, Server, client::Client, persistence::DatabaseSettings, settings::Protocol,
+};
 use std::{
     io,
     sync::{Arc, atomic::AtomicBool},
@@ -380,12 +384,22 @@ fn server_loop(
                     server.disconnect_all_clients();
                 },
                 Message::ListPlayers => {
-                    let players: Vec<String> = server
-                        .state()
-                        .ecs()
-                        .read_storage::<Player>()
+                    let ecs = server.state().ecs();
+                    let players: Vec<PlayerEntry> = (
+                        &ecs.read_storage::<Client>(),
+                        &ecs.read_storage::<Uid>(),
+                        &ecs.read_storage::<Player>(),
+                    )
                         .join()
-                        .map(|p| p.alias.clone())
+                        .map(|(client, uid, player)| PlayerEntry {
+                            uid: uid.0.get(),
+                            alias: player.alias.clone(),
+                            pid: client
+                                .participant
+                                .as_ref()
+                                .map(|p| p.remote_pid().to_string())
+                                .unwrap_or_default(),
+                        })
                         .collect();
                     let _ = response.send(MessageReturn::Players(players));
                 },

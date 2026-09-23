@@ -4,6 +4,7 @@
 
 use clap::{Parser, builder::ValueParser};
 use common::comp;
+use serde::{Deserialize, Serialize};
 use server::persistence::SqlLogMode;
 use std::{str::FromStr, sync::mpsc::Sender};
 use tracing::error;
@@ -88,9 +89,16 @@ pub enum Message {
     },
 }
 
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct PlayerEntry {
+    pub uid: u64,
+    pub alias: String,
+    pub pid: String,
+}
+
 #[derive(Debug, Clone)]
 pub enum MessageReturn {
-    Players(Vec<String>),
+    Players(Vec<PlayerEntry>),
     Logs(Vec<String>),
 }
 

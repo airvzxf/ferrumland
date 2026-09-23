@@ -47,12 +47,14 @@ async function sendGlobalMsg() {
 async function update_players() {
     const players_response = await fetch("/ui_api/v1/players");
     const players = await players_response.json();
+    const current_uids = new Set(players.map(p => String(p.uid)));
+    const players_list = document.getElementById("players_list");
 
     // remove no longer existing childs
-    var players_list = document.getElementById("players_list");
-    for (var i = players_list.children.length-1; i >= 0; i--) {
-      if (!players.includes(players_list.children[i].innerText)) {
-        console.log("remove player: " + players_list.children[i].innerText);
+    for (let i = players_list.children.length-1; i >= 0; i--) {
+      const child_uid = players_list.children[i].getAttribute("data-uid");
+      if (!current_uids.has(child_uid)) {
+        console.log("remove player: " + child_uid);
         players_list.removeChild(players_list.children[i]);
         i--;
       }
@@ -60,17 +62,20 @@ async function update_players() {
 
     // add non-existing elements
     addloop: for (const player of players) {
-      for (var i = 0; i < players_list.children.length; i++) {
-        if (players_list.children[i].innerText == player) {
+      const uid_str = String(player.uid);
+      for (let i = 0; i < players_list.children.length; i++) {
+        if (players_list.children[i].getAttribute("data-uid") === uid_str) {
           continue addloop;
         }
       }
 
-      var li = document.createElement("li");
-      li.appendChild(document.createTextNode(player));
+      const display_text = `${player.uid} | ${player.alias} [${player.pid}]`;
+      const li = document.createElement("li")
+      li.setAttribute("data-uid", uid_str);
+      li.appendChild(document.createTextNode(display_text));
       players_list.appendChild(li);
 
-      console.log("added player: " + player);
+      console.log("added player: " + display_text);
     }
 }
 
