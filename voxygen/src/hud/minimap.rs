@@ -714,7 +714,8 @@ impl Widget for MiniMap<'_> {
                 .client
                 .markers()
                 .chain(self.extra_markers.iter().map(|em| &em.marker))
-                .chain(quest_markers.iter())
+                .map(|m| (m, None))
+                .chain(quest_markers.iter().map(|(m, icon)| (m, Some(*icon))))
                 .collect::<Vec<_>>();
 
             // Map icons
@@ -762,7 +763,8 @@ impl Widget for MiniMap<'_> {
                 }
             };
 
-            for (i, marker) in markers.iter().enumerate() {
+            for (i, &(marker, quest_icon)) in markers.iter().enumerate() {
+                let quest_img = quest_icon.map(|icon| icon.img(self.imgs));
                 let rpos =
                     match wpos_to_rpos(marker.wpos, marker.flags.contains(MarkerFlags::IS_QUEST)) {
                         Some(rpos) => rpos,
@@ -818,7 +820,7 @@ impl Widget for MiniMap<'_> {
                     _ => Color::Rgba(1.0, 1.0, 1.0, 0.0),
                 }))
                 .set(state.ids.mmap_site_icons_bgs[i], ui);
-                Image::new(match &marker.kind {
+                Image::new(quest_img.unwrap_or(match &marker.kind {
                     MarkerKind::Unknown => self.imgs.mmap_unknown,
                     MarkerKind::Town => self.imgs.mmap_site_town,
                     MarkerKind::ChapelSite => self.imgs.mmap_site_sea_chapel,
@@ -837,7 +839,7 @@ impl Widget for MiniMap<'_> {
                     MarkerKind::DwarvenMine => self.imgs.mmap_site_mine,
                     MarkerKind::VampireCastle => self.imgs.mmap_site_vampire_castle,
                     MarkerKind::Character => self.imgs.mmap_character,
-                })
+                }))
                 .middle_of(state.ids.mmap_site_icons_bgs[i])
                 .w_h(20.0, 20.0)
                 .color(Some(

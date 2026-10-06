@@ -1,14 +1,43 @@
-use super::map::ExtraMarker;
+use super::{img_ids::Imgs, map::ExtraMarker};
 use common::{
     comp::Content,
     map::Marker,
-    quest_log::{QuestLogDiff, QuestSummary},
+    quest_log::{QuestLogDiff, QuestStatus, QuestSummary, QuestSummaryKind},
     rtsim::QuestId,
     terrain::TerrainChunkSize,
     vol::RectVolSize,
 };
+use conrod_core::image;
 use hashbrown::HashSet;
 use vek::Vec2;
+
+#[derive(Copy, Clone, Debug, PartialEq, Eq)]
+pub enum QuestIcon {
+    Slay,
+    Escort,
+    Courier,
+    Claim,
+}
+
+impl QuestIcon {
+    pub fn of(quest: &QuestSummary) -> Self {
+        match (quest.status, &quest.kind) {
+            (QuestStatus::ReadyToClaim, _) => Self::Claim,
+            (_, QuestSummaryKind::Slay { .. }) => Self::Slay,
+            (_, QuestSummaryKind::Escort { .. }) => Self::Escort,
+            (_, QuestSummaryKind::Courier { .. }) => Self::Courier,
+        }
+    }
+
+    pub fn img(self, imgs: &Imgs) -> image::Id {
+        match self {
+            Self::Slay => imgs.chat_kill_small,
+            Self::Escort => imgs.chat_faction_small,
+            Self::Courier => imgs.chat_say_small,
+            Self::Claim => imgs.quest_ico,
+        }
+    }
+}
 
 #[derive(Debug, Default)]
 pub struct QuestTracking {
@@ -29,10 +58,13 @@ impl QuestTracking {
     }
 }
 
-pub fn tracked_markers(log: &[QuestSummary], tracking: &QuestTracking) -> Vec<Marker> {
+pub fn tracked_markers(log: &[QuestSummary], tracking: &QuestTracking) -> Vec<(Marker, QuestIcon)> {
     log.iter()
         .filter(|q| tracking.is_tracked(q.id))
-        .flat_map(QuestSummary::markers)
+        .flat_map(|q| {
+            let icon = QuestIcon::of(q);
+            q.markers().into_iter().map(move |m| (m, icon))
+        })
         .collect()
 }
 

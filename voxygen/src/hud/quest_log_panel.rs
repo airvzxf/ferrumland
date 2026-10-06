@@ -1,10 +1,14 @@
-use super::{TEXT_COLOR, img_ids::Imgs, quest_log::QuestTracking};
+use super::{
+    TEXT_COLOR,
+    img_ids::Imgs,
+    quest_log::{QuestIcon, QuestTracking},
+};
 use crate::ui::fonts::Fonts;
 use client::Client;
 use common::{quest_log::QuestStatus, resources::Time, rtsim::QuestId};
 use conrod_core::{
     Color, Colorable, Positionable, Sizeable, Widget, WidgetCommon, color,
-    widget::{self, Button, Rectangle, Scrollbar, Text},
+    widget::{self, Button, Image, Rectangle, Scrollbar, Text},
     widget_ids,
 };
 use i18n::Localization;
@@ -17,6 +21,7 @@ widget_ids! {
         empty_text,
         rows[],
         checkboxes[],
+        icons[],
         titles[],
         center_btns[],
         details[],
@@ -122,6 +127,7 @@ impl Widget for QuestLogPanel<'_> {
             let id_gen = &mut ui.widget_id_generator();
             s.ids.rows.resize(log.len(), id_gen);
             s.ids.checkboxes.resize(log.len(), id_gen);
+            s.ids.icons.resize(log.len(), id_gen);
             s.ids.titles.resize(log.len(), id_gen);
             s.ids.center_btns.resize(log.len(), id_gen);
             if s.ids.details.len() < detail_lines.len() {
@@ -179,10 +185,17 @@ impl Widget for QuestLogPanel<'_> {
                 events.push(Event::CenterOn(wpos));
             }
 
-            Text::new(&self.i18n.get_content(&quest.title()))
-                .right_from(state.ids.checkboxes[i], 6.0)
+            Image::new(QuestIcon::of(quest).img(self.imgs))
+                .w_h(16.0, 16.0)
+                .right_from(state.ids.checkboxes[i], 5.0)
                 .align_middle_y_of(state.ids.rows[i])
-                .w(width - 70.0)
+                .graphics_for(state.ids.rows[i])
+                .set(state.ids.icons[i], ui);
+
+            Text::new(&self.i18n.get_content(&quest.title()))
+                .right_from(state.ids.icons[i], 5.0)
+                .align_middle_y_of(state.ids.rows[i])
+                .w(width - 90.0)
                 .wrap_by_word()
                 .graphics_for(state.ids.rows[i])
                 .font_id(self.fonts.cyri.conrod_id)

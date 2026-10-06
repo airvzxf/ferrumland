@@ -77,8 +77,8 @@ fn only_tracked_quests_produce_markers() {
     t.toggle(QuestId(1));
     let markers = tracked_markers(&log, &t);
     assert_eq!(markers.len(), 1);
-    assert_eq!(markers[0].wpos, Vec2::new(200.0, 0.0));
-    assert!(markers[0].flags.contains(MarkerFlags::IS_QUEST));
+    assert_eq!(markers[0].0.wpos, Vec2::new(200.0, 0.0));
+    assert!(markers[0].0.flags.contains(MarkerFlags::IS_QUEST));
 }
 
 // Stale upstream markers
@@ -183,4 +183,38 @@ fn map_centre_lands_on_the_target() {
             .reduce_partial_max()
             < 0.01
     );
+}
+
+// Quest icons
+
+#[test]
+fn icon_follows_the_quest_kind() {
+    let mut q = quest(1, QuestStatus::Active, vec![]);
+    assert_eq!(QuestIcon::of(&q), QuestIcon::Slay);
+    q.kind = QuestSummaryKind::Escort { destination: None };
+    assert_eq!(QuestIcon::of(&q), QuestIcon::Escort);
+    q.kind = QuestSummaryKind::Courier {
+        recipient_name: None,
+        destination: None,
+    };
+    assert_eq!(QuestIcon::of(&q), QuestIcon::Courier);
+}
+
+#[test]
+fn ready_to_claim_wins_over_the_kind() {
+    let q = quest(1, QuestStatus::ReadyToClaim, vec![]);
+    assert_eq!(QuestIcon::of(&q), QuestIcon::Claim);
+}
+
+#[test]
+fn every_marker_carries_its_quest_icon() {
+    let log = vec![
+        quest(1, QuestStatus::Active, vec![at(100), at(150)]),
+        quest(2, QuestStatus::ReadyToClaim, vec![at(200)]),
+    ];
+    let icons = tracked_markers(&log, &QuestTracking::default())
+        .into_iter()
+        .map(|(_, icon)| icon)
+        .collect::<Vec<_>>();
+    assert_eq!(icons, [QuestIcon::Slay, QuestIcon::Slay, QuestIcon::Claim]);
 }
