@@ -19,6 +19,7 @@ widget_ids! {
         bg,
         scrollbar,
         empty_text,
+        bottom_pad,
         rows[],
         checkboxes[],
         icons[],
@@ -221,6 +222,14 @@ impl Widget for QuestLogPanel<'_> {
                     last = Some(state.ids.details[j]);
                 }
             }
+        }
+
+        // Keeps the last line clear of the scroll area's bottom edge.
+        if let Some(last) = last {
+            Rectangle::fill_with([1.0, 8.0], color::TRANSPARENT)
+                .parent(state.ids.bg)
+                .down_from(last, 0.0)
+                .set(state.ids.bottom_pad, ui);
         }
 
         if let Some(id) = clicked {
