@@ -1,8 +1,11 @@
-use super::{img_ids::Imgs, map::ExtraMarker};
+use super::{img_ids::Imgs, item_imgs::ItemImgs, map::ExtraMarker};
+use client::Client;
 use common::{
-    comp::Content,
+    comp::{Content, ItemKey, item::ItemDefinitionIdOwned},
     map::Marker,
-    quest_log::{QuestLogDiff, QuestStatus, QuestSummary, QuestSummaryKind},
+    quest_log::{
+        CourierTask, QuestItem, QuestLogDiff, QuestStatus, QuestSummary, QuestSummaryKind,
+    },
     rtsim::QuestId,
     terrain::TerrainChunkSize,
     vol::RectVolSize,
@@ -17,7 +20,8 @@ pub const READY_COLOR: Color = Color::Rgba(0.3, 1.0, 0.85, 1.0);
 pub enum QuestIcon {
     Slay,
     Escort,
-    Courier,
+    Message,
+    Item(QuestItem),
     Claim,
 }
 
@@ -27,18 +31,56 @@ impl QuestIcon {
             (QuestStatus::ReadyToClaim, _) => Self::Claim,
             (_, QuestSummaryKind::Slay { .. }) => Self::Slay,
             (_, QuestSummaryKind::Escort { .. }) => Self::Escort,
-            (_, QuestSummaryKind::Courier { .. }) => Self::Courier,
+            (_, QuestSummaryKind::Courier { task, .. }) => match task {
+                CourierTask::Message => Self::Message,
+                CourierTask::Deliver(item) | CourierTask::Fetch(item) => Self::Item(*item),
+            },
         }
     }
 
-    pub fn img(self, imgs: &Imgs) -> image::Id {
+    pub fn img(self, imgs: &Imgs, item_imgs: &ItemImgs) -> image::Id {
         match self {
             Self::Slay => imgs.chat_kill_small,
             Self::Escort => imgs.chat_faction_small,
-            Self::Courier => imgs.chat_say_small,
+            Self::Message => imgs.chat_say_small,
+            Self::Item(item) => {
+                item_imgs.img_ids_or_not_found_img(ItemKey::Simple(item.item_id().to_string()))[0]
+            },
             Self::Claim => imgs.quest_ico,
         }
     }
+}
+
+/// What the map, minimap and tracker need besides the client.
+#[derive(Copy, Clone)]
+pub struct QuestUi<'a> {
+    pub tracking: &'a QuestTracking,
+    pub item_imgs: &'a ItemImgs,
+}
+
+impl QuestUi<'_> {
+    pub fn markers(&self, client: &Client) -> Vec<(Marker, QuestIcon)> {
+        tracked_markers(client.quest_log(), self.tracking, &held_items(client))
+    }
+
+    pub fn img(&self, icon: QuestIcon, imgs: &Imgs) -> image::Id { icon.img(imgs, self.item_imgs) }
+}
+
+/// Quest items in the player's inventory.
+pub fn held_items(client: &Client) -> Vec<QuestItem> {
+    let inventories = client.inventories();
+    let Some(inv) = inventories.get(client.entity()) else {
+        return Vec::new();
+    };
+    QuestItem::ALL
+        .into_iter()
+        .filter(|item| {
+            inv.get_slot_of_item_by_def_id(&ItemDefinitionIdOwned::Simple(
+                item.item_id().to_string(),
+            ))
+            .is_some()
+        })
+        .collect()
 }
 
 #[derive(Debug, Default)]
@@ -60,12 +102,16 @@ impl QuestTracking {
     }
 }
 
-pub fn tracked_markers(log: &[QuestSummary], tracking: &QuestTracking) -> Vec<(Marker, QuestIcon)> {
+pub fn tracked_markers(
+    log: &[QuestSummary],
+    tracking: &QuestTracking,
+    held: &[QuestItem],
+) -> Vec<(Marker, QuestIcon)> {
     log.iter()
         .filter(|q| tracking.is_tracked(q.id))
         .flat_map(|q| {
             let icon = QuestIcon::of(q);
-            q.markers().into_iter().map(move |m| (m, icon))
+            q.markers(held).into_iter().map(move |m| (m, icon))
         })
         .collect()
 }
@@ -73,7 +119,7 @@ pub fn tracked_markers(log: &[QuestSummary], tracking: &QuestTracking) -> Vec<(M
 pub fn remove_superseded_markers(extra_markers: &mut Vec<ExtraMarker>, log: &[QuestSummary]) {
     let current = log
         .iter()
-        .flat_map(QuestSummary::markers)
+        .flat_map(QuestSummary::all_markers)
         .collect::<Vec<_>>();
     extra_markers.retain(|em| !current.iter().any(|m| m.is_same(&em.marker)));
 }
@@ -116,6 +162,7 @@ pub struct Tracker<'a> {
 pub fn tracker<'a>(
     log: &'a [QuestSummary],
     tracking: &QuestTracking,
+    held: &[QuestItem],
     player: Vec2<f32>,
     yaw: f32,
 ) -> Tracker<'a> {
@@ -123,7 +170,7 @@ pub fn tracker<'a>(
         .iter()
         .filter(|q| tracking.is_tracked(q.id))
         .map(|quest| {
-            let target = quest.focus().map(|p| p.as_::<f32>());
+            let target = quest.focus(held).map(|p| p.as_::<f32>());
             TrackerRow {
                 quest,
                 icon: QuestIcon::of(quest),

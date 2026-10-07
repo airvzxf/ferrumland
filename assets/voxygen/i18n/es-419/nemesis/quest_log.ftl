@@ -3,7 +3,12 @@
 ## Títulos
 quest-title-slay = Matar: { $target }
 quest-title-escort = Escoltar a { $name } hasta { $place }
-quest-title-courier = Entregar a { $name }
+quest-title-message = Llevar un mensaje a { $name }
+quest-title-deliver = Llevar { $item } a { $name }
+quest-title-fetch = Conseguir { $item } para { $name }
+quest-item-gnarling_carving = una Talla de Gnarling
+quest-item-legoom_leaf = una Hoja de Legoom
+quest-phase-take_item = Ya tienes { $item }: llévasela a { $name }.
 quest-unknown-name = alguien
 quest-unknown-place = algún lugar
 

@@ -1,7 +1,7 @@
 use super::{
     TEXT_COLOR,
     img_ids::Imgs,
-    quest_log::{self, QuestTracking, READY_COLOR},
+    quest_log::{self, QuestUi, READY_COLOR},
 };
 use crate::ui::fonts::Fonts;
 use client::Client;
@@ -32,7 +32,7 @@ pub struct QuestTracker<'a> {
     imgs: &'a Imgs,
     fonts: &'a Fonts,
     i18n: &'a Localization,
-    tracking: &'a QuestTracking,
+    quest: QuestUi<'a>,
     yaw: f32,
     #[conrod(common_builder)]
     common: widget::CommonBuilder,
@@ -44,7 +44,7 @@ impl<'a> QuestTracker<'a> {
         imgs: &'a Imgs,
         fonts: &'a Fonts,
         i18n: &'a Localization,
-        tracking: &'a QuestTracking,
+        quest: QuestUi<'a>,
         yaw: f32,
     ) -> Self {
         Self {
@@ -52,7 +52,7 @@ impl<'a> QuestTracker<'a> {
             imgs,
             fonts,
             i18n,
-            tracking,
+            quest,
             yaw,
             common: widget::CommonBuilder::default(),
         }
@@ -88,7 +88,8 @@ impl Widget for QuestTracker<'_> {
         };
         let tracker = quest_log::tracker(
             self.client.quest_log(),
-            self.tracking,
+            self.quest.tracking,
+            &quest_log::held_items(self.client),
             player.xy(),
             self.yaw,
         );
@@ -122,7 +123,7 @@ impl Widget for QuestTracker<'_> {
         for (i, row) in tracker.rows.iter().enumerate() {
             let top = PAD + i as f64 * ROW_H;
 
-            Image::new(row.icon.img(self.imgs))
+            Image::new(self.quest.img(row.icon, self.imgs))
                 .w_h(ICON, ICON)
                 .top_left_with_margins_on(state.bg, top + (ROW_H - ICON) / 2.0, PAD)
                 .set(state.icons[i], ui);

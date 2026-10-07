@@ -421,7 +421,7 @@ pub struct MiniMap<'a> {
     location_markers: &'a MapMarkers,
     voxel_minimap: &'a VoxelMinimap,
     extra_markers: &'a [super::map::ExtraMarker],
-    quest_tracking: &'a super::quest_log::QuestTracking,
+    quest: super::quest_log::QuestUi<'a>,
 }
 
 impl<'a> MiniMap<'a> {
@@ -437,7 +437,7 @@ impl<'a> MiniMap<'a> {
         location_markers: &'a MapMarkers,
         voxel_minimap: &'a VoxelMinimap,
         extra_markers: &'a [super::map::ExtraMarker],
-        quest_tracking: &'a super::quest_log::QuestTracking,
+        quest: super::quest_log::QuestUi<'a>,
     ) -> Self {
         Self {
             client,
@@ -452,7 +452,7 @@ impl<'a> MiniMap<'a> {
             location_markers,
             voxel_minimap,
             extra_markers,
-            quest_tracking,
+            quest,
         }
     }
 }
@@ -708,8 +708,7 @@ impl Widget for MiniMap<'_> {
                     .set(state.ids.voxel_minimap, ui);
             }
 
-            let quest_markers =
-                super::quest_log::tracked_markers(self.client.quest_log(), self.quest_tracking);
+            let quest_markers = self.quest.markers(self.client);
             let markers = self
                 .client
                 .markers()
@@ -764,7 +763,7 @@ impl Widget for MiniMap<'_> {
             };
 
             for (i, &(marker, quest_icon)) in markers.iter().enumerate() {
-                let quest_img = quest_icon.map(|icon| icon.img(self.imgs));
+                let quest_img = quest_icon.map(|icon| self.quest.img(icon, self.imgs));
                 let rpos =
                     match wpos_to_rpos(marker.wpos, marker.flags.contains(MarkerFlags::IS_QUEST)) {
                         Some(rpos) => rpos,

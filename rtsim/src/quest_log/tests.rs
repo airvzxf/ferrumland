@@ -2,7 +2,7 @@ use super::*;
 use crate::data::{
     Actor, Site,
     actor::SimulationMode,
-    quest::{CourierQuest, CourierQuestInstance, Quest},
+    quest::{CourierQuest, CourierQuestInstance, Payload, Quest, Recipient},
 };
 use common::{
     character::CharacterId,
@@ -259,6 +259,7 @@ fn courier_points_at_the_recipient() {
     w.add(Quest::courier(recipient, instance).with_deposit(ItemResource::Coin, 250.0));
     let q = &w.log()[0];
     assert_eq!(q.kind, QuestSummaryKind::Courier {
+        task: CourierTask::Message,
         recipient_name: w.actors.get(recipient).unwrap().get_name(),
         destination: None,
     });
@@ -286,4 +287,66 @@ fn courier_spot_comes_first_in_world_coordinates() {
         actor: None,
     });
     assert_eq!(points[1].kind, QuestPointKind::Recipient);
+}
+
+fn task_of(kind: CourierQuest) -> CourierTask {
+    let mut w = World::new();
+    let recipient = w.npc(5, Vec2::new(900.0, 900.0), human(), Role::Civilised(None));
+    let instance = CourierQuestInstance {
+        kind,
+        ..courier(&w, recipient, None)
+    };
+    w.add(Quest::courier(recipient, instance));
+    match w.log()[0].kind {
+        QuestSummaryKind::Courier { task, .. } => task,
+        ref other => panic!("expected a courier quest, got {other:?}"),
+    }
+}
+
+#[test]
+fn courier_variants_become_tasks() {
+    use common::quest_log::QuestItem::*;
+    assert_eq!(task_of(CourierQuest::Message), CourierTask::Message);
+    for (payload, item) in [
+        (Payload::GnarlingCarving, GnarlingCarving),
+        (Payload::LegoomLeaf, LegoomLeaf),
+    ] {
+        assert_eq!(
+            task_of(CourierQuest::Deliver {
+                payload,
+                recipient: Recipient::Other,
+            }),
+            CourierTask::Deliver(item)
+        );
+        assert_eq!(
+            task_of(CourierQuest::Deliver {
+                payload,
+                recipient: Recipient::Giver,
+            }),
+            CourierTask::Fetch(item)
+        );
+    }
+}
+
+#[test]
+fn quest_items_match_the_items_rtsim_asks_for() {
+    for payload in [Payload::GnarlingCarving, Payload::LegoomLeaf] {
+        let kind = CourierQuest::Deliver {
+            payload,
+            recipient: Recipient::Giver,
+        };
+        let w = World::new();
+        let required = CourierQuestInstance {
+            kind,
+            ..courier(&w, w.giver, None)
+        }
+        .get_required_items()
+        .unwrap();
+        let item = match task_of(kind) {
+            CourierTask::Fetch(item) => item,
+            other => panic!("expected a fetch, got {other:?}"),
+        };
+        assert_eq!(required.len(), 1);
+        assert_eq!(required[0].0.id(), item.item_id());
+    }
 }

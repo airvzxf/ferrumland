@@ -3,7 +3,12 @@
 ## Titles
 quest-title-slay = Slay: { $target }
 quest-title-escort = Escort { $name } to { $place }
-quest-title-courier = Deliver to { $name }
+quest-title-message = Tell { $name } a message
+quest-title-deliver = Bring { $item } to { $name }
+quest-title-fetch = Get { $item } for { $name }
+quest-item-gnarling_carving = a Gnarling Carving
+quest-item-legoom_leaf = a Legoom Leaf
+quest-phase-take_item = You have { $item }: take it to { $name }.
 quest-unknown-name = someone
 quest-unknown-place = somewhere
 

@@ -1,7 +1,7 @@
 use super::{
     TEXT_COLOR,
     img_ids::Imgs,
-    quest_log::{QuestIcon, QuestTracking, READY_COLOR},
+    quest_log::{self, QuestIcon, QuestUi, READY_COLOR},
 };
 use crate::ui::fonts::Fonts;
 use client::Client;
@@ -45,7 +45,7 @@ pub struct QuestLogPanel<'a> {
     imgs: &'a Imgs,
     fonts: &'a Fonts,
     i18n: &'a Localization,
-    tracking: &'a QuestTracking,
+    quest: QuestUi<'a>,
     #[conrod(common_builder)]
     common: widget::CommonBuilder,
 }
@@ -56,14 +56,14 @@ impl<'a> QuestLogPanel<'a> {
         imgs: &'a Imgs,
         fonts: &'a Fonts,
         i18n: &'a Localization,
-        tracking: &'a QuestTracking,
+        quest: QuestUi<'a>,
     ) -> Self {
         Self {
             client,
             imgs,
             fonts,
             i18n,
-            tracking,
+            quest,
             common: widget::CommonBuilder::default(),
         }
     }
@@ -118,10 +118,18 @@ impl Widget for QuestLogPanel<'_> {
             return events;
         }
 
+        let held = quest_log::held_items(self.client);
         let detail_lines = state
             .selected
             .and_then(|id| log.iter().find(|q| q.id == id))
-            .map(|q| q.detail_lines(now))
+            .map(|q| {
+                let mut lines = q.detail_lines(now);
+                // The phase goes right before the status line.
+                if let Some(phase) = q.phase_text(&held) {
+                    lines.insert(lines.len() - 1, phase);
+                }
+                lines
+            })
             .unwrap_or_default();
         state.update(|s| {
             let id_gen = &mut ui.widget_id_generator();
@@ -153,7 +161,7 @@ impl Widget for QuestLogPanel<'_> {
             }
             last = Some(state.ids.rows[i]);
 
-            let (img, hover) = if self.tracking.is_tracked(quest.id) {
+            let (img, hover) = if self.quest.tracking.is_tracked(quest.id) {
                 (self.imgs.checkbox_checked, self.imgs.checkbox_checked_mo)
             } else {
                 (self.imgs.checkbox, self.imgs.checkbox_mo)
@@ -168,7 +176,7 @@ impl Widget for QuestLogPanel<'_> {
                 events.push(Event::ToggleTracked(quest.id));
             }
 
-            let focus = quest.focus();
+            let focus = quest.focus(&held);
             if Button::image(self.imgs.location_marker)
                 .w_h(16.0, 16.0)
                 .mid_right_with_margin_on(state.ids.rows[i], 6.0)
@@ -185,7 +193,7 @@ impl Widget for QuestLogPanel<'_> {
                 events.push(Event::CenterOn(wpos));
             }
 
-            Image::new(QuestIcon::of(quest).img(self.imgs))
+            Image::new(self.quest.img(QuestIcon::of(quest), self.imgs))
                 .w_h(16.0, 16.0)
                 .right_from(state.ids.checkboxes[i], 5.0)
                 .align_middle_y_of(state.ids.rows[i])

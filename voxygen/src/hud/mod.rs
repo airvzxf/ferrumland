@@ -3494,7 +3494,10 @@ impl Hud {
             &persisted_state.location_markers,
             &self.voxel_minimap,
             &self.extra_markers,
-            &persisted_state.quest_tracking,
+            quest_log::QuestUi {
+                tracking: &persisted_state.quest_tracking,
+                item_imgs: &self.item_imgs,
+            },
         )
         .set(self.ids.minimap, ui_widgets)
         {
@@ -3515,7 +3518,10 @@ impl Hud {
                 &self.imgs,
                 &self.fonts,
                 i18n,
-                &persisted_state.quest_tracking,
+                quest_log::QuestUi {
+                    tracking: &persisted_state.quest_tracking,
+                    item_imgs: &self.item_imgs,
+                },
                 camera.get_orientation().x,
             )
             .w_h(quest_tracker::WIDTH, 0.0)
@@ -4019,7 +4025,10 @@ impl Hud {
                 &persisted_state.location_markers,
                 self.map_drag,
                 &self.extra_markers,
-                &persisted_state.quest_tracking,
+                quest_log::QuestUi {
+                    tracking: &persisted_state.quest_tracking,
+                    item_imgs: &self.item_imgs,
+                },
             )
             .set(self.ids.map, ui_widgets)
             {

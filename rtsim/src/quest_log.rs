@@ -1,6 +1,12 @@
-use crate::data::{Actors, Quests, Sites, quest::QuestKind};
+use crate::data::{
+    Actors, Quests, Sites,
+    quest::{CourierQuest, Payload, QuestKind, Recipient},
+};
 use common::{
-    quest_log::{QuestPoint, QuestPointKind, QuestStatus, QuestSummary, QuestSummaryKind},
+    quest_log::{
+        CourierTask, QuestItem, QuestPoint, QuestPointKind, QuestStatus, QuestSummary,
+        QuestSummaryKind,
+    },
     rtsim::{ActorId, SiteId},
     terrain::CoordinateConversions,
 };
@@ -69,6 +75,7 @@ pub fn quest_log(
                 ),
                 QuestKind::Courier { instance } if instance.messenger == player => (
                     QuestSummaryKind::Courier {
+                        task: courier_task(instance.kind),
                         recipient_name: name_of(quest.arbiter),
                         destination: instance.target_site.and_then(&site_name),
                     },
@@ -102,6 +109,24 @@ pub fn quest_log(
         .collect::<Vec<_>>();
     log.sort_by_key(|q| q.id.0);
     log
+}
+
+fn courier_task(kind: CourierQuest) -> CourierTask {
+    let item = |payload| match payload {
+        Payload::GnarlingCarving => QuestItem::GnarlingCarving,
+        Payload::LegoomLeaf => QuestItem::LegoomLeaf,
+    };
+    match kind {
+        CourierQuest::Message => CourierTask::Message,
+        CourierQuest::Deliver {
+            payload,
+            recipient: Recipient::Other,
+        } => CourierTask::Deliver(item(payload)),
+        CourierQuest::Deliver {
+            payload,
+            recipient: Recipient::Giver,
+        } => CourierTask::Fetch(item(payload)),
+    }
 }
 
 #[cfg(test)] mod tests;
