@@ -45,3 +45,9 @@ command-quest-not_found = No tienes ninguna misión activa con el id { $id }.
 ## Rastreador en el HUD
 hud-settings-quest_tracker = Mostrar rastreador de misiones
 hud-quest_tracker-more = +{ $count } más
+
+## Datos del panel
+quest-fact-reward = { $amount } monedas
+quest-fact-time_left = { $mins } min
+quest-fact-expired = Vencida
+hud-map-quest-escortee-label = Escoltar a { $name }

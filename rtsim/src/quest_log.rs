@@ -63,14 +63,13 @@ pub fn quest_log(
                     },
                     *escortee,
                     QuestStatus::Active,
-                    sites
-                        .get(*to)
-                        .map(|site| QuestPoint {
+                    point_at(QuestPointKind::Escortee, *escortee)
+                        .into_iter()
+                        .chain(sites.get(*to).map(|site| QuestPoint {
                             kind: QuestPointKind::Destination,
                             wpos: site.wpos,
                             actor: None,
-                        })
-                        .into_iter()
+                        }))
                         .collect(),
                 ),
                 QuestKind::Courier { instance } if instance.messenger == player => (

@@ -4,9 +4,11 @@ use common::{
     comp::{Content, ItemKey, item::ItemDefinitionIdOwned},
     map::Marker,
     quest_log::{
-        CourierTask, QuestItem, QuestLogDiff, QuestStatus, QuestSummary, QuestSummaryKind,
+        CourierTask, QuestItem, QuestLogDiff, QuestPointKind, QuestStatus, QuestSummary,
+        QuestSummaryKind, TimeLeft,
     },
-    rtsim::QuestId,
+    resources::Time,
+    rtsim::{ItemResource, QuestId},
     terrain::TerrainChunkSize,
     vol::RectVolSize,
 };
@@ -22,6 +24,9 @@ pub enum QuestIcon {
     Escort,
     Message,
     Item(QuestItem),
+    /// Where to find a quest item.
+    Spot(QuestItem),
+    Destination,
     Claim,
 }
 
@@ -38,6 +43,14 @@ impl QuestIcon {
         }
     }
 
+    pub fn of_point(quest: &QuestSummary, kind: QuestPointKind) -> Self {
+        match kind {
+            QuestPointKind::Spot => quest.required_item().map_or(Self::of(quest), Self::Spot),
+            QuestPointKind::Destination => Self::Destination,
+            _ => Self::of(quest),
+        }
+    }
+
     pub fn img(self, imgs: &Imgs, item_imgs: &ItemImgs) -> image::Id {
         match self {
             Self::Slay => imgs.chat_kill_small,
@@ -46,6 +59,8 @@ impl QuestIcon {
             Self::Item(item) => {
                 item_imgs.img_ids_or_not_found_img(ItemKey::Simple(item.item_id().to_string()))[0]
             },
+            Self::Spot(_) => imgs.mmap_site_gnarling,
+            Self::Destination => imgs.location_marker,
             Self::Claim => imgs.quest_ico,
         }
     }
@@ -107,12 +122,24 @@ pub fn tracked_markers(
     tracking: &QuestTracking,
     held: &[QuestItem],
 ) -> Vec<(Marker, QuestIcon)> {
+    let mut spots = Vec::new();
     log.iter()
         .filter(|q| tracking.is_tracked(q.id))
         .flat_map(|q| {
-            let icon = QuestIcon::of(q);
-            q.markers(held).into_iter().map(move |m| (m, icon))
+            q.active_points(held)
+                .into_iter()
+                .zip(q.markers(held))
+                .map(move |(p, m)| (*p, m, QuestIcon::of_point(q, p.kind)))
         })
+        // Quests sharing a spot draw it once.
+        .filter(|(p, ..)| {
+            p.kind != QuestPointKind::Spot || {
+                let new = !spots.contains(&p.wpos);
+                spots.push(p.wpos);
+                new
+            }
+        })
+        .map(|(_, m, icon)| (m, icon))
         .collect()
 }
 
@@ -141,6 +168,79 @@ pub fn notifications(diff: &QuestLogDiff) -> Vec<Content> {
 
 pub fn drag_to_center(player: Vec2<f32>, target: Vec2<i32>) -> Vec2<f64> {
     (player.as_::<f64>() - target.as_::<f64>()) / TerrainChunkSize::RECT_SIZE.as_::<f64>()
+}
+
+#[derive(Copy, Clone, Debug, PartialEq, Eq)]
+pub enum LineStyle {
+    Reward,
+    Time,
+    Expired,
+    Distance,
+    Giver,
+    Status,
+    Ready,
+    Description,
+    Phase,
+}
+
+impl LineStyle {
+    pub fn color(self) -> Color {
+        match self {
+            Self::Reward => Color::Rgba(1.0, 0.82, 0.35, 1.0),
+            Self::Time => Color::Rgba(0.62, 0.82, 1.0, 1.0),
+            Self::Expired => Color::Rgba(1.0, 0.45, 0.4, 1.0),
+            Self::Distance => Color::Rgba(0.82, 0.82, 0.82, 1.0),
+            Self::Giver => super::TEXT_COLOR,
+            Self::Status => Color::Rgba(0.55, 0.9, 0.55, 1.0),
+            Self::Ready | Self::Phase => READY_COLOR,
+            Self::Description => Color::Rgba(0.72, 0.72, 0.72, 1.0),
+        }
+    }
+}
+
+/// Always-visible facts under a quest title: reward, time left, distance.
+pub fn facts(quest: &QuestSummary, now: Time, distance: Option<f32>) -> Vec<(LineStyle, Content)> {
+    let reward = match quest.reward {
+        Some((ItemResource::Coin, amount)) => Some((
+            LineStyle::Reward,
+            Content::localized("quest-fact-reward").with_arg("amount", amount as u64),
+        )),
+        _ => None,
+    };
+    let time = quest.time_left(now).map(|left| match left {
+        TimeLeft::Minutes(mins) => (
+            LineStyle::Time,
+            Content::localized("quest-fact-time_left").with_arg("mins", mins),
+        ),
+        TimeLeft::Expired => (LineStyle::Expired, Content::localized("quest-fact-expired")),
+    });
+    let distance = distance.map(|d| (LineStyle::Distance, Content::Plain(distance_text(d))));
+    [reward, time, distance].into_iter().flatten().collect()
+}
+
+/// Lines shown when a quest is opened: giver, status, what to do, phase.
+pub fn details(quest: &QuestSummary, held: &[QuestItem]) -> Vec<(LineStyle, Content)> {
+    let status = match quest.status {
+        QuestStatus::Active => LineStyle::Status,
+        QuestStatus::ReadyToClaim => LineStyle::Ready,
+    };
+    [
+        quest.giver_text().map(|c| (LineStyle::Giver, c)),
+        Some((status, quest.status_text())),
+        quest.what_to_do().map(|c| (LineStyle::Description, c)),
+        quest.phase_text(held).map(|c| (LineStyle::Phase, c)),
+    ]
+    .into_iter()
+    .flatten()
+    .collect()
+}
+
+/// Top and right margins that put the tracker under the minimap frame,
+/// mirroring how `minimap.rs` sizes and places it.
+pub fn tracker_margins(minimap_pos: Vec2<f64>, scale: f64, minimap_shown: bool) -> [f64; 2] {
+    let scale = if scale <= 0.0 { 1.5 } else { scale };
+    let height = if minimap_shown { 190.0 } else { 18.0 } * scale;
+    [minimap_pos.y + height + 6.0, minimap_pos.x]
 }
 
 pub const TRACKER_MAX_ROWS: usize = 5;

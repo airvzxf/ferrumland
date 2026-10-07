@@ -80,6 +80,12 @@ pub enum QuestStatus {
     ReadyToClaim,
 }
 
+#[derive(Copy, Clone, Debug, PartialEq, Eq)]
+pub enum TimeLeft {
+    Minutes(u64),
+    Expired,
+}
+
 #[derive(Copy, Clone, Debug, PartialEq, Serialize, Deserialize)]
 pub struct QuestPoint {
     pub kind: QuestPointKind,
@@ -90,6 +96,7 @@ pub struct QuestPoint {
 #[derive(Copy, Clone, Debug, PartialEq, Eq, Hash, Serialize, Deserialize)]
 pub enum QuestPointKind {
     Target,
+    Escortee,
     Giver,
     Recipient,
     Destination,
@@ -133,30 +140,40 @@ impl QuestSummary {
         }
     }
 
+    pub fn time_left(&self, now: Time) -> Option<TimeLeft> {
+        let secs_left = self.deadline?.0 - now.0;
+        Some(if secs_left > 0.0 {
+            TimeLeft::Minutes((secs_left / 60.0).ceil() as u64)
+        } else {
+            TimeLeft::Expired
+        })
+    }
+
+    pub fn giver_text(&self) -> Option<Content> {
+        self.giver_name
+            .as_ref()
+            .map(|name| Content::localized("quest-detail-giver").with_arg("name", name.as_str()))
+    }
+
     pub fn detail_lines(&self, now: Time) -> Vec<Content> {
         let mut lines = vec![self.title()];
-        if let Some(name) = &self.giver_name {
-            lines.push(Content::localized("quest-detail-giver").with_arg("name", name.as_str()));
-        }
+        lines.extend(self.giver_text());
         if let Some((ItemResource::Coin, amount)) = self.reward {
             lines.push(Content::localized("quest-detail-reward").with_arg("amount", amount as u64));
         }
-        if let Some(deadline) = self.deadline {
-            let secs_left = deadline.0 - now.0;
-            lines.push(if secs_left > 0.0 {
-                Content::localized("quest-detail-time_left")
-                    .with_arg("mins", (secs_left / 60.0).ceil() as u64)
-            } else {
-                Content::localized("quest-detail-expired")
-            });
-        }
+        lines.extend(self.time_left(now).map(|left| match left {
+            TimeLeft::Minutes(mins) => {
+                Content::localized("quest-detail-time_left").with_arg("mins", mins)
+            },
+            TimeLeft::Expired => Content::localized("quest-detail-expired"),
+        }));
         lines.extend(self.what_to_do());
         lines.push(self.status_text());
         lines
     }
 
     /// What the quest giver answers when asked about the quest.
-    fn what_to_do(&self) -> Option<Content> {
+    pub fn what_to_do(&self) -> Option<Content> {
         match &self.kind {
             QuestSummaryKind::Slay { .. } => None,
             QuestSummaryKind::Escort { destination } => destination.as_ref().map(|dst| {
@@ -187,17 +204,21 @@ impl QuestSummary {
         }
     }
 
-    /// Points worth showing now: a delivery shows where to find its item
-    /// until the player holds it, then only who receives it.
+    /// Points worth showing now. A delivery always shows where to find its
+    /// item, and who receives it only once the player holds one (listed
+    /// first, so it is the focus). A message only shows its recipient.
     pub fn active_points(&self, held: &[QuestItem]) -> Vec<&QuestPoint> {
-        let show = |kind: QuestPointKind| match &self.kind {
-            QuestSummaryKind::Courier { .. } => {
-                let finding = self.required_item().is_some_and(|i| !held.contains(&i));
-                (kind == QuestPointKind::Spot) == finding
+        let of = |kind| self.points.iter().filter(move |p| p.kind == kind);
+        match (&self.kind, self.required_item()) {
+            (QuestSummaryKind::Courier { .. }, Some(item)) if held.contains(&item) => {
+                of(QuestPointKind::Recipient)
+                    .chain(of(QuestPointKind::Spot))
+                    .collect()
             },
-            _ => true,
-        };
-        self.points.iter().filter(|p| show(p.kind)).collect()
+            (QuestSummaryKind::Courier { .. }, Some(_)) => of(QuestPointKind::Spot).collect(),
+            (QuestSummaryKind::Courier { .. }, None) => of(QuestPointKind::Recipient).collect(),
+            _ => self.points.iter().collect(),
+        }
     }
 
     pub fn phase_text(&self, held: &[QuestItem]) -> Option<Content> {
@@ -229,7 +250,9 @@ impl QuestSummary {
             .with_quest_flag(true)
             .with_label(self.point_label(point.kind))
             .with_kind(match point.kind {
-                QuestPointKind::Giver | QuestPointKind::Recipient => MarkerKind::Character,
+                QuestPointKind::Giver | QuestPointKind::Recipient | QuestPointKind::Escortee => {
+                    MarkerKind::Character
+                },
                 _ => MarkerKind::Unknown,
             });
         match point.actor {
@@ -247,6 +270,11 @@ impl QuestSummary {
             (QuestPointKind::Target, QuestSummaryKind::Slay { target }) => {
                 ("hud-map-creature-label", "body", body_name(target))
             },
+            (QuestPointKind::Escortee, _) => (
+                "hud-map-quest-escortee-label",
+                "name",
+                or_unknown(&self.giver_name, "quest-unknown-name"),
+            ),
             (QuestPointKind::Giver, _) => (
                 "hud-map-quest-giver-label",
                 "name",

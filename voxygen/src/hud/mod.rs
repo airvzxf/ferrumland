@@ -3510,9 +3510,13 @@ impl Hud {
                 },
             }
         }
-        if global_state.settings.interface.quest_tracker_show
-            && let Some(mmap) = ui_widgets.kids_bounding_box(self.ids.minimap)
-        {
+        if global_state.settings.interface.quest_tracker_show {
+            let interface = &global_state.settings.interface;
+            let [top, right] = quest_log::tracker_margins(
+                global_state.settings.hud_position.minimap,
+                interface.minimap_scale,
+                interface.minimap_show,
+            );
             quest_tracker::QuestTracker::new(
                 client,
                 &self.imgs,
@@ -3525,11 +3529,7 @@ impl Hud {
                 camera.get_orientation().x,
             )
             .w_h(quest_tracker::WIDTH, 0.0)
-            .top_right_with_margins_on(
-                ui_widgets.window,
-                ui_widgets.win_h / 2.0 - mmap.bottom() + 6.0,
-                ui_widgets.win_w / 2.0 - mmap.right(),
-            )
+            .top_right_with_margins_on(ui_widgets.window, top, right)
             .set(self.ids.quest_tracker, ui_widgets);
         }
         drop(persisted_state);

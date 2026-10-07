@@ -223,7 +223,7 @@ fn slay_without_target_nor_giver_has_no_points() {
 // Escort
 
 #[test]
-fn escort_points_at_the_destination_site() {
+fn escort_points_at_the_escortee_then_the_destination() {
     let mut w = World::new();
     let site = w.site(Vec2::new(500, 600));
     // The escortee is the giver and the arbiter.
@@ -233,11 +233,19 @@ fn escort_points_at_the_destination_site() {
         destination: Some("Bosque Alto".to_string())
     });
     assert_eq!(q.giver_name, w.actors.get(w.giver).unwrap().get_name());
-    assert_eq!(q.points, [QuestPoint {
-        kind: QuestPointKind::Destination,
-        wpos: Vec2::new(500, 600),
-        actor: None,
-    }]);
+    let escortee = w.actors.get(w.giver).unwrap().wpos.xy().as_();
+    assert_eq!(q.points, [
+        QuestPoint {
+            kind: QuestPointKind::Escortee,
+            wpos: escortee,
+            actor: Some(w.giver),
+        },
+        QuestPoint {
+            kind: QuestPointKind::Destination,
+            wpos: Vec2::new(500, 600),
+            actor: None,
+        }
+    ]);
 }
 
 #[test]

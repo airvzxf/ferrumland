@@ -45,3 +45,9 @@ command-quest-not_found = You have no active quest with id { $id }.
 ## HUD tracker
 hud-settings-quest_tracker = Show quest tracker
 hud-quest_tracker-more = +{ $count } more
+
+## Panel facts
+quest-fact-reward = { $amount } coins
+quest-fact-time_left = { $mins } min
+quest-fact-expired = Expired
+hud-map-quest-escortee-label = Escort { $name }

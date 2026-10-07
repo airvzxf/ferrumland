@@ -20,11 +20,13 @@ widget_ids! {
         scrollbar,
         empty_text,
         bottom_pad,
+        anchors[],
         rows[],
         checkboxes[],
         icons[],
         titles[],
         center_btns[],
+        facts[],
         details[],
     }
 }
@@ -69,7 +71,31 @@ impl<'a> QuestLogPanel<'a> {
     }
 }
 
-const ROW_H: f64 = 30.0;
+/// Up to reward, time left and distance.
+const FACTS: usize = 3;
+const TEXT_X: f64 = 47.0;
+/// Room for the centre button and the scrollbar on the right.
+const TEXT_RIGHT: f64 = 32.0;
+/// Invisible space after the last quest, about one row high.
+const GHOST_H: f64 = 34.0;
+
+struct TextStyle<'a> {
+    fonts: &'a Fonts,
+    parent: widget::Id,
+    width: f64,
+}
+
+impl TextStyle<'_> {
+    fn line<'t>(&self, text: &'t str, size: u32, color: Color) -> Text<'t> {
+        Text::new(text)
+            .w(self.width)
+            .wrap_by_word()
+            .parent(self.parent)
+            .font_id(self.fonts.cyri.conrod_id)
+            .font_size(self.fonts.cyri.scale(size))
+            .color(color)
+    }
+}
 
 impl Widget for QuestLogPanel<'_> {
     type Event = Vec<Event>;
@@ -119,44 +145,86 @@ impl Widget for QuestLogPanel<'_> {
         }
 
         let held = quest_log::held_items(self.client);
-        let detail_lines = state
+        let player = self.client.position().map(|p| p.xy());
+        let details = state
             .selected
             .and_then(|id| log.iter().find(|q| q.id == id))
-            .map(|q| {
-                let mut lines = q.detail_lines(now);
-                // The phase goes right before the status line.
-                if let Some(phase) = q.phase_text(&held) {
-                    lines.insert(lines.len() - 1, phase);
-                }
-                lines
-            })
+            .map(|q| quest_log::details(q, &held))
             .unwrap_or_default();
-        state.update(|s| {
-            let id_gen = &mut ui.widget_id_generator();
-            s.ids.rows.resize(log.len(), id_gen);
-            s.ids.checkboxes.resize(log.len(), id_gen);
-            s.ids.icons.resize(log.len(), id_gen);
-            s.ids.titles.resize(log.len(), id_gen);
-            s.ids.center_btns.resize(log.len(), id_gen);
-            if s.ids.details.len() < detail_lines.len() {
-                s.ids.details.resize(detail_lines.len(), id_gen);
-            }
-        });
+        let n = log.len();
+        if state.ids.rows.len() < n || state.ids.details.len() < details.len() {
+            state.update(|s| {
+                let id_gen = &mut ui.widget_id_generator();
+                s.ids.anchors.resize(n, id_gen);
+                s.ids.rows.resize(n, id_gen);
+                s.ids.checkboxes.resize(n, id_gen);
+                s.ids.icons.resize(n, id_gen);
+                s.ids.titles.resize(n, id_gen);
+                s.ids.center_btns.resize(n, id_gen);
+                s.ids.facts.resize(n * FACTS, id_gen);
+                if s.ids.details.len() < details.len() {
+                    s.ids.details.resize(details.len(), id_gen);
+                }
+            });
+        }
 
+        let text_w = width - TEXT_X - TEXT_RIGHT;
+        let lines = TextStyle {
+            fonts: self.fonts,
+            parent: state.ids.bg,
+            width: text_w,
+        };
         let mut last = None;
         let mut clicked = None;
         for (i, quest) in log.iter().enumerate() {
-            let row = Button::new()
+            // A zero-height anchor marks the top of the row; everything in it
+            // hangs from it, so the row grows with its text.
+            let anchor =
+                Rectangle::fill_with([width - 8.0, 0.0], color::TRANSPARENT).parent(state.ids.bg);
+            match last {
+                None => anchor.top_left_of(state.ids.bg),
+                Some(above) => anchor.down_from(above, 4.0).align_left_of(state.ids.bg),
+            }
+            .set(state.ids.anchors[i], ui);
+
+            let title = self.i18n.get_content(&quest.title());
+            lines
+                .line(&title, 13, match quest.status {
+                    QuestStatus::Active => TEXT_COLOR,
+                    QuestStatus::ReadyToClaim => READY_COLOR,
+                })
+                .top_left_with_margins_on(state.ids.anchors[i], 3.0, TEXT_X)
+                .set(state.ids.titles[i], ui);
+            let mut bottom = state.ids.titles[i];
+
+            let focus = quest.focus(&held);
+            let distance = focus.zip(player).map(|(f, p)| f.as_::<f32>().distance(p));
+            for (k, (style, text)) in quest_log::facts(quest, now, distance).iter().enumerate() {
+                let id = state.ids.facts[i * FACTS + k];
+                lines
+                    .line(&self.i18n.get_content(text), 12, style.color())
+                    .down_from(bottom, 1.0)
+                    .align_left_of(state.ids.titles[i])
+                    .set(id, ui);
+                bottom = id;
+            }
+
+            // The clickable row covers the whole block, now that its height
+            // is known; the controls drawn after it stay on top.
+            let height = match (ui.rect_of(state.ids.anchors[i]), ui.rect_of(bottom)) {
+                (Some(top), Some(bottom)) => top.top() - bottom.bottom() + 3.0,
+                _ => 30.0,
+            };
+            if Button::new()
                 .color(Color::Rgba(1.0, 1.0, 1.0, 0.0))
                 .hover_color(Color::Rgba(1.0, 1.0, 1.0, 0.05))
                 .press_color(Color::Rgba(1.0, 1.0, 1.0, 0.1))
                 .parent(state.ids.bg)
-                .w_h(width - 8.0, ROW_H);
-            let row = match last {
-                None => row.top_left_with_margins_on(state.ids.bg, 0.0, 0.0),
-                Some(above) => row.down_from(above, 2.0).align_left_of(state.ids.rows[0]),
-            };
-            if row.set(state.ids.rows[i], ui).was_clicked() {
+                .w_h(width - 8.0, height)
+                .top_left_of(state.ids.anchors[i])
+                .set(state.ids.rows[i], ui)
+                .was_clicked()
+            {
                 clicked = Some(quest.id);
             }
             last = Some(state.ids.rows[i]);
@@ -169,17 +237,25 @@ impl Widget for QuestLogPanel<'_> {
             if Button::image(img)
                 .hover_image(hover)
                 .w_h(18.0, 18.0)
-                .mid_left_with_margin_on(state.ids.rows[i], 4.0)
+                .parent(state.ids.bg)
+                .top_left_with_margins_on(state.ids.anchors[i], 2.0, 4.0)
                 .set(state.ids.checkboxes[i], ui)
                 .was_clicked()
             {
                 events.push(Event::ToggleTracked(quest.id));
             }
 
-            let focus = quest.focus(&held);
+            Image::new(self.quest.img(QuestIcon::of(quest), self.imgs))
+                .w_h(16.0, 16.0)
+                .parent(state.ids.bg)
+                .top_left_with_margins_on(state.ids.anchors[i], 3.0, 26.0)
+                .graphics_for(state.ids.rows[i])
+                .set(state.ids.icons[i], ui);
+
             if Button::image(self.imgs.location_marker)
                 .w_h(16.0, 16.0)
-                .mid_right_with_margin_on(state.ids.rows[i], 6.0)
+                .parent(state.ids.bg)
+                .top_right_with_margins_on(state.ids.anchors[i], 3.0, 10.0)
                 .image_color(Color::Rgba(
                     1.0,
                     1.0,
@@ -193,47 +269,22 @@ impl Widget for QuestLogPanel<'_> {
                 events.push(Event::CenterOn(wpos));
             }
 
-            Image::new(self.quest.img(QuestIcon::of(quest), self.imgs))
-                .w_h(16.0, 16.0)
-                .right_from(state.ids.checkboxes[i], 5.0)
-                .align_middle_y_of(state.ids.rows[i])
-                .graphics_for(state.ids.rows[i])
-                .set(state.ids.icons[i], ui);
-
-            Text::new(&self.i18n.get_content(&quest.title()))
-                .right_from(state.ids.icons[i], 5.0)
-                .align_middle_y_of(state.ids.rows[i])
-                .w(width - 90.0)
-                .wrap_by_word()
-                .graphics_for(state.ids.rows[i])
-                .font_id(self.fonts.cyri.conrod_id)
-                .font_size(self.fonts.cyri.scale(13))
-                .color(match quest.status {
-                    QuestStatus::Active => TEXT_COLOR,
-                    QuestStatus::ReadyToClaim => READY_COLOR,
-                })
-                .set(state.ids.titles[i], ui);
-
             if state.selected == Some(quest.id) {
-                for (j, line) in detail_lines.iter().enumerate().skip(1) {
-                    Text::new(&self.i18n.get_content(line))
-                        .parent(state.ids.bg)
+                for (j, (style, text)) in details.iter().enumerate() {
+                    lines
+                        .line(&self.i18n.get_content(text), 12, style.color())
                         .down_from(last.unwrap_or(state.ids.rows[i]), 2.0)
                         .align_left_of(state.ids.titles[i])
-                        .w(width - 40.0)
-                        .wrap_by_word()
-                        .font_id(self.fonts.cyri.conrod_id)
-                        .font_size(self.fonts.cyri.scale(12))
-                        .color(TEXT_COLOR)
                         .set(state.ids.details[j], ui);
                     last = Some(state.ids.details[j]);
                 }
             }
         }
 
-        // Keeps the last line clear of the scroll area's bottom edge.
+        // A ghost row after the last quest keeps it clear of the bottom edge
+        // once the list scrolls.
         if let Some(last) = last {
-            Rectangle::fill_with([1.0, 8.0], color::TRANSPARENT)
+            Rectangle::fill_with([1.0, GHOST_H], color::TRANSPARENT)
                 .parent(state.ids.bg)
                 .down_from(last, 0.0)
                 .set(state.ids.bottom_pad, ui);

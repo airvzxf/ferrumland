@@ -330,6 +330,42 @@ fn time_left_rounds_minutes_up() {
 }
 
 #[test]
+fn time_left_is_whole_minutes_rounded_up() {
+    let quest = slay(1, QuestStatus::Active);
+    assert_eq!(quest.time_left(Time(600.0)), Some(TimeLeft::Minutes(50)));
+    assert_eq!(quest.time_left(Time(3541.0)), Some(TimeLeft::Minutes(1)));
+    assert_eq!(quest.time_left(Time(3600.0)), Some(TimeLeft::Expired));
+    assert_eq!(escort(2).time_left(Time(0.0)), None);
+}
+
+#[test]
+fn giver_text_names_who_gave_the_quest() {
+    let giver = slay(1, QuestStatus::Active).giver_text().unwrap();
+    assert_eq!(key(&giver), "quest-detail-giver");
+    assert_eq!(arg_plain(&giver, "name"), "Juan");
+    let mut nobody = escort(2);
+    nobody.giver_name = None;
+    assert_eq!(nobody.giver_text(), None);
+}
+
+#[test]
+fn escortee_marker_says_who_to_escort() {
+    let mut quest = escort(2);
+    quest.points.insert(0, QuestPoint {
+        kind: QuestPointKind::Escortee,
+        wpos: Vec2::new(40, 50),
+        actor: Some(actor(4)),
+    });
+    let markers = quest.markers(&[]);
+    assert_eq!(markers[0].wpos, Vec2::new(40.0, 50.0));
+    assert_eq!(markers[0].kind, MarkerKind::Character);
+    let label = markers[0].label.as_ref().unwrap();
+    assert_eq!(key(label), "hud-map-quest-escortee-label");
+    assert_eq!(arg_plain(label, "name"), "Ana");
+    assert_eq!(quest.focus(&[]), Some(Vec2::new(40, 50)));
+}
+
+#[test]
 fn past_deadline_says_expired() {
     let lines = slay(1, QuestStatus::Active).detail_lines(Time(3600.0));
     let keys = lines.iter().map(key).collect::<Vec<_>>();
@@ -406,9 +442,11 @@ fn without_the_item_only_the_spot_is_shown() {
 }
 
 #[test]
-fn with_the_item_only_the_recipient_is_shown() {
+fn with_the_item_the_recipient_comes_first_and_the_spot_stays() {
+    // The spot stays so the player can gather more on the way.
     assert_eq!(point_kinds(&courier_with_spot(3), &[CARVING]), [
-        QuestPointKind::Recipient
+        QuestPointKind::Recipient,
+        QuestPointKind::Spot
     ]);
 }
 

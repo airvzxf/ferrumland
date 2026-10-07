@@ -261,8 +261,142 @@ fn map_markers_follow_the_delivery_phase() {
     assert_eq!(finding.len(), 1);
     assert_eq!(finding[0].0.wpos, Vec2::new(30.0, 0.0));
     let taking = tracked_markers(&log, &tracking, &[QuestItem::GnarlingCarving]);
-    assert_eq!(taking.len(), 1);
+    assert_eq!(taking.len(), 2);
     assert_eq!(taking[0].0.wpos, Vec2::new(500.0, 0.0));
+    assert_eq!(taking[1].0.wpos, Vec2::new(30.0, 0.0));
+}
+
+#[test]
+fn spot_and_recipient_get_different_icons() {
+    let carving = QuestItem::GnarlingCarving;
+    let log = vec![courier(1, CourierTask::Deliver(carving))];
+    let icons = tracked_markers(&log, &QuestTracking::default(), &[carving])
+        .into_iter()
+        .map(|(_, icon)| icon)
+        .collect::<Vec<_>>();
+    assert_eq!(icons, [QuestIcon::Item(carving), QuestIcon::Spot(carving)]);
+}
+
+#[test]
+fn quests_sharing_a_spot_draw_it_once() {
+    let carving = QuestItem::GnarlingCarving;
+    let log = vec![
+        courier(1, CourierTask::Deliver(carving)),
+        courier(2, CourierTask::Fetch(carving)),
+    ];
+    let markers = tracked_markers(&log, &QuestTracking::default(), &[]);
+    assert_eq!(markers.len(), 1);
+    assert_eq!(markers[0].1, QuestIcon::Spot(carving));
+}
+
+#[test]
+fn escortee_and_destination_get_different_icons() {
+    let mut q = quest(1, QuestStatus::Active, vec![
+        QuestPoint {
+            kind: QuestPointKind::Escortee,
+            wpos: Vec2::new(10, 0),
+            actor: None,
+        },
+        QuestPoint {
+            kind: QuestPointKind::Destination,
+            wpos: Vec2::new(900, 0),
+            actor: None,
+        },
+    ]);
+    q.kind = QuestSummaryKind::Escort { destination: None };
+    let icons = tracked_markers(&[q], &QuestTracking::default(), &[])
+        .into_iter()
+        .map(|(_, icon)| icon)
+        .collect::<Vec<_>>();
+    assert_eq!(icons, [QuestIcon::Escort, QuestIcon::Destination]);
+}
+
+// Panel lines
+
+fn styles(lines: &[(LineStyle, Content)]) -> Vec<LineStyle> {
+    lines.iter().map(|(s, _)| *s).collect()
+}
+
+fn rich(id: u64) -> QuestSummary {
+    let mut q = quest(id, QuestStatus::Active, vec![]);
+    q.reward = Some((common::rtsim::ItemResource::Coin, 1296));
+    q.deadline = Some(common::resources::Time(3600.0));
+    q
+}
+
+#[test]
+fn facts_show_reward_time_and_distance_in_that_order() {
+    let lines = facts(&rich(1), common::resources::Time(0.0), Some(5300.0));
+    assert_eq!(styles(&lines), [
+        LineStyle::Reward,
+        LineStyle::Time,
+        LineStyle::Distance
+    ]);
+    assert_eq!(lines[2].1, Content::Plain("5.3 km".to_string()));
+}
+
+#[test]
+fn facts_skip_what_the_quest_does_not_have() {
+    let q = quest(1, QuestStatus::Active, vec![]);
+    assert!(facts(&q, common::resources::Time(0.0), None).is_empty());
+}
+
+#[test]
+fn an_expired_quest_says_so() {
+    let lines = facts(&rich(1), common::resources::Time(4000.0), None);
+    assert_eq!(styles(&lines), [LineStyle::Reward, LineStyle::Expired]);
+}
+
+#[test]
+fn details_go_giver_status_description_phase() {
+    let carving = QuestItem::GnarlingCarving;
+    let mut q = courier(1, CourierTask::Deliver(carving));
+    q.giver_name = Some("Ana".to_string());
+    assert_eq!(styles(&details(&q, &[carving])), [
+        LineStyle::Giver,
+        LineStyle::Status,
+        LineStyle::Description,
+        LineStyle::Phase
+    ]);
+    // Without the item there is no phase line.
+    assert_eq!(styles(&details(&q, &[])), [
+        LineStyle::Giver,
+        LineStyle::Status,
+        LineStyle::Description
+    ]);
+}
+
+#[test]
+fn ready_to_claim_status_has_its_own_style() {
+    let q = quest(1, QuestStatus::ReadyToClaim, vec![]);
+    assert_eq!(styles(&details(&q, &[]))[1], LineStyle::Ready);
+}
+
+// Tracker placement
+
+#[test]
+fn tracker_sits_below_the_open_minimap() {
+    // Minimap frame: 190 high at scale 1, top-right at the given margins.
+    assert_eq!(tracker_margins(Vec2::new(10.0, 20.0), 1.5, true), [
+        20.0 + 190.0 * 1.5 + 6.0,
+        10.0
+    ]);
+}
+
+#[test]
+fn tracker_sits_below_the_closed_minimap() {
+    assert_eq!(tracker_margins(Vec2::new(10.0, 20.0), 1.0, false), [
+        20.0 + 18.0 + 6.0,
+        10.0
+    ]);
+}
+
+#[test]
+fn unset_minimap_scale_falls_back_like_the_minimap() {
+    assert_eq!(
+        tracker_margins(Vec2::zero(), 0.0, true),
+        tracker_margins(Vec2::zero(), 1.5, true)
+    );
 }
 
 #[test]
