@@ -42,6 +42,7 @@ pub mod mounting;
 pub mod npc;
 pub mod outcome;
 pub mod path;
+pub mod quest_log;
 pub mod ray;
 pub mod recipe;
 pub mod region;

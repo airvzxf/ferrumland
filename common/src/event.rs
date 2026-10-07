@@ -430,12 +430,6 @@ pub struct NpcInteractEvent(pub EcsEntity, pub EcsEntity);
 
 pub struct DialogueEvent(pub EcsEntity, pub EcsEntity, pub rtsim::Dialogue);
 
-pub struct MarkerUpdateEvent {
-    pub sender: rtsim::ActorId,
-    pub recipient: rtsim::ActorId,
-    pub marker: crate::map::Marker,
-}
-
 pub struct InviteResponseEvent(pub EcsEntity, pub InviteResponse);
 
 pub struct InitiateInviteEvent(pub EcsEntity, pub Uid, pub InviteKind);

@@ -2,6 +2,8 @@ use super::{
     MapMarkers, QUALITY_COMMON, QUALITY_EPIC, QUALITY_HIGH, QUALITY_LOW, QUALITY_MODERATE, TEXT_BG,
     TEXT_BLUE_COLOR, TEXT_COLOR, TEXT_GRAY_COLOR, TEXT_VELORITE, UI_HIGHLIGHT_0, UI_MAIN,
     img_ids::{Imgs, ImgsRot},
+    quest_log::{self, QuestTracking},
+    quest_log_panel::{self, QuestLogPanel},
 };
 use crate::{
     GlobalState,
@@ -46,6 +48,7 @@ widget_ids! {
         map_layers[],
         map_title,
         qlog_title,
+        quest_log_panel,
         mmap_site_icons[],
         mmap_poi_icons[],
         mmap_poi_title_bgs[],
@@ -131,6 +134,7 @@ pub struct Map<'a> {
     location_markers: &'a MapMarkers,
     map_drag: Vec2<f64>,
     extra_markers: &'a [ExtraMarker],
+    quest_tracking: &'a QuestTracking,
 }
 impl<'a> Map<'a> {
     pub fn new(
@@ -146,6 +150,7 @@ impl<'a> Map<'a> {
         location_markers: &'a MapMarkers,
         map_drag: Vec2<f64>,
         extra_markers: &'a [ExtraMarker],
+        quest_tracking: &'a QuestTracking,
     ) -> Self {
         Self {
             imgs,
@@ -161,6 +166,7 @@ impl<'a> Map<'a> {
             location_markers,
             map_drag,
             extra_markers,
+            quest_tracking,
         }
     }
 }
@@ -176,6 +182,7 @@ pub enum Event {
     SetLocationMarker(Vec2<i32>),
     MapDrag(Vec2<f64>),
     RemoveMarker,
+    ToggleQuestTracked(common::rtsim::QuestId),
 }
 
 fn get_site_economy(site: &SiteMarker) -> String {
@@ -382,6 +389,28 @@ impl Widget for Map<'_> {
         let min_drag = player_pos_chunks - worldsize.map(|x| x as f64);
         let max_drag = player_pos_chunks;
         let drag = self.map_drag.clamped(min_drag, max_drag);
+
+        for event in QuestLogPanel::new(
+            self.client,
+            self.imgs,
+            self.fonts,
+            i18n,
+            self.quest_tracking,
+        )
+        .down_from(state.ids.qlog_title, 10.0)
+        .align_middle_x_of(state.ids.qlog_align)
+        .w_h(224.0, 760.0)
+        .set(state.ids.quest_log_panel, ui)
+        {
+            match event {
+                quest_log_panel::Event::ToggleTracked(id) => {
+                    events.push(Event::ToggleQuestTracked(id))
+                },
+                quest_log_panel::Event::CenterOn(wpos) => events.push(Event::MapDrag(
+                    quest_log::drag_to_center(player_pos.xy(), wpos),
+                )),
+            }
+        }
 
         enum MarkerChange {
             Pos(Vec2<f32>),
@@ -948,10 +977,13 @@ impl Widget for Map<'_> {
             });
         }
 
+        let quest_markers =
+            quest_log::tracked_markers(self.client.quest_log(), self.quest_tracking);
         let markers = self
             .client
             .markers()
             .chain(self.extra_markers.iter().map(|em| &em.marker))
+            .chain(quest_markers.iter())
             .collect::<Vec<_>>();
 
         if state.ids.mmap_site_icons.len() < markers.len() {

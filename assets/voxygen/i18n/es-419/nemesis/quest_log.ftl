@@ -1,0 +1,38 @@
+## Registro de misiones (fork nemesis), español latinoamericano
+
+## Títulos
+quest-title-slay = Matar: { $target }
+quest-title-escort = Escoltar a { $name } hasta { $place }
+quest-title-courier = Entregar a { $name }
+quest-unknown-name = alguien
+quest-unknown-place = algún lugar
+
+## Estado
+quest-status-active = En curso
+quest-status-ready_to_claim = Vuelve con { $name } a cobrar tu recompensa
+
+## Detalles
+quest-detail-giver = Encargada por: { $name }
+quest-detail-reward = Recompensa: { $amount } monedas
+quest-detail-time_left = Tiempo restante: { $mins } min
+quest-detail-expired = Se acabó el tiempo
+
+## Marcadores del mapa
+hud-map-quest-giver-label = Cobra tu recompensa con { $name }
+hud-map-quest-spot-label = Aquí está lo que necesita { $name }
+
+## Avisos en el chat
+quest-log-started = Nueva misión: { $title }
+quest-log-ready = Objetivo eliminado: { $title }. Vuelve a cobrar tu recompensa.
+quest-log-ended = Misión terminada: { $title }
+
+## Panel del mapa
+hud-quest_log-empty = No tienes misiones activas
+
+## Comandos
+command-quests-desc = Lista tus misiones activas
+command-quest-desc = Muestra los detalles de una de tus misiones
+command-quests-empty = No tienes misiones activas.
+command-quests-header = Misiones activas: { $count }
+command-quests-entry = #{ $id } { $title } ({ $status })
+command-quest-not_found = No tienes ninguna misión activa con el id { $id }.

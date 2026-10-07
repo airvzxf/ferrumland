@@ -202,6 +202,9 @@ fn do_command(
         ServerChatCommand::Players => handle_players,
         ServerChatCommand::Poise => handle_poise,
         ServerChatCommand::Portal => handle_spawn_portal,
+        ServerChatCommand::Quest | ServerChatCommand::Quests => {
+            crate::rtsim::quest_log::handle_quest_command
+        },
         ServerChatCommand::ResetRecipes => handle_reset_recipes,
         ServerChatCommand::Region => handle_region,
         ServerChatCommand::ReloadChunks => handle_reload_chunks,

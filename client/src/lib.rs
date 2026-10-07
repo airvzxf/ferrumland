@@ -131,6 +131,7 @@ pub enum Event {
     PluginDataReceived(Vec<u8>),
     Dialogue(Uid, rtsim::Dialogue<true>),
     Gizmos(Vec<Gizmos>),
+    QuestLogUpdated(common::quest_log::QuestLogDiff),
 }
 
 /// A message for the user to be displayed through the UI.
@@ -302,6 +303,7 @@ pub struct Client {
     character_being_deleted: Option<CharacterId>,
     sites: HashMap<SiteId, SiteMarker>,
     extra_markers: Vec<Marker>,
+    quest_log: Vec<common::quest_log::QuestSummary>,
     possible_starting_sites: Vec<SiteId>,
     pois: Vec<PoiInfo>,
     pub chat_mode: ChatMode,
@@ -1075,6 +1077,7 @@ impl Client {
                 })
                 .collect(),
             extra_markers: sites.iter().filter(|m| m.site.is_none()).cloned().collect(),
+            quest_log: Vec::new(),
             possible_starting_sites,
             pois,
             component_recipe_book,
@@ -1771,6 +1774,8 @@ impl Client {
             .map(|s| &s.marker)
             .chain(self.extra_markers.iter())
     }
+
+    pub fn quest_log(&self) -> &[common::quest_log::QuestSummary] { &self.quest_log }
 
     pub fn possible_starting_sites(&self) -> &[SiteId] { &self.possible_starting_sites }
 
@@ -3095,6 +3100,13 @@ impl Client {
                 self.update_available_recipes();
             },
             ServerGeneral::Gizmos(gizmos) => frontend_events.push(Event::Gizmos(gizmos)),
+            ServerGeneral::QuestLog(log) => {
+                let diff = common::quest_log::diff(&self.quest_log, &log);
+                self.quest_log = log;
+                if !diff.is_empty() {
+                    frontend_events.push(Event::QuestLogUpdated(diff));
+                }
+            },
             _ => unreachable!("Not a in_game message"),
         }
         Ok(())

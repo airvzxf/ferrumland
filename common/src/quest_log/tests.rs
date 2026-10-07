@@ -1,0 +1,404 @@
+use super::*;
+use crate::comp::quadruped_medium;
+use common_i18n::LocalizationArg;
+
+// Helpers
+
+fn key(content: &Content) -> &str {
+    match content {
+        Content::Localized { key, .. } => key,
+        other => panic!("expected Content::Localized, got {other:?}"),
+    }
+}
+
+fn arg<'a>(content: &'a Content, name: &str) -> &'a LocalizationArg {
+    match content {
+        Content::Localized { args, .. } => args
+            .get(name)
+            .unwrap_or_else(|| panic!("missing arg `{name}` in {content:?}")),
+        other => panic!("expected Content::Localized, got {other:?}"),
+    }
+}
+
+fn arg_plain(content: &Content, name: &str) -> String {
+    match arg(content, name) {
+        LocalizationArg::Content(Content::Plain(s)) => s.clone(),
+        other => panic!("arg `{name}` is not plain text: {other:?}"),
+    }
+}
+
+fn arg_key<'a>(content: &'a Content, name: &str) -> &'a str {
+    match arg(content, name) {
+        LocalizationArg::Content(c) => key(c),
+        other => panic!("arg `{name}` is not a Content: {other:?}"),
+    }
+}
+
+fn arg_nat(content: &Content, name: &str) -> u64 {
+    match arg(content, name) {
+        LocalizationArg::Nat(n) => *n,
+        other => panic!("arg `{name}` is not a number: {other:?}"),
+    }
+}
+
+fn actor(n: u64) -> ActorId {
+    use slotmap::KeyData;
+    ActorId::from(KeyData::from_ffi((1 << 32) | n))
+}
+
+fn wolf() -> Body {
+    Body::QuadrupedMedium(quadruped_medium::Body {
+        species: quadruped_medium::Species::Wolf,
+        body_type: quadruped_medium::BodyType::Female,
+    })
+}
+
+fn slay(id: u64, status: QuestStatus) -> QuestSummary {
+    QuestSummary {
+        id: QuestId(id),
+        kind: QuestSummaryKind::Slay {
+            target: Some(wolf()),
+        },
+        giver_name: Some("Juan".to_string()),
+        reward: Some((ItemResource::Coin, 1000)),
+        deadline: Some(Time(3600.0)),
+        status,
+        points: vec![match status {
+            QuestStatus::Active => QuestPoint {
+                kind: QuestPointKind::Target,
+                wpos: Vec2::new(100, 200),
+                actor: Some(actor(7)),
+            },
+            QuestStatus::ReadyToClaim => QuestPoint {
+                kind: QuestPointKind::Giver,
+                wpos: Vec2::new(10, 20),
+                actor: Some(actor(3)),
+            },
+        }],
+    }
+}
+
+fn escort(id: u64) -> QuestSummary {
+    QuestSummary {
+        id: QuestId(id),
+        kind: QuestSummaryKind::Escort {
+            destination: Some("Bosque Alto".to_string()),
+        },
+        giver_name: Some("Ana".to_string()),
+        reward: None,
+        deadline: None,
+        status: QuestStatus::Active,
+        points: vec![QuestPoint {
+            kind: QuestPointKind::Destination,
+            wpos: Vec2::new(500, 600),
+            actor: None,
+        }],
+    }
+}
+
+fn courier_with_spot(id: u64) -> QuestSummary {
+    QuestSummary {
+        id: QuestId(id),
+        kind: QuestSummaryKind::Courier {
+            recipient_name: Some("Luis".to_string()),
+            destination: Some("Puerto Sur".to_string()),
+        },
+        giver_name: Some("Marta".to_string()),
+        reward: Some((ItemResource::Coin, 250)),
+        deadline: None,
+        status: QuestStatus::Active,
+        points: vec![
+            QuestPoint {
+                kind: QuestPointKind::Spot,
+                wpos: Vec2::new(64, 96),
+                actor: None,
+            },
+            QuestPoint {
+                kind: QuestPointKind::Recipient,
+                wpos: Vec2::new(900, 900),
+                actor: Some(actor(9)),
+            },
+        ],
+    }
+}
+
+// Comparable snapshots
+
+#[test]
+fn identical_snapshots_compare_equal() {
+    // The server only resends a log that changed, so building the same
+    // data twice must give equal values (no random seeds inside).
+    assert_eq!(slay(1, QuestStatus::Active), slay(1, QuestStatus::Active));
+    assert_eq!(courier_with_spot(2), courier_with_spot(2));
+}
+
+#[test]
+fn moving_target_makes_snapshot_different() {
+    let before = slay(1, QuestStatus::Active);
+    let mut after = before.clone();
+    after.points[0].wpos.x += 1;
+    assert_ne!(before, after);
+}
+
+// Titles and status
+
+#[test]
+fn slay_title_names_the_target_body() {
+    let title = slay(1, QuestStatus::Active).title();
+    assert_eq!(key(&title), "quest-title-slay");
+    // A wolf has no specific name, so the body localises as "creature".
+    assert_eq!(arg_key(&title, "target"), "noun-creature");
+}
+
+#[test]
+fn slay_title_survives_a_vanished_target() {
+    let mut quest = slay(1, QuestStatus::ReadyToClaim);
+    quest.kind = QuestSummaryKind::Slay { target: None };
+    let title = quest.title();
+    assert_eq!(key(&title), "quest-title-slay");
+    assert_eq!(arg_key(&title, "target"), "noun-creature");
+}
+
+#[test]
+fn escort_title_names_the_escortee_and_the_place() {
+    let title = escort(2).title();
+    assert_eq!(key(&title), "quest-title-escort");
+    assert_eq!(arg_plain(&title, "name"), "Ana");
+    assert_eq!(arg_plain(&title, "place"), "Bosque Alto");
+}
+
+#[test]
+fn courier_title_names_the_recipient() {
+    let title = courier_with_spot(3).title();
+    assert_eq!(key(&title), "quest-title-courier");
+    assert_eq!(arg_plain(&title, "name"), "Luis");
+}
+
+#[test]
+fn missing_names_fall_back_to_localised_placeholders() {
+    let mut quest = escort(2);
+    quest.giver_name = None;
+    quest.kind = QuestSummaryKind::Escort { destination: None };
+    let title = quest.title();
+    assert_eq!(arg_key(&title, "name"), "quest-unknown-name");
+    assert_eq!(arg_key(&title, "place"), "quest-unknown-place");
+}
+
+#[test]
+fn status_text_tells_who_pays_when_ready_to_claim() {
+    assert_eq!(
+        key(&slay(1, QuestStatus::Active).status_text()),
+        "quest-status-active"
+    );
+    let ready = slay(1, QuestStatus::ReadyToClaim).status_text();
+    assert_eq!(key(&ready), "quest-status-ready_to_claim");
+    assert_eq!(arg_plain(&ready, "name"), "Juan");
+}
+
+// Detail lines (panel and /quest <id>)
+
+#[test]
+fn detail_lines_follow_the_documented_order() {
+    let lines = slay(1, QuestStatus::Active).detail_lines(Time(0.0));
+    let keys = lines.iter().map(key).collect::<Vec<_>>();
+    assert_eq!(keys, [
+        "quest-title-slay",
+        "quest-detail-giver",
+        "quest-detail-reward",
+        "quest-detail-time_left",
+        "quest-status-active",
+    ]);
+    assert_eq!(arg_plain(&lines[1], "name"), "Juan");
+    assert_eq!(arg_nat(&lines[2], "amount"), 1000);
+}
+
+#[test]
+fn detail_lines_skip_missing_data() {
+    // No reward and no deadline: those two lines are left out.
+    let keys = escort(2)
+        .detail_lines(Time(0.0))
+        .iter()
+        .map(|c| key(c).to_string())
+        .collect::<Vec<_>>();
+    assert_eq!(keys, [
+        "quest-title-escort",
+        "quest-detail-giver",
+        "quest-status-active",
+    ]);
+}
+
+#[test]
+fn time_left_rounds_minutes_up() {
+    // Deadline at 3600 s. 3000 s left = 50 min; 59 s left = 1 min.
+    let quest = slay(1, QuestStatus::Active);
+    let at = |now: f64| {
+        quest
+            .detail_lines(Time(now))
+            .into_iter()
+            .find(|c| key(c) == "quest-detail-time_left")
+            .map(|c| arg_nat(&c, "mins"))
+    };
+    assert_eq!(at(600.0), Some(50));
+    assert_eq!(at(3541.0), Some(1));
+}
+
+#[test]
+fn past_deadline_says_expired() {
+    let lines = slay(1, QuestStatus::Active).detail_lines(Time(3600.0));
+    let keys = lines.iter().map(key).collect::<Vec<_>>();
+    assert!(keys.contains(&"quest-detail-expired"), "{keys:?}");
+    assert!(!keys.contains(&"quest-detail-time_left"), "{keys:?}");
+}
+
+// Markers
+
+#[test]
+fn one_quest_marker_per_point_at_the_point_position() {
+    let markers = courier_with_spot(3).markers();
+    assert_eq!(markers.len(), 2);
+    assert_eq!(markers[0].wpos, Vec2::new(64.0, 96.0));
+    assert_eq!(markers[1].wpos, Vec2::new(900.0, 900.0));
+    assert!(
+        markers
+            .iter()
+            .all(|m| m.flags.contains(crate::map::MarkerFlags::IS_QUEST))
+    );
+}
+
+#[test]
+fn actor_markers_match_upstream_dialogue_markers() {
+    // Upstream dialogue gives `Marker::with_id(target_actor)`; the client
+    // relies on `is_same` to drop that stale copy.
+    let ours = &slay(1, QuestStatus::Active).markers()[0];
+    let upstream = Marker::at(Vec2::zero()).with_id(actor(7));
+    assert!(ours.is_same(&upstream));
+}
+
+#[test]
+fn place_markers_are_stable_and_unique_per_quest() {
+    let a1 = &escort(2).markers()[0];
+    let a2 = &escort(2).markers()[0];
+    let b = &escort(3).markers()[0];
+    assert!(a1.is_same(a2), "same quest, same point: same id");
+    assert!(!a1.is_same(b), "different quests must not share ids");
+}
+
+#[test]
+fn marker_kind_marks_people_as_characters() {
+    let markers = courier_with_spot(3).markers();
+    assert_eq!(markers[0].kind, MarkerKind::Unknown);
+    assert_eq!(markers[1].kind, MarkerKind::Character);
+}
+
+#[test]
+fn ready_to_claim_marker_points_at_the_giver() {
+    let markers = slay(1, QuestStatus::ReadyToClaim).markers();
+    assert_eq!(markers.len(), 1);
+    assert_eq!(markers[0].wpos, Vec2::new(10.0, 20.0));
+    assert_eq!(
+        key(markers[0].label.as_ref().unwrap()),
+        "hud-map-quest-giver-label"
+    );
+}
+
+#[test]
+fn focus_is_the_first_point() {
+    assert_eq!(courier_with_spot(3).focus(), Some(Vec2::new(64, 96)));
+    let mut empty = escort(2);
+    empty.points.clear();
+    assert_eq!(empty.focus(), None);
+}
+
+// Diff (client notifications)
+
+#[test]
+fn diff_of_equal_logs_is_empty() {
+    let log = vec![slay(1, QuestStatus::Active), escort(2)];
+    assert!(diff(&log, &log).is_empty());
+}
+
+#[test]
+fn diff_reports_started_and_ended_quests() {
+    let old = vec![slay(1, QuestStatus::Active)];
+    let new = vec![escort(2)];
+    let d = diff(&old, &new);
+    assert_eq!(d.started.iter().map(|q| q.id).collect::<Vec<_>>(), [
+        QuestId(2)
+    ]);
+    assert_eq!(d.ended.iter().map(|q| q.id).collect::<Vec<_>>(), [QuestId(
+        1
+    )]);
+    assert!(d.ready_to_claim.is_empty());
+}
+
+#[test]
+fn diff_reports_the_switch_to_ready_to_claim_once() {
+    let active = vec![slay(1, QuestStatus::Active)];
+    let ready = vec![slay(1, QuestStatus::ReadyToClaim)];
+    let d = diff(&active, &ready);
+    assert_eq!(d.ready_to_claim.len(), 1);
+    assert!(d.started.is_empty() && d.ended.is_empty());
+    // Already ready in both: nothing new to say.
+    assert!(diff(&ready, &ready).is_empty());
+}
+
+#[test]
+fn a_quest_that_starts_ready_is_only_started() {
+    let d = diff(&[], &[slay(1, QuestStatus::ReadyToClaim)]);
+    assert_eq!(d.started.len(), 1);
+    assert!(d.ready_to_claim.is_empty());
+}
+
+#[test]
+fn position_changes_alone_are_not_notified() {
+    let old = vec![slay(1, QuestStatus::Active)];
+    let mut new = old.clone();
+    new[0].points[0].wpos.x += 50;
+    assert!(diff(&old, &new).is_empty());
+}
+
+// /quests and /quest <id>
+
+#[test]
+fn quests_command_without_quests() {
+    let lines = command_response(&[], None, Time(0.0)).unwrap();
+    assert_eq!(lines.iter().map(key).collect::<Vec<_>>(), [
+        "command-quests-empty"
+    ]);
+}
+
+#[test]
+fn quests_command_lists_every_quest_sorted_by_id() {
+    let log = vec![escort(5), slay(2, QuestStatus::ReadyToClaim)];
+    let lines = command_response(&log, None, Time(0.0)).unwrap();
+    assert_eq!(lines.len(), 3);
+    assert_eq!(key(&lines[0]), "command-quests-header");
+    assert_eq!(arg_nat(&lines[0], "count"), 2);
+    assert_eq!(key(&lines[1]), "command-quests-entry");
+    assert_eq!(arg_nat(&lines[1], "id"), 2);
+    assert_eq!(arg_key(&lines[1], "title"), "quest-title-slay");
+    assert_eq!(arg_key(&lines[1], "status"), "quest-status-ready_to_claim");
+    assert_eq!(arg_nat(&lines[2], "id"), 5);
+}
+
+#[test]
+fn quest_command_shows_the_detail_lines() {
+    let log = vec![slay(2, QuestStatus::Active), escort(5)];
+    let lines = command_response(&log, Some(5), Time(0.0)).unwrap();
+    assert_eq!(
+        lines.iter().map(key).collect::<Vec<_>>(),
+        escort(5)
+            .detail_lines(Time(0.0))
+            .iter()
+            .map(key)
+            .collect::<Vec<_>>()
+    );
+}
+
+#[test]
+fn quest_command_rejects_ids_outside_the_players_log() {
+    let log = vec![slay(2, QuestStatus::Active)];
+    let err = command_response(&log, Some(99), Time(0.0)).unwrap_err();
+    assert_eq!(key(&err), "command-quest-not_found");
+    assert_eq!(arg_nat(&err, "id"), 99);
+}

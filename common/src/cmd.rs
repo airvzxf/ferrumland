@@ -425,6 +425,8 @@ pub enum ServerChatCommand {
     Players,
     Poise,
     Portal,
+    Quest,
+    Quests,
     Region,
     ReloadChunks,
     RemoveLights,
@@ -893,6 +895,14 @@ impl ServerChatCommand {
                 Content::localized("command-revoke_build_all-desc"),
                 Some(Admin),
             ),
+            ServerChatCommand::Quest => cmd(
+                vec![Integer("id", 0, Required)],
+                Content::localized("command-quest-desc"),
+                None,
+            ),
+            ServerChatCommand::Quests => {
+                cmd(vec![], Content::localized("command-quests-desc"), None)
+            },
             ServerChatCommand::Region => cmd(
                 vec![Message(Optional)],
                 Content::localized("command-region-desc"),
@@ -1223,6 +1233,8 @@ impl ServerChatCommand {
             ServerChatCommand::Players => "players",
             ServerChatCommand::Poise => "poise",
             ServerChatCommand::Portal => "portal",
+            ServerChatCommand::Quest => "quest",
+            ServerChatCommand::Quests => "quests",
             ServerChatCommand::ResetRecipes => "reset_recipes",
             ServerChatCommand::Region => "region",
             ServerChatCommand::ReloadChunks => "reload_chunks",
