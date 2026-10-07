@@ -38,7 +38,6 @@ mod information;
 mod interaction;
 mod inventory_manip;
 mod invite;
-mod marker;
 mod mounting;
 mod player;
 mod trade;
@@ -110,7 +109,6 @@ pub fn register_event_systems(builder: &mut DispatcherBuilder) {
     invite::register_event_systems(builder);
     group_manip::register_event_systems(builder);
     information::register_event_systems(builder);
-    marker::register_event_systems(builder);
 }
 
 /// Server frontend events.

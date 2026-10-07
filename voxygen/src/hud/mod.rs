@@ -17,6 +17,8 @@ mod overitem;
 mod popup;
 mod prompt_dialog;
 mod quest;
+mod quest_log;
+mod quest_log_panel;
 mod settings_window;
 mod skillbar;
 mod slot_grid;
@@ -1324,6 +1326,7 @@ pub struct PersistedHudState {
     /// as new chat bubbles, so `new_messages` must be cleared every frame.
     pub message_backlog: MessageBacklog,
     pub location_markers: MapMarkers,
+    pub quest_tracking: quest_log::QuestTracking,
 }
 
 pub struct Hud {
@@ -3489,6 +3492,7 @@ impl Hud {
             &persisted_state.location_markers,
             &self.voxel_minimap,
             &self.extra_markers,
+            &persisted_state.quest_tracking,
         )
         .set(self.ids.minimap, ui_widgets)
         {
@@ -3994,6 +3998,7 @@ impl Hud {
                 &persisted_state.location_markers,
                 self.map_drag,
                 &self.extra_markers,
+                &persisted_state.quest_tracking,
             )
             .set(self.ids.map, ui_widgets)
             {
@@ -4017,6 +4022,9 @@ impl Hud {
                     },
                     map::Event::MapDrag(new_drag) => {
                         self.map_drag = new_drag;
+                    },
+                    map::Event::ToggleQuestTracked(id) => {
+                        persisted_state.quest_tracking.toggle(id);
                     },
                     map::Event::RemoveMarker => {
                         persisted_state
@@ -4776,6 +4784,8 @@ impl Hud {
         global_state: &mut GlobalState,
     ) {
         match dialogue.kind {
+            rtsim::DialogueKind::Marker(marker)
+                if marker.flags.contains(common::map::MarkerFlags::IS_QUEST) => {},
             rtsim::DialogueKind::Marker(marker) => {
                 // Remove any existing markers with the same ID
                 self.extra_markers.retain(|em| !em.marker.is_same(&marker));
@@ -4809,6 +4819,17 @@ impl Hud {
     }
 
     pub fn new_message(&mut self, msg: comp::ChatMsg) { self.new_messages.push_back(msg); }
+
+    pub fn quest_log_updated(&mut self, client: &Client, diff: common::quest_log::QuestLogDiff) {
+        quest_log::remove_superseded_markers(&mut self.extra_markers, client.quest_log());
+        self.persisted_state
+            .borrow_mut()
+            .quest_tracking
+            .forget_missing(client.quest_log());
+        for line in quest_log::notifications(&diff) {
+            self.new_message(comp::ChatType::Meta.into_msg(line));
+        }
+    }
 
     pub fn new_notification(&mut self, msg: UserNotification) {
         self.new_notifications.push_back(msg);

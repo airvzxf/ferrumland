@@ -1,4 +1,5 @@
 pub mod event;
+pub mod quest_log;
 pub mod rule;
 pub mod tick;
 
@@ -380,4 +381,5 @@ pub struct LoadedChunkState {
 
 pub fn add_server_systems(dispatch_builder: &mut DispatcherBuilder) {
     dispatch::<tick::Sys>(dispatch_builder, &[&common_systems::phys::Sys::sys_name()]);
+    dispatch::<quest_log::Sys>(dispatch_builder, &[&tick::Sys::sys_name()]);
 }

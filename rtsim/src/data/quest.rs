@@ -246,6 +246,8 @@ impl Quest {
 
     pub fn resolution(&self) -> Option<bool> { self.res.get() }
 
+    pub fn deposit(&self) -> Option<(ItemResource, f32)> { self.outcome.deposit }
+
     pub fn get_related_actors(&self) -> HashSet<ActorId> {
         let mut related = HashSet::default();
         self.for_related_actors(|actor| {

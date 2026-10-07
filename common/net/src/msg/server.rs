@@ -232,6 +232,7 @@ pub enum ServerGeneral {
     UpdateRecipes,
     SetPlayerRole(Option<AdminRole>),
     Gizmos(Vec<Gizmos>),
+    QuestLog(Vec<common::quest_log::QuestSummary>),
 }
 
 impl ServerGeneral {
@@ -380,7 +381,8 @@ impl ServerMsg {
                         | ServerGeneral::LocalWindUpdate(_)
                         | ServerGeneral::SpectatePosition(_)
                         | ServerGeneral::UpdateRecipes
-                        | ServerGeneral::Gizmos(_) => {
+                        | ServerGeneral::Gizmos(_)
+                        | ServerGeneral::QuestLog(_) => {
                             c_type == ClientType::Game && presence.is_some()
                         },
                         // Always possible

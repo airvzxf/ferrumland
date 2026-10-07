@@ -421,6 +421,7 @@ pub struct MiniMap<'a> {
     location_markers: &'a MapMarkers,
     voxel_minimap: &'a VoxelMinimap,
     extra_markers: &'a [super::map::ExtraMarker],
+    quest_tracking: &'a super::quest_log::QuestTracking,
 }
 
 impl<'a> MiniMap<'a> {
@@ -436,6 +437,7 @@ impl<'a> MiniMap<'a> {
         location_markers: &'a MapMarkers,
         voxel_minimap: &'a VoxelMinimap,
         extra_markers: &'a [super::map::ExtraMarker],
+        quest_tracking: &'a super::quest_log::QuestTracking,
     ) -> Self {
         Self {
             client,
@@ -450,6 +452,7 @@ impl<'a> MiniMap<'a> {
             location_markers,
             voxel_minimap,
             extra_markers,
+            quest_tracking,
         }
     }
 }
@@ -705,10 +708,13 @@ impl Widget for MiniMap<'_> {
                     .set(state.ids.voxel_minimap, ui);
             }
 
+            let quest_markers =
+                super::quest_log::tracked_markers(self.client.quest_log(), self.quest_tracking);
             let markers = self
                 .client
                 .markers()
                 .chain(self.extra_markers.iter().map(|em| &em.marker))
+                .chain(quest_markers.iter())
                 .collect::<Vec<_>>();
 
             // Map icons

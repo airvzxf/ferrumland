@@ -142,6 +142,7 @@ pub mod ai;
 pub mod data;
 pub mod event;
 pub mod generate;
+pub mod quest_log;
 pub mod rule;
 
 pub use self::{

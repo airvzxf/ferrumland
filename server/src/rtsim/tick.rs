@@ -4,18 +4,15 @@ use common::{
     LoadoutBuilder,
     calendar::Calendar,
     comp::{
-        self, Body, Content, Item,
+        self, Body, Item,
         inventory::trade_pricing::TradePricing,
         item::{ItemDefinitionIdOwned, Quality},
         slot::ArmorSlot,
     },
-    event::{
-        CreateNpcEvent, CreateShipEvent, DeleteEvent, EventBus, MarkerUpdateEvent, NpcBuilder,
-    },
+    event::{CreateNpcEvent, CreateShipEvent, DeleteEvent, EventBus, NpcBuilder},
     generation::{BodyBuilder, EntityConfig, EntityInfo},
-    map::Marker,
     resources::{DeltaTime, Time, TimeOfDay},
-    rtsim::{ActorId, QuestId},
+    rtsim::ActorId,
     slowjob::SlowJobPool,
     terrain::CoordinateConversions,
     trade::{Good, SiteInformation},
@@ -28,9 +25,8 @@ use rand::RngExt;
 use rtsim::{
     ai::ActorSystemData,
     data::{
-        Actors, Quests, Sites,
+        Sites,
         actor::{Actor, Presence, Profession, SimulationMode},
-        quest::QuestKind,
     },
 };
 use specs::{Entities, Join, LendJoin, Read, ReadExpect, ReadStorage, WriteExpect, WriteStorage};
@@ -446,27 +442,6 @@ fn get_actor_entity_info(
     }
 }
 
-fn build_slay_marker(actors: &Actors, quests: &Quests, quest_id: QuestId) -> Option<Marker> {
-    let quest = quests.get(quest_id)?;
-    let QuestKind::Slay { target, .. } = &quest.kind else {
-        unreachable!("filtered by caller")
-    };
-
-    let target_actor = actors
-        .actors
-        .get(*target)
-        .filter(|a| a.is_present_and_alive())?;
-    Some(
-        Marker::at(target_actor.wpos.xy())
-            .with_id(*target)
-            .with_label(
-                Content::localized("hud-map-creature-label")
-                    .with_arg("body", target_actor.body.localize_npc()),
-            )
-            .with_quest_flag(true),
-    )
-}
-
 #[derive(Default)]
 pub struct Sys;
 impl<'a> System<'a> for Sys {
@@ -478,7 +453,6 @@ impl<'a> System<'a> for Sys {
         Read<'a, EventBus<CreateShipEvent>>,
         Read<'a, EventBus<CreateNpcEvent>>,
         Read<'a, EventBus<DeleteEvent>>,
-        Read<'a, EventBus<MarkerUpdateEvent>>,
         WriteExpect<'a, RtSim>,
         ReadExpect<'a, Arc<world::World>>,
         ReadExpect<'a, world::IndexOwned>,
@@ -511,7 +485,6 @@ impl<'a> System<'a> for Sys {
             create_ship_events,
             create_npc_events,
             delete_events,
-            marker_update_events,
             mut rtsim,
             world,
             index,
@@ -533,7 +506,6 @@ impl<'a> System<'a> for Sys {
         let mut create_ship_emitter = create_ship_events.emitter();
         let mut create_npc_emitter = create_npc_events.emitter();
         let mut delete_emitter = delete_events.emitter();
-        let mut marker_emitter = marker_update_events.emitter();
         let rtsim = &mut *rtsim;
         let calendar_data = (*time_of_day, (*calendar).clone());
 
@@ -747,43 +719,6 @@ impl<'a> System<'a> for Sys {
                             delete_emitter.emit(DeleteEvent(entity));
                         }
                     },
-                }
-            }
-        }
-
-        for (arbiter_id, actor) in data.actors.actors.iter() {
-            if !matches!(actor.mode, SimulationMode::Loaded) {
-                continue;
-            }
-
-            for quest_id in data.quests.related_to(arbiter_id) {
-                let Some(quest) = data.quests.get(quest_id) else {
-                    continue;
-                };
-                let QuestKind::Slay { slayer, .. } = &quest.kind else {
-                    continue;
-                };
-                if *slayer == arbiter_id {
-                    continue;
-                }
-
-                let slayer_online = data
-                    .actors
-                    .actors
-                    .get(*slayer)
-                    .and_then(|a| a.character())
-                    .and_then(|c| c.last_present_at)
-                    .is_some_and(|t| data.tick.saturating_sub(t) < 60);
-                if !slayer_online {
-                    continue;
-                }
-
-                if let Some(marker) = build_slay_marker(&data.actors, &data.quests, quest_id) {
-                    marker_emitter.emit(MarkerUpdateEvent {
-                        sender: arbiter_id,
-                        recipient: *slayer,
-                        marker,
-                    });
                 }
             }
         }

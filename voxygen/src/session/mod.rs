@@ -386,6 +386,9 @@ impl SessionState {
                         };
                     }
                 },
+                client::Event::QuestLogUpdated(diff) => {
+                    self.hud.quest_log_updated(&client, diff);
+                },
                 client::Event::Dialogue(sender_uid, dialogue) => {
                     if let Some(sender) = client.state().ecs().entity_from_uid(sender_uid) {
                         self.hud.dialogue(sender, pos, dialogue, global_state);
