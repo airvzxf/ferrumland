@@ -3100,7 +3100,8 @@ impl Client {
                 self.update_available_recipes();
             },
             ServerGeneral::Gizmos(gizmos) => frontend_events.push(Event::Gizmos(gizmos)),
-            ServerGeneral::QuestLog(log) => {
+            ServerGeneral::QuestLog(mut log) => {
+                common::quest_log::keep_known_targets(&self.quest_log, &mut log);
                 let diff = common::quest_log::diff(&self.quest_log, &log);
                 self.quest_log = log;
                 if !diff.is_empty() {

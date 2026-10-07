@@ -1,7 +1,9 @@
 use super::*;
 use common::{
     map::MarkerFlags,
-    quest_log::{QuestPoint, QuestPointKind, QuestStatus, QuestSummaryKind},
+    quest_log::{
+        CourierTask, QuestItem, QuestPoint, QuestPointKind, QuestStatus, QuestSummaryKind,
+    },
 };
 
 fn quest(id: u64, status: QuestStatus, points: Vec<QuestPoint>) -> QuestSummary {
@@ -73,12 +75,12 @@ fn only_tracked_quests_produce_markers() {
         quest(2, QuestStatus::Active, vec![at(200)]),
     ];
     let mut t = QuestTracking::default();
-    assert_eq!(tracked_markers(&log, &t).len(), 2);
+    assert_eq!(tracked_markers(&log, &t, &[]).len(), 2);
     t.toggle(QuestId(1));
-    let markers = tracked_markers(&log, &t);
+    let markers = tracked_markers(&log, &t, &[]);
     assert_eq!(markers.len(), 1);
-    assert_eq!(markers[0].wpos, Vec2::new(200.0, 0.0));
-    assert!(markers[0].flags.contains(MarkerFlags::IS_QUEST));
+    assert_eq!(markers[0].0.wpos, Vec2::new(200.0, 0.0));
+    assert!(markers[0].0.flags.contains(MarkerFlags::IS_QUEST));
 }
 
 // Stale upstream markers
@@ -95,6 +97,22 @@ fn older_copy_of_a_quest_marker_is_removed() {
     remove_superseded_markers(&mut extras, &log);
     assert_eq!(extras.len(), 1);
     assert_eq!(extras[0].marker.wpos, Vec2::new(1.0, 1.0));
+}
+
+#[test]
+fn upstream_recipient_marker_is_removed_before_the_item_is_found() {
+    // Upstream dialogue drops a plain character marker on the recipient.
+    // It must go even while our own recipient marker is hidden.
+    let recipient = common::rtsim::ActorId::default();
+    let mut q = courier(1, CourierTask::Deliver(QuestItem::LegoomLeaf));
+    q.points[1].actor = Some(recipient);
+    let mut extras = vec![extra(
+        Marker::at(Vec2::new(500.0, 0.0))
+            .with_id(recipient)
+            .with_kind(common::map::MarkerKind::Character),
+    )];
+    remove_superseded_markers(&mut extras, &[q]);
+    assert!(extras.is_empty());
 }
 
 #[test]
@@ -183,4 +201,417 @@ fn map_centre_lands_on_the_target() {
             .reduce_partial_max()
             < 0.01
     );
+}
+
+// Quest icons
+
+#[test]
+fn icon_follows_the_quest_kind() {
+    let mut q = quest(1, QuestStatus::Active, vec![]);
+    assert_eq!(QuestIcon::of(&q), QuestIcon::Slay);
+    q.kind = QuestSummaryKind::Escort { destination: None };
+    assert_eq!(QuestIcon::of(&q), QuestIcon::Escort);
+    q.kind = QuestSummaryKind::Courier {
+        task: CourierTask::Message,
+        recipient_name: None,
+        destination: None,
+    };
+    assert_eq!(QuestIcon::of(&q), QuestIcon::Message);
+}
+
+fn courier(id: u64, task: CourierTask) -> QuestSummary {
+    let mut q = quest(id, QuestStatus::Active, vec![
+        QuestPoint {
+            kind: QuestPointKind::Spot,
+            wpos: Vec2::new(30, 0),
+            actor: None,
+        },
+        QuestPoint {
+            kind: QuestPointKind::Recipient,
+            wpos: Vec2::new(500, 0),
+            actor: None,
+        },
+    ]);
+    q.kind = QuestSummaryKind::Courier {
+        task,
+        recipient_name: None,
+        destination: None,
+    };
+    q
+}
+
+#[test]
+fn deliveries_and_fetches_show_the_item_they_need() {
+    let leaf = QuestItem::LegoomLeaf;
+    assert_eq!(
+        QuestIcon::of(&courier(1, CourierTask::Deliver(leaf))),
+        QuestIcon::Item(leaf)
+    );
+    assert_eq!(
+        QuestIcon::of(&courier(1, CourierTask::Fetch(leaf))),
+        QuestIcon::Item(leaf)
+    );
+}
+
+#[test]
+fn map_markers_follow_the_delivery_phase() {
+    let log = vec![courier(1, CourierTask::Deliver(QuestItem::GnarlingCarving))];
+    let tracking = QuestTracking::default();
+    let finding = tracked_markers(&log, &tracking, &[]);
+    assert_eq!(finding.len(), 1);
+    assert_eq!(finding[0].0.wpos, Vec2::new(30.0, 0.0));
+    let taking = tracked_markers(&log, &tracking, &[QuestItem::GnarlingCarving]);
+    assert_eq!(taking.len(), 2);
+    assert_eq!(taking[0].0.wpos, Vec2::new(500.0, 0.0));
+    assert_eq!(taking[1].0.wpos, Vec2::new(30.0, 0.0));
+}
+
+#[test]
+fn spot_and_recipient_get_different_icons() {
+    let carving = QuestItem::GnarlingCarving;
+    let log = vec![courier(1, CourierTask::Deliver(carving))];
+    let icons = tracked_markers(&log, &QuestTracking::default(), &[carving])
+        .into_iter()
+        .map(|(_, icon)| icon)
+        .collect::<Vec<_>>();
+    assert_eq!(icons, [QuestIcon::Item(carving), QuestIcon::Spot(carving)]);
+}
+
+#[test]
+fn quests_sharing_a_spot_draw_it_once() {
+    let carving = QuestItem::GnarlingCarving;
+    let log = vec![
+        courier(1, CourierTask::Deliver(carving)),
+        courier(2, CourierTask::Fetch(carving)),
+    ];
+    let markers = tracked_markers(&log, &QuestTracking::default(), &[]);
+    assert_eq!(markers.len(), 1);
+    assert_eq!(markers[0].1, QuestIcon::Spot(carving));
+}
+
+#[test]
+fn escortee_and_destination_get_different_icons() {
+    let mut q = quest(1, QuestStatus::Active, vec![
+        QuestPoint {
+            kind: QuestPointKind::Escortee,
+            wpos: Vec2::new(10, 0),
+            actor: None,
+        },
+        QuestPoint {
+            kind: QuestPointKind::Destination,
+            wpos: Vec2::new(900, 0),
+            actor: None,
+        },
+    ]);
+    q.kind = QuestSummaryKind::Escort { destination: None };
+    let icons = tracked_markers(&[q], &QuestTracking::default(), &[])
+        .into_iter()
+        .map(|(_, icon)| icon)
+        .collect::<Vec<_>>();
+    assert_eq!(icons, [QuestIcon::Escort, QuestIcon::Destination]);
+}
+
+// Panel lines
+
+fn styles(lines: &[(LineStyle, Content)]) -> Vec<LineStyle> {
+    lines.iter().map(|(s, _)| *s).collect()
+}
+
+fn rich(id: u64) -> QuestSummary {
+    let mut q = quest(id, QuestStatus::Active, vec![]);
+    q.reward = Some((common::rtsim::ItemResource::Coin, 1296));
+    q.deadline = Some(common::resources::Time(3600.0));
+    q
+}
+
+#[test]
+fn facts_show_reward_time_and_distance_in_that_order() {
+    let lines = facts(&rich(1), common::resources::Time(0.0), Some(5300.0));
+    assert_eq!(styles(&lines), [
+        LineStyle::Reward,
+        LineStyle::Time,
+        LineStyle::Distance
+    ]);
+    assert_eq!(lines[2].1, Content::Plain("5.3 km".to_string()));
+}
+
+#[test]
+fn facts_skip_what_the_quest_does_not_have() {
+    let q = quest(1, QuestStatus::Active, vec![]);
+    assert!(facts(&q, common::resources::Time(0.0), None).is_empty());
+}
+
+#[test]
+fn an_expired_quest_says_so() {
+    let lines = facts(&rich(1), common::resources::Time(4000.0), None);
+    assert_eq!(styles(&lines), [LineStyle::Reward, LineStyle::Expired]);
+}
+
+#[test]
+fn details_go_giver_status_description_phase() {
+    let carving = QuestItem::GnarlingCarving;
+    let mut q = courier(1, CourierTask::Deliver(carving));
+    q.giver_name = Some("Ana".to_string());
+    assert_eq!(styles(&details(&q, &[carving])), [
+        LineStyle::Giver,
+        LineStyle::Status,
+        LineStyle::Description,
+        LineStyle::Phase
+    ]);
+    // Without the item there is no phase line.
+    assert_eq!(styles(&details(&q, &[])), [
+        LineStyle::Giver,
+        LineStyle::Status,
+        LineStyle::Description
+    ]);
+}
+
+#[test]
+fn ready_to_claim_status_has_its_own_style() {
+    let q = quest(1, QuestStatus::ReadyToClaim, vec![]);
+    assert_eq!(styles(&details(&q, &[]))[1], LineStyle::Ready);
+}
+
+// Tracker placement
+
+#[test]
+fn tracker_sits_below_the_open_minimap() {
+    // Minimap frame: 190 high at scale 1, top-right at the given margins.
+    assert_eq!(tracker_margins(Vec2::new(10.0, 20.0), 1.5, true), [
+        20.0 + 190.0 * 1.5 + 6.0,
+        10.0
+    ]);
+}
+
+#[test]
+fn tracker_sits_below_the_closed_minimap() {
+    assert_eq!(tracker_margins(Vec2::new(10.0, 20.0), 1.0, false), [
+        20.0 + 18.0 + 6.0,
+        10.0
+    ]);
+}
+
+#[test]
+fn unset_minimap_scale_falls_back_like_the_minimap() {
+    assert_eq!(
+        tracker_margins(Vec2::zero(), 0.0, true),
+        tracker_margins(Vec2::zero(), 1.5, true)
+    );
+}
+
+#[test]
+fn tracker_distance_follows_the_delivery_phase() {
+    let log = vec![courier(1, CourierTask::Fetch(QuestItem::LegoomLeaf))];
+    let t = tracker(
+        &log,
+        &QuestTracking::default(),
+        &[QuestItem::LegoomLeaf],
+        Vec2::zero(),
+        0.0,
+        TRACKER_DEFAULT_ROWS,
+    );
+    assert_eq!(t.rows[0].distance, Some(500.0));
+}
+
+#[test]
+fn ready_to_claim_wins_over_the_kind() {
+    let q = quest(1, QuestStatus::ReadyToClaim, vec![]);
+    assert_eq!(QuestIcon::of(&q), QuestIcon::Claim);
+}
+
+#[test]
+fn every_marker_carries_its_quest_icon() {
+    let log = vec![
+        quest(1, QuestStatus::Active, vec![at(100), at(150)]),
+        quest(2, QuestStatus::ReadyToClaim, vec![at(200)]),
+    ];
+    let icons = tracked_markers(&log, &QuestTracking::default(), &[])
+        .into_iter()
+        .map(|(_, icon)| icon)
+        .collect::<Vec<_>>();
+    assert_eq!(icons, [QuestIcon::Slay, QuestIcon::Slay, QuestIcon::Claim]);
+}
+
+// HUD tracker
+
+/// Same as `InterfaceSettings::default().quest_tracker_rows`.
+const TRACKER_DEFAULT_ROWS: usize = 5;
+
+fn quest_at(id: u64, x: i32, y: i32) -> QuestSummary {
+    quest(id, QuestStatus::Active, vec![QuestPoint {
+        kind: QuestPointKind::Target,
+        wpos: Vec2::new(x, y),
+        actor: None,
+    }])
+}
+
+fn ids(t: &Tracker) -> Vec<u64> { t.rows.iter().map(|r| r.quest.id.0).collect() }
+
+#[test]
+fn tracker_lists_nearest_first() {
+    let log = vec![
+        quest_at(1, 300, 0),
+        quest_at(2, 100, 0),
+        quest_at(3, 0, 200),
+    ];
+    let t = tracker(
+        &log,
+        &QuestTracking::default(),
+        &[],
+        Vec2::zero(),
+        0.0,
+        TRACKER_DEFAULT_ROWS,
+    );
+    assert_eq!(ids(&t), [2, 3, 1]);
+    assert_eq!(t.rows[0].distance, Some(100.0));
+    assert_eq!(t.more, 0);
+}
+
+#[test]
+fn quests_without_a_point_go_last_and_ties_keep_id_order() {
+    let log = vec![
+        quest(9, QuestStatus::Active, vec![]),
+        quest_at(5, 50, 0),
+        quest_at(4, 0, 50),
+    ];
+    let t = tracker(
+        &log,
+        &QuestTracking::default(),
+        &[],
+        Vec2::zero(),
+        0.0,
+        TRACKER_DEFAULT_ROWS,
+    );
+    assert_eq!(ids(&t), [4, 5, 9]);
+    assert_eq!(t.rows[2].distance, None);
+    assert_eq!(t.rows[2].direction, None);
+}
+
+#[test]
+fn tracker_shows_five_and_counts_the_rest() {
+    let log = (1..=8)
+        .map(|i| quest_at(i, i as i32 * 10, 0))
+        .collect::<Vec<_>>();
+    let t = tracker(
+        &log,
+        &QuestTracking::default(),
+        &[],
+        Vec2::zero(),
+        0.0,
+        TRACKER_DEFAULT_ROWS,
+    );
+    assert_eq!(ids(&t), [1, 2, 3, 4, 5]);
+    assert_eq!(t.more, 3);
+}
+
+#[test]
+fn tracker_shows_as_many_rows_as_configured() {
+    let log = (1..=8)
+        .map(|i| quest_at(i, i as i32 * 10, 0))
+        .collect::<Vec<_>>();
+    let t = tracker(&log, &QuestTracking::default(), &[], Vec2::zero(), 0.0, 2);
+    assert_eq!(ids(&t), [1, 2]);
+    assert_eq!(t.more, 6);
+}
+
+#[test]
+fn untracked_quests_stay_out_of_the_tracker() {
+    let log = vec![quest_at(1, 10, 0), quest_at(2, 20, 0)];
+    let mut tracking = QuestTracking::default();
+    tracking.toggle(QuestId(1));
+    let t = tracker(
+        &log,
+        &tracking,
+        &[],
+        Vec2::zero(),
+        0.0,
+        TRACKER_DEFAULT_ROWS,
+    );
+    assert_eq!(ids(&t), [2]);
+    assert_eq!(t.more, 0);
+}
+
+#[test]
+fn nothing_tracked_means_an_empty_tracker() {
+    let t = tracker(
+        &[],
+        &QuestTracking::default(),
+        &[],
+        Vec2::zero(),
+        0.0,
+        TRACKER_DEFAULT_ROWS,
+    );
+    assert!(t.rows.is_empty());
+    assert_eq!(t.more, 0);
+}
+
+#[test]
+fn tracker_row_carries_the_quest_icon() {
+    let mut log = vec![quest_at(1, 10, 0)];
+    log[0].status = QuestStatus::ReadyToClaim;
+    let t = tracker(
+        &log,
+        &QuestTracking::default(),
+        &[],
+        Vec2::zero(),
+        0.0,
+        TRACKER_DEFAULT_ROWS,
+    );
+    assert_eq!(t.rows[0].icon, QuestIcon::Claim);
+}
+
+fn assert_close(a: Vec2<f32>, b: Vec2<f32>) {
+    assert!((a - b).magnitude() < 1e-4, "{a:?} != {b:?}");
+}
+
+#[test]
+fn target_straight_ahead_of_the_camera_points_up() {
+    for yaw in [0.0_f32, 0.7, 2.0, -1.3] {
+        // Camera::forward_xy for this yaw.
+        let forward = Vec2::new(yaw.sin(), yaw.cos());
+        let player = Vec2::new(500.0, -200.0);
+        let dir = screen_direction(player, player + forward * 80.0, yaw).unwrap();
+        assert_close(dir, Vec2::new(0.0, 1.0));
+    }
+}
+
+#[test]
+fn target_to_the_camera_right_points_right() {
+    let yaw = 0.9_f32;
+    // Camera::right_xy for this yaw.
+    let right = Vec2::new(yaw.cos(), -yaw.sin());
+    let dir = screen_direction(Vec2::zero(), right * 30.0, yaw).unwrap();
+    assert_close(dir, Vec2::new(1.0, 0.0));
+}
+
+#[test]
+fn standing_on_the_target_has_no_direction() {
+    let p = Vec2::new(10.0, 10.0);
+    assert_eq!(screen_direction(p, p + Vec2::new(0.3, 0.2), 1.0), None);
+}
+
+#[test]
+fn distance_is_metres_below_a_kilometre() {
+    assert_eq!(distance_text(0.4), "0 m");
+    assert_eq!(distance_text(85.4), "85 m");
+    assert_eq!(distance_text(999.4), "999 m");
+}
+
+#[test]
+fn distance_switches_to_kilometres() {
+    assert_eq!(distance_text(999.6), "1.0 km");
+    assert_eq!(distance_text(1000.0), "1.0 km");
+    assert_eq!(distance_text(12345.0), "12.3 km");
+}
+
+#[test]
+fn arrow_tip_points_along_the_direction() {
+    let c = Vec2::new(100.0, 50.0);
+    let [tip, right, notch, left] = arrow_points(c, Vec2::new(1.0, 0.0), 6.0);
+    assert_eq!(tip, [106.0, 50.0]);
+    // Corners sit behind the centre, mirrored across the arrow's axis.
+    assert!(right[0] < c.x && left[0] < c.x);
+    assert!((right[1] - c.y + (left[1] - c.y)).abs() < 1e-9);
+    assert!(right[1] < c.y, "right corner is clockwise from the tip");
+    assert!(notch[0] < c.x && notch[0] > right[0]);
 }

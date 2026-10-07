@@ -3,7 +3,12 @@
 ## Titles
 quest-title-slay = Slay: { $target }
 quest-title-escort = Escort { $name } to { $place }
-quest-title-courier = Deliver to { $name }
+quest-title-message = Tell { $name } a message
+quest-title-deliver = Bring { $item } to { $name }
+quest-title-fetch = Get { $item } for { $name }
+quest-item-gnarling_carving = a Gnarling Carving
+quest-item-legoom_leaf = a Legoom Leaf
+quest-phase-take_item = You have { $item }: take it to { $name }.
 quest-unknown-name = someone
 quest-unknown-place = somewhere
 
@@ -36,3 +41,14 @@ command-quests-empty = You have no active quests.
 command-quests-header = Active quests: { $count }
 command-quests-entry = #{ $id } { $title } ({ $status })
 command-quest-not_found = You have no active quest with id { $id }.
+
+## HUD tracker
+hud-settings-quest_tracker_rows = Quests in tracker
+hud-settings-quest_tracker = Show quest tracker
+hud-quest_tracker-more = +{ $count } more
+
+## Panel facts
+quest-fact-reward = { $amount } coins
+quest-fact-time_left = { $mins } min
+quest-fact-expired = Expired
+hud-map-quest-escortee-label = Escort { $name }

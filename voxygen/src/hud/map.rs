@@ -2,7 +2,7 @@ use super::{
     MapMarkers, QUALITY_COMMON, QUALITY_EPIC, QUALITY_HIGH, QUALITY_LOW, QUALITY_MODERATE, TEXT_BG,
     TEXT_BLUE_COLOR, TEXT_COLOR, TEXT_GRAY_COLOR, TEXT_VELORITE, UI_HIGHLIGHT_0, UI_MAIN,
     img_ids::{Imgs, ImgsRot},
-    quest_log::{self, QuestTracking},
+    quest_log::{self, QuestUi},
     quest_log_panel::{self, QuestLogPanel},
 };
 use crate::{
@@ -134,7 +134,7 @@ pub struct Map<'a> {
     location_markers: &'a MapMarkers,
     map_drag: Vec2<f64>,
     extra_markers: &'a [ExtraMarker],
-    quest_tracking: &'a QuestTracking,
+    quest: QuestUi<'a>,
 }
 impl<'a> Map<'a> {
     pub fn new(
@@ -150,7 +150,7 @@ impl<'a> Map<'a> {
         location_markers: &'a MapMarkers,
         map_drag: Vec2<f64>,
         extra_markers: &'a [ExtraMarker],
-        quest_tracking: &'a QuestTracking,
+        quest: QuestUi<'a>,
     ) -> Self {
         Self {
             imgs,
@@ -166,7 +166,7 @@ impl<'a> Map<'a> {
             location_markers,
             map_drag,
             extra_markers,
-            quest_tracking,
+            quest,
         }
     }
 }
@@ -390,17 +390,10 @@ impl Widget for Map<'_> {
         let max_drag = player_pos_chunks;
         let drag = self.map_drag.clamped(min_drag, max_drag);
 
-        for event in QuestLogPanel::new(
-            self.client,
-            self.imgs,
-            self.fonts,
-            i18n,
-            self.quest_tracking,
-        )
-        .down_from(state.ids.qlog_title, 10.0)
-        .align_middle_x_of(state.ids.qlog_align)
-        .w_h(224.0, 760.0)
-        .set(state.ids.quest_log_panel, ui)
+        for event in QuestLogPanel::new(self.client, self.imgs, self.fonts, i18n, self.quest)
+            .top_left_with_margins_on(state.ids.qlog_align, 64.0, 4.0)
+            .w_h(224.0, 754.0)
+            .set(state.ids.quest_log_panel, ui)
         {
             match event {
                 quest_log_panel::Event::ToggleTracked(id) => {
@@ -977,13 +970,13 @@ impl Widget for Map<'_> {
             });
         }
 
-        let quest_markers =
-            quest_log::tracked_markers(self.client.quest_log(), self.quest_tracking);
+        let quest_markers = self.quest.markers(self.client);
         let markers = self
             .client
             .markers()
             .chain(self.extra_markers.iter().map(|em| &em.marker))
-            .chain(quest_markers.iter())
+            .map(|m| (m, None))
+            .chain(quest_markers.iter().map(|(m, icon)| (m, Some(*icon))))
             .collect::<Vec<_>>();
 
         if state.ids.mmap_site_icons.len() < markers.len() {
@@ -1029,7 +1022,8 @@ impl Widget for Map<'_> {
                 }
             };
 
-        for (i, marker) in markers.iter().enumerate() {
+        for (i, &(marker, quest_icon)) in markers.iter().enumerate() {
+            let quest_img = quest_icon.map(|icon| self.quest.img(icon, self.imgs));
             let rside = zoom as f32 * 8.0 * 1.2;
 
             let (rpos, fade) =
@@ -1090,7 +1084,7 @@ impl Widget for Map<'_> {
             } else {
                 desc.into_owned()
             };
-            let site_btn = Button::image(match &marker.kind {
+            let site_btn = Button::image(quest_img.unwrap_or(match &marker.kind {
                 MarkerKind::Unknown => self.imgs.mmap_unknown,
                 MarkerKind::Town => self.imgs.mmap_site_town,
                 MarkerKind::ChapelSite => self.imgs.mmap_site_sea_chapel,
@@ -1110,14 +1104,14 @@ impl Widget for Map<'_> {
                 MarkerKind::Bridge => self.imgs.mmap_site_bridge,
                 MarkerKind::GliderCourse => self.imgs.mmap_site_glider_course,
                 MarkerKind::Character => self.imgs.mmap_character,
-            })
+            }))
             .x_y_position_relative_to(
                 state.ids.map_layers[0],
                 position::Relative::Scalar(rpos.x as f64),
                 position::Relative::Scalar(rpos.y as f64),
             )
             .w_h(rside as f64, rside as f64)
-            .hover_image(match &marker.kind {
+            .hover_image(quest_img.unwrap_or(match &marker.kind {
                 MarkerKind::Unknown => self.imgs.mmap_unknown_hover,
                 MarkerKind::Town => self.imgs.mmap_site_town_hover,
                 MarkerKind::ChapelSite => self.imgs.mmap_site_sea_chapel_hover,
@@ -1136,7 +1130,7 @@ impl Widget for Map<'_> {
                 MarkerKind::Bridge => self.imgs.mmap_site_bridge_hover,
                 MarkerKind::GliderCourse => self.imgs.mmap_site_glider_course_hover,
                 MarkerKind::Character => self.imgs.mmap_character_hover,
-            });
+            }));
             let site_btn = if let Some(color) = marker_color(marker, self.pulse) {
                 site_btn.image_color(color.alpha(fade))
             } else {
@@ -1770,9 +1764,9 @@ impl Widget for Map<'_> {
 pub fn marker_color(marker: &Marker, pulse: f32) -> Option<Color> {
     if marker.flags.contains(MarkerFlags::IS_QUEST) {
         Some(Color::Rgba(
-            0.3,
             1.0,
-            0.85,
+            1.0,
+            1.0,
             0.75 + (pulse * 4.0).sin() * 0.25,
         ))
     } else {

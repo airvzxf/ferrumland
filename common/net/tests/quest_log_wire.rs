@@ -4,7 +4,10 @@
 use common::{
     character::CharacterId,
     comp::PresenceKind,
-    quest_log::{QuestPoint, QuestPointKind, QuestStatus, QuestSummary, QuestSummaryKind},
+    quest_log::{
+        CourierTask, QuestItem, QuestPoint, QuestPointKind, QuestStatus, QuestSummary,
+        QuestSummaryKind,
+    },
     resources::Time,
     rtsim::{ItemResource, QuestId},
 };
@@ -40,6 +43,7 @@ fn sample_log() -> Vec<QuestSummary> {
         QuestSummary {
             id: QuestId(2),
             kind: QuestSummaryKind::Courier {
+                task: CourierTask::Fetch(QuestItem::LegoomLeaf),
                 recipient_name: None,
                 destination: Some("Puerto Sur".to_string()),
             },

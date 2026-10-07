@@ -3,7 +3,12 @@
 ## Títulos
 quest-title-slay = Matar: { $target }
 quest-title-escort = Escoltar a { $name } hasta { $place }
-quest-title-courier = Entregar a { $name }
+quest-title-message = Llevar un mensaje a { $name }
+quest-title-deliver = Llevar { $item } a { $name }
+quest-title-fetch = Conseguir { $item } para { $name }
+quest-item-gnarling_carving = una Talla de Gnarling
+quest-item-legoom_leaf = una Hoja de Legoom
+quest-phase-take_item = Ya tienes { $item }: llévasela a { $name }.
 quest-unknown-name = alguien
 quest-unknown-place = algún lugar
 
@@ -36,3 +41,14 @@ command-quests-empty = No tienes misiones activas.
 command-quests-header = Misiones activas: { $count }
 command-quests-entry = #{ $id } { $title } ({ $status })
 command-quest-not_found = No tienes ninguna misión activa con el id { $id }.
+
+## Rastreador en el HUD
+hud-settings-quest_tracker_rows = Misiones en el rastreador
+hud-settings-quest_tracker = Mostrar rastreador de misiones
+hud-quest_tracker-more = +{ $count } más
+
+## Datos del panel
+quest-fact-reward = { $amount } monedas
+quest-fact-time_left = { $mins } min
+quest-fact-expired = Vencida
+hud-map-quest-escortee-label = Escoltar a { $name }

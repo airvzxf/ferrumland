@@ -28,15 +28,62 @@ pub enum QuestSummaryKind {
         destination: Option<String>,
     },
     Courier {
+        task: CourierTask,
         recipient_name: Option<String>,
         destination: Option<String>,
     },
 }
 
 #[derive(Copy, Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub enum CourierTask {
+    Message,
+    /// Bring the item to someone else.
+    Deliver(QuestItem),
+    /// Bring the item back to the quest giver.
+    Fetch(QuestItem),
+}
+
+#[derive(Copy, Clone, Debug, PartialEq, Eq, Hash, Serialize, Deserialize)]
+pub enum QuestItem {
+    GnarlingCarving,
+    LegoomLeaf,
+}
+
+impl QuestItem {
+    pub const ALL: [Self; 2] = [Self::GnarlingCarving, Self::LegoomLeaf];
+
+    pub fn item_id(self) -> &'static str {
+        match self {
+            Self::GnarlingCarving => "common.items.quest.gnarling_carving",
+            Self::LegoomLeaf => "common.items.quest.legoom_leaf",
+        }
+    }
+
+    fn name(self) -> Content {
+        Content::localized(match self {
+            Self::GnarlingCarving => "quest-item-gnarling_carving",
+            Self::LegoomLeaf => "quest-item-legoom_leaf",
+        })
+    }
+
+    fn what_is_needed(self) -> Content {
+        Content::localized(match self {
+            Self::GnarlingCarving => "npc-response-quest-courier-gnarling-carving-what-is-needed",
+            Self::LegoomLeaf => "npc-response-quest-courier-legoom-leaf-what-is-needed",
+        })
+    }
+}
+
+#[derive(Copy, Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub enum QuestStatus {
     Active,
     ReadyToClaim,
+}
+
+#[derive(Copy, Clone, Debug, PartialEq, Eq)]
+pub enum TimeLeft {
+    Minutes(u64),
+    Expired,
 }
 
 #[derive(Copy, Clone, Debug, PartialEq, Serialize, Deserialize)]
@@ -49,6 +96,7 @@ pub struct QuestPoint {
 #[derive(Copy, Clone, Debug, PartialEq, Eq, Hash, Serialize, Deserialize)]
 pub enum QuestPointKind {
     Target,
+    Escortee,
     Giver,
     Recipient,
     Destination,
@@ -64,9 +112,22 @@ impl QuestSummary {
             QuestSummaryKind::Escort { destination } => Content::localized("quest-title-escort")
                 .with_arg("name", or_unknown(&self.giver_name, "quest-unknown-name"))
                 .with_arg("place", or_unknown(destination, "quest-unknown-place")),
-            QuestSummaryKind::Courier { recipient_name, .. } => {
-                Content::localized("quest-title-courier")
-                    .with_arg("name", or_unknown(recipient_name, "quest-unknown-name"))
+            QuestSummaryKind::Courier {
+                task,
+                recipient_name,
+                ..
+            } => {
+                let (key, item) = match task {
+                    CourierTask::Message => ("quest-title-message", None),
+                    CourierTask::Deliver(item) => ("quest-title-deliver", Some(item)),
+                    CourierTask::Fetch(item) => ("quest-title-fetch", Some(item)),
+                };
+                let title = Content::localized(key)
+                    .with_arg("name", or_unknown(recipient_name, "quest-unknown-name"));
+                match item {
+                    Some(item) => title.with_arg("item", item.name()),
+                    None => title,
+                }
             },
         }
     }
@@ -79,53 +140,144 @@ impl QuestSummary {
         }
     }
 
+    pub fn time_left(&self, now: Time) -> Option<TimeLeft> {
+        let secs_left = self.deadline?.0 - now.0;
+        Some(if secs_left > 0.0 {
+            TimeLeft::Minutes((secs_left / 60.0).ceil() as u64)
+        } else {
+            TimeLeft::Expired
+        })
+    }
+
+    pub fn giver_text(&self) -> Option<Content> {
+        self.giver_name
+            .as_ref()
+            .map(|name| Content::localized("quest-detail-giver").with_arg("name", name.as_str()))
+    }
+
     pub fn detail_lines(&self, now: Time) -> Vec<Content> {
         let mut lines = vec![self.title()];
-        if let Some(name) = &self.giver_name {
-            lines.push(Content::localized("quest-detail-giver").with_arg("name", name.as_str()));
-        }
+        lines.extend(self.giver_text());
         if let Some((ItemResource::Coin, amount)) = self.reward {
             lines.push(Content::localized("quest-detail-reward").with_arg("amount", amount as u64));
         }
-        if let Some(deadline) = self.deadline {
-            let secs_left = deadline.0 - now.0;
-            lines.push(if secs_left > 0.0 {
-                Content::localized("quest-detail-time_left")
-                    .with_arg("mins", (secs_left / 60.0).ceil() as u64)
-            } else {
-                Content::localized("quest-detail-expired")
-            });
-        }
+        lines.extend(self.time_left(now).map(|left| match left {
+            TimeLeft::Minutes(mins) => {
+                Content::localized("quest-detail-time_left").with_arg("mins", mins)
+            },
+            TimeLeft::Expired => Content::localized("quest-detail-expired"),
+        }));
+        lines.extend(self.what_to_do());
         lines.push(self.status_text());
         lines
     }
 
-    pub fn markers(&self) -> Vec<Marker> {
-        self.points
-            .iter()
-            .map(|point| {
-                let marker = Marker::at(point.wpos.as_())
-                    .with_quest_flag(true)
-                    .with_label(self.point_label(point.kind))
-                    .with_kind(match point.kind {
-                        QuestPointKind::Giver | QuestPointKind::Recipient => MarkerKind::Character,
-                        _ => MarkerKind::Unknown,
-                    });
-                match point.actor {
-                    Some(actor) => marker.with_id(actor),
-                    None => marker.with_id((self.id, point.kind)),
-                }
-            })
+    /// What the quest giver answers when asked about the quest.
+    pub fn what_to_do(&self) -> Option<Content> {
+        let text = match &self.kind {
+            QuestSummaryKind::Slay { .. } => None,
+            QuestSummaryKind::Escort { destination } => destination.as_ref().map(|dst| {
+                Content::localized("npc-response-quest-escort-where").with_arg("dst", dst.as_str())
+            }),
+            QuestSummaryKind::Courier {
+                task: CourierTask::Message,
+                recipient_name,
+                ..
+            } => Some(
+                Content::localized("npc-response-quest-messenger-what-is-needed")
+                    .with_arg("name", or_unknown(recipient_name, "quest-unknown-name")),
+            ),
+            QuestSummaryKind::Courier {
+                task: CourierTask::Deliver(item) | CourierTask::Fetch(item),
+                ..
+            } => Some(item.what_is_needed()),
+        }?;
+        // Upstream keys have several wordings; tie the choice to the quest so
+        // the text does not change every time it is built.
+        Some(with_seed(text, self.id.0 as u16))
+    }
+
+    pub fn required_item(&self) -> Option<QuestItem> {
+        match self.kind {
+            QuestSummaryKind::Courier {
+                task: CourierTask::Deliver(item) | CourierTask::Fetch(item),
+                ..
+            } => Some(item),
+            _ => None,
+        }
+    }
+
+    /// Points worth showing now. A delivery always shows where to find its
+    /// item, and who receives it only once the player holds one (listed
+    /// first, so it is the focus). A message only shows its recipient.
+    pub fn active_points(&self, held: &[QuestItem]) -> Vec<&QuestPoint> {
+        let of = |kind| self.points.iter().filter(move |p| p.kind == kind);
+        match (&self.kind, self.required_item()) {
+            (QuestSummaryKind::Courier { .. }, Some(item)) if held.contains(&item) => {
+                of(QuestPointKind::Recipient)
+                    .chain(of(QuestPointKind::Spot))
+                    .collect()
+            },
+            (QuestSummaryKind::Courier { .. }, Some(_)) => of(QuestPointKind::Spot).collect(),
+            (QuestSummaryKind::Courier { .. }, None) => of(QuestPointKind::Recipient).collect(),
+            _ => self.points.iter().collect(),
+        }
+    }
+
+    pub fn phase_text(&self, held: &[QuestItem]) -> Option<Content> {
+        let QuestSummaryKind::Courier { recipient_name, .. } = &self.kind else {
+            return None;
+        };
+        let item = self.required_item().filter(|i| held.contains(i))?;
+        Some(
+            Content::localized("quest-phase-take_item")
+                .with_arg("item", item.name())
+                .with_arg("name", or_unknown(recipient_name, "quest-unknown-name")),
+        )
+    }
+
+    pub fn markers(&self, held: &[QuestItem]) -> Vec<Marker> {
+        self.active_points(held)
+            .into_iter()
+            .map(|p| self.marker(p))
             .collect()
     }
 
-    pub fn focus(&self) -> Option<Vec2<i32>> { self.points.first().map(|p| p.wpos) }
+    /// Markers for every point, whatever the phase.
+    pub fn all_markers(&self) -> Vec<Marker> {
+        self.points.iter().map(|p| self.marker(p)).collect()
+    }
+
+    fn marker(&self, point: &QuestPoint) -> Marker {
+        let marker = Marker::at(point.wpos.as_())
+            .with_quest_flag(true)
+            .with_label(self.point_label(point.kind))
+            .with_kind(match point.kind {
+                QuestPointKind::Giver | QuestPointKind::Recipient | QuestPointKind::Escortee => {
+                    MarkerKind::Character
+                },
+                _ => MarkerKind::Unknown,
+            });
+        match point.actor {
+            Some(actor) => marker.with_id(actor),
+            None => marker.with_id((self.id, point.kind)),
+        }
+    }
+
+    pub fn focus(&self, held: &[QuestItem]) -> Option<Vec2<i32>> {
+        self.active_points(held).first().map(|p| p.wpos)
+    }
 
     fn point_label(&self, kind: QuestPointKind) -> Content {
         let (key, arg, value) = match (kind, &self.kind) {
             (QuestPointKind::Target, QuestSummaryKind::Slay { target }) => {
                 ("hud-map-creature-label", "body", body_name(target))
             },
+            (QuestPointKind::Escortee, _) => (
+                "hud-map-quest-escortee-label",
+                "name",
+                or_unknown(&self.giver_name, "quest-unknown-name"),
+            ),
             (QuestPointKind::Giver, _) => (
                 "hud-map-quest-giver-label",
                 "name",
@@ -147,6 +299,13 @@ impl QuestSummary {
     }
 }
 
+fn with_seed(mut content: Content, seed: u16) -> Content {
+    if let Content::Localized { seed: s, .. } = &mut content {
+        *s = seed;
+    }
+    content
+}
+
 fn body_name(target: &Option<Body>) -> Content {
     target.map_or_else(|| Content::localized("noun-creature"), |b| b.localize_npc())
 }
@@ -154,6 +313,25 @@ fn body_name(target: &Option<Body>) -> Content {
 fn or_unknown(text: &Option<String>, unknown_key: &str) -> Content {
     text.clone()
         .map_or_else(|| Content::localized(unknown_key), Content::Plain)
+}
+
+/// Keeps the body of slay targets that vanished from rtsim, so the title
+/// still names the monster once it is dead.
+pub fn keep_known_targets(old: &[QuestSummary], new: &mut [QuestSummary]) {
+    for quest in new {
+        if let QuestSummaryKind::Slay {
+            target: target @ None,
+        } = &mut quest.kind
+        {
+            *target = old
+                .iter()
+                .find(|o| o.id == quest.id)
+                .and_then(|o| match o.kind {
+                    QuestSummaryKind::Slay { target } => target,
+                    _ => None,
+                });
+        }
+    }
 }
 
 #[derive(Clone, Debug, Default, PartialEq)]

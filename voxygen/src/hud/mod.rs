@@ -19,6 +19,7 @@ mod prompt_dialog;
 mod quest;
 mod quest_log;
 mod quest_log_panel;
+mod quest_tracker;
 mod settings_window;
 mod skillbar;
 mod slot_grid;
@@ -308,6 +309,7 @@ widget_ids! {
         world_map,
         popup,
         minimap,
+        quest_tracker,
         prompt_dialog,
         bag,
         trade,
@@ -3492,7 +3494,10 @@ impl Hud {
             &persisted_state.location_markers,
             &self.voxel_minimap,
             &self.extra_markers,
-            &persisted_state.quest_tracking,
+            quest_log::QuestUi {
+                tracking: &persisted_state.quest_tracking,
+                item_imgs: &self.item_imgs,
+            },
         )
         .set(self.ids.minimap, ui_widgets)
         {
@@ -3504,6 +3509,29 @@ impl Hud {
                     global_state.settings.hud_position.minimap = pos;
                 },
             }
+        }
+        if global_state.settings.interface.quest_tracker_show {
+            let interface = &global_state.settings.interface;
+            let [top, right] = quest_log::tracker_margins(
+                global_state.settings.hud_position.minimap,
+                interface.minimap_scale,
+                interface.minimap_show,
+            );
+            quest_tracker::QuestTracker::new(
+                client,
+                &self.imgs,
+                &self.fonts,
+                i18n,
+                quest_log::QuestUi {
+                    tracking: &persisted_state.quest_tracking,
+                    item_imgs: &self.item_imgs,
+                },
+                camera.get_orientation().x,
+                interface.quest_tracker_rows as usize,
+            )
+            .w_h(quest_tracker::WIDTH, 0.0)
+            .top_right_with_margins_on(ui_widgets.window, top, right)
+            .set(self.ids.quest_tracker, ui_widgets);
         }
         drop(persisted_state);
 
@@ -3998,7 +4026,10 @@ impl Hud {
                 &persisted_state.location_markers,
                 self.map_drag,
                 &self.extra_markers,
-                &persisted_state.quest_tracking,
+                quest_log::QuestUi {
+                    tracking: &persisted_state.quest_tracking,
+                    item_imgs: &self.item_imgs,
+                },
             )
             .set(self.ids.map, ui_widgets)
             {

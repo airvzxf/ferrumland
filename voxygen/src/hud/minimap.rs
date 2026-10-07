@@ -421,7 +421,7 @@ pub struct MiniMap<'a> {
     location_markers: &'a MapMarkers,
     voxel_minimap: &'a VoxelMinimap,
     extra_markers: &'a [super::map::ExtraMarker],
-    quest_tracking: &'a super::quest_log::QuestTracking,
+    quest: super::quest_log::QuestUi<'a>,
 }
 
 impl<'a> MiniMap<'a> {
@@ -437,7 +437,7 @@ impl<'a> MiniMap<'a> {
         location_markers: &'a MapMarkers,
         voxel_minimap: &'a VoxelMinimap,
         extra_markers: &'a [super::map::ExtraMarker],
-        quest_tracking: &'a super::quest_log::QuestTracking,
+        quest: super::quest_log::QuestUi<'a>,
     ) -> Self {
         Self {
             client,
@@ -452,7 +452,7 @@ impl<'a> MiniMap<'a> {
             location_markers,
             voxel_minimap,
             extra_markers,
-            quest_tracking,
+            quest,
         }
     }
 }
@@ -708,13 +708,13 @@ impl Widget for MiniMap<'_> {
                     .set(state.ids.voxel_minimap, ui);
             }
 
-            let quest_markers =
-                super::quest_log::tracked_markers(self.client.quest_log(), self.quest_tracking);
+            let quest_markers = self.quest.markers(self.client);
             let markers = self
                 .client
                 .markers()
                 .chain(self.extra_markers.iter().map(|em| &em.marker))
-                .chain(quest_markers.iter())
+                .map(|m| (m, None))
+                .chain(quest_markers.iter().map(|(m, icon)| (m, Some(*icon))))
                 .collect::<Vec<_>>();
 
             // Map icons
@@ -762,7 +762,8 @@ impl Widget for MiniMap<'_> {
                 }
             };
 
-            for (i, marker) in markers.iter().enumerate() {
+            for (i, &(marker, quest_icon)) in markers.iter().enumerate() {
+                let quest_img = quest_icon.map(|icon| self.quest.img(icon, self.imgs));
                 let rpos =
                     match wpos_to_rpos(marker.wpos, marker.flags.contains(MarkerFlags::IS_QUEST)) {
                         Some(rpos) => rpos,
@@ -818,7 +819,7 @@ impl Widget for MiniMap<'_> {
                     _ => Color::Rgba(1.0, 1.0, 1.0, 0.0),
                 }))
                 .set(state.ids.mmap_site_icons_bgs[i], ui);
-                Image::new(match &marker.kind {
+                Image::new(quest_img.unwrap_or(match &marker.kind {
                     MarkerKind::Unknown => self.imgs.mmap_unknown,
                     MarkerKind::Town => self.imgs.mmap_site_town,
                     MarkerKind::ChapelSite => self.imgs.mmap_site_sea_chapel,
@@ -837,7 +838,7 @@ impl Widget for MiniMap<'_> {
                     MarkerKind::DwarvenMine => self.imgs.mmap_site_mine,
                     MarkerKind::VampireCastle => self.imgs.mmap_site_vampire_castle,
                     MarkerKind::Character => self.imgs.mmap_character,
-                })
+                }))
                 .middle_of(state.ids.mmap_site_icons_bgs[i])
                 .w_h(20.0, 20.0)
                 .color(Some(

@@ -100,6 +100,7 @@ fn courier_with_spot(id: u64) -> QuestSummary {
     QuestSummary {
         id: QuestId(id),
         kind: QuestSummaryKind::Courier {
+            task: CourierTask::Deliver(QuestItem::GnarlingCarving),
             recipient_name: Some("Luis".to_string()),
             destination: Some("Puerto Sur".to_string()),
         },
@@ -167,11 +168,53 @@ fn escort_title_names_the_escortee_and_the_place() {
     assert_eq!(arg_plain(&title, "place"), "Bosque Alto");
 }
 
+fn with_task(mut quest: QuestSummary, task: CourierTask) -> QuestSummary {
+    if let QuestSummaryKind::Courier { task: t, .. } = &mut quest.kind {
+        *t = task;
+    }
+    quest
+}
+
+const CARVING: QuestItem = QuestItem::GnarlingCarving;
+const LEAF: QuestItem = QuestItem::LegoomLeaf;
+
 #[test]
-fn courier_title_names_the_recipient() {
-    let title = courier_with_spot(3).title();
-    assert_eq!(key(&title), "quest-title-courier");
+fn message_title_names_the_recipient() {
+    let title = with_task(courier_with_spot(3), CourierTask::Message).title();
+    assert_eq!(key(&title), "quest-title-message");
     assert_eq!(arg_plain(&title, "name"), "Luis");
+}
+
+#[test]
+fn deliver_title_names_the_item_and_the_recipient() {
+    let title = courier_with_spot(3).title();
+    assert_eq!(key(&title), "quest-title-deliver");
+    assert_eq!(arg_key(&title, "item"), "quest-item-gnarling_carving");
+    assert_eq!(arg_plain(&title, "name"), "Luis");
+}
+
+#[test]
+fn fetch_title_names_the_item_and_who_wants_it() {
+    let title = with_task(courier_with_spot(3), CourierTask::Fetch(LEAF)).title();
+    assert_eq!(key(&title), "quest-title-fetch");
+    assert_eq!(arg_key(&title, "item"), "quest-item-legoom_leaf");
+    assert_eq!(arg_plain(&title, "name"), "Luis");
+}
+
+#[test]
+fn quest_items_use_the_upstream_item_ids() {
+    assert_eq!(CARVING.item_id(), "common.items.quest.gnarling_carving");
+    assert_eq!(LEAF.item_id(), "common.items.quest.legoom_leaf");
+}
+
+#[test]
+fn only_deliveries_and_fetches_require_an_item() {
+    assert_eq!(courier_with_spot(3).required_item(), Some(CARVING));
+    let fetch = with_task(courier_with_spot(3), CourierTask::Fetch(LEAF));
+    assert_eq!(fetch.required_item(), Some(LEAF));
+    let message = with_task(courier_with_spot(3), CourierTask::Message);
+    assert_eq!(message.required_item(), None);
+    assert_eq!(slay(1, QuestStatus::Active).required_item(), None);
 }
 
 #[test]
@@ -223,8 +266,61 @@ fn detail_lines_skip_missing_data() {
     assert_eq!(keys, [
         "quest-title-escort",
         "quest-detail-giver",
+        "npc-response-quest-escort-where",
         "quest-status-active",
     ]);
+}
+
+fn todo_line(quest: &QuestSummary) -> Option<Content> {
+    let lines = quest.detail_lines(Time(0.0));
+    // The "what to do" line sits right before the status line.
+    let todo = &lines[lines.len() - 2];
+    key(todo).starts_with("npc-response-").then(|| todo.clone())
+}
+
+#[test]
+fn deliveries_explain_where_the_item_comes_from() {
+    let carving = todo_line(&courier_with_spot(3)).unwrap();
+    assert_eq!(
+        key(&carving),
+        "npc-response-quest-courier-gnarling-carving-what-is-needed"
+    );
+    let leaf = todo_line(&with_task(courier_with_spot(3), CourierTask::Fetch(LEAF))).unwrap();
+    assert_eq!(
+        key(&leaf),
+        "npc-response-quest-courier-legoom-leaf-what-is-needed"
+    );
+}
+
+#[test]
+fn messages_explain_who_to_talk_to() {
+    let todo = todo_line(&with_task(courier_with_spot(3), CourierTask::Message)).unwrap();
+    assert_eq!(key(&todo), "npc-response-quest-messenger-what-is-needed");
+    assert_eq!(arg_plain(&todo, "name"), "Luis");
+}
+
+#[test]
+fn escorts_explain_the_destination_when_known() {
+    let todo = todo_line(&escort(2)).unwrap();
+    assert_eq!(key(&todo), "npc-response-quest-escort-where");
+    assert_eq!(arg_plain(&todo, "dst"), "Bosque Alto");
+    let mut unknown = escort(2);
+    unknown.kind = QuestSummaryKind::Escort { destination: None };
+    assert_eq!(todo_line(&unknown), None);
+}
+
+#[test]
+fn what_to_do_picks_the_same_wording_every_time() {
+    // Upstream dialogue keys have several wordings chosen by a seed; a
+    // random seed per call made the panel text change every frame.
+    assert_eq!(escort(2).what_to_do(), escort(2).what_to_do());
+    let message = with_task(courier_with_spot(3), CourierTask::Message);
+    assert_eq!(message.what_to_do(), message.what_to_do());
+}
+
+#[test]
+fn slays_have_no_extra_explanation() {
+    assert_eq!(todo_line(&slay(1, QuestStatus::Active)), None);
 }
 
 #[test]
@@ -243,6 +339,42 @@ fn time_left_rounds_minutes_up() {
 }
 
 #[test]
+fn time_left_is_whole_minutes_rounded_up() {
+    let quest = slay(1, QuestStatus::Active);
+    assert_eq!(quest.time_left(Time(600.0)), Some(TimeLeft::Minutes(50)));
+    assert_eq!(quest.time_left(Time(3541.0)), Some(TimeLeft::Minutes(1)));
+    assert_eq!(quest.time_left(Time(3600.0)), Some(TimeLeft::Expired));
+    assert_eq!(escort(2).time_left(Time(0.0)), None);
+}
+
+#[test]
+fn giver_text_names_who_gave_the_quest() {
+    let giver = slay(1, QuestStatus::Active).giver_text().unwrap();
+    assert_eq!(key(&giver), "quest-detail-giver");
+    assert_eq!(arg_plain(&giver, "name"), "Juan");
+    let mut nobody = escort(2);
+    nobody.giver_name = None;
+    assert_eq!(nobody.giver_text(), None);
+}
+
+#[test]
+fn escortee_marker_says_who_to_escort() {
+    let mut quest = escort(2);
+    quest.points.insert(0, QuestPoint {
+        kind: QuestPointKind::Escortee,
+        wpos: Vec2::new(40, 50),
+        actor: Some(actor(4)),
+    });
+    let markers = quest.markers(&[]);
+    assert_eq!(markers[0].wpos, Vec2::new(40.0, 50.0));
+    assert_eq!(markers[0].kind, MarkerKind::Character);
+    let label = markers[0].label.as_ref().unwrap();
+    assert_eq!(key(label), "hud-map-quest-escortee-label");
+    assert_eq!(arg_plain(label, "name"), "Ana");
+    assert_eq!(quest.focus(&[]), Some(Vec2::new(40, 50)));
+}
+
+#[test]
 fn past_deadline_says_expired() {
     let lines = slay(1, QuestStatus::Active).detail_lines(Time(3600.0));
     let keys = lines.iter().map(key).collect::<Vec<_>>();
@@ -254,9 +386,15 @@ fn past_deadline_says_expired() {
 
 #[test]
 fn one_quest_marker_per_point_at_the_point_position() {
-    let markers = courier_with_spot(3).markers();
+    let mut quest = escort(2);
+    quest.points.push(QuestPoint {
+        kind: QuestPointKind::Giver,
+        wpos: Vec2::new(900, 900),
+        actor: Some(actor(9)),
+    });
+    let markers = quest.markers(&[]);
     assert_eq!(markers.len(), 2);
-    assert_eq!(markers[0].wpos, Vec2::new(64.0, 96.0));
+    assert_eq!(markers[0].wpos, Vec2::new(500.0, 600.0));
     assert_eq!(markers[1].wpos, Vec2::new(900.0, 900.0));
     assert!(
         markers
@@ -269,30 +407,114 @@ fn one_quest_marker_per_point_at_the_point_position() {
 fn actor_markers_match_upstream_dialogue_markers() {
     // Upstream dialogue gives `Marker::with_id(target_actor)`; the client
     // relies on `is_same` to drop that stale copy.
-    let ours = &slay(1, QuestStatus::Active).markers()[0];
+    let ours = &slay(1, QuestStatus::Active).markers(&[])[0];
     let upstream = Marker::at(Vec2::zero()).with_id(actor(7));
     assert!(ours.is_same(&upstream));
 }
 
 #[test]
 fn place_markers_are_stable_and_unique_per_quest() {
-    let a1 = &escort(2).markers()[0];
-    let a2 = &escort(2).markers()[0];
-    let b = &escort(3).markers()[0];
+    let a1 = &escort(2).markers(&[])[0];
+    let a2 = &escort(2).markers(&[])[0];
+    let b = &escort(3).markers(&[])[0];
     assert!(a1.is_same(a2), "same quest, same point: same id");
     assert!(!a1.is_same(b), "different quests must not share ids");
 }
 
 #[test]
 fn marker_kind_marks_people_as_characters() {
-    let markers = courier_with_spot(3).markers();
-    assert_eq!(markers[0].kind, MarkerKind::Unknown);
-    assert_eq!(markers[1].kind, MarkerKind::Character);
+    assert_eq!(
+        courier_with_spot(3).markers(&[])[0].kind,
+        MarkerKind::Unknown
+    );
+    assert_eq!(
+        courier_with_spot(3).markers(&[CARVING])[0].kind,
+        MarkerKind::Character
+    );
+}
+
+// Delivery phases: find the item, then take it
+
+fn point_kinds(quest: &QuestSummary, held: &[QuestItem]) -> Vec<QuestPointKind> {
+    quest.active_points(held).iter().map(|p| p.kind).collect()
+}
+
+#[test]
+fn without_the_item_only_the_spot_is_shown() {
+    assert_eq!(point_kinds(&courier_with_spot(3), &[]), [
+        QuestPointKind::Spot
+    ]);
+    // Holding some other quest item changes nothing.
+    assert_eq!(point_kinds(&courier_with_spot(3), &[LEAF]), [
+        QuestPointKind::Spot
+    ]);
+}
+
+#[test]
+fn with_the_item_the_recipient_comes_first_and_the_spot_stays() {
+    // The spot stays so the player can gather more on the way.
+    assert_eq!(point_kinds(&courier_with_spot(3), &[CARVING]), [
+        QuestPointKind::Recipient,
+        QuestPointKind::Spot
+    ]);
+}
+
+#[test]
+fn an_item_without_a_spot_has_no_marker_until_it_is_found() {
+    let mut leaf = with_task(courier_with_spot(3), CourierTask::Deliver(LEAF));
+    leaf.points.retain(|p| p.kind != QuestPointKind::Spot);
+    assert!(point_kinds(&leaf, &[]).is_empty());
+    assert_eq!(point_kinds(&leaf, &[LEAF]), [QuestPointKind::Recipient]);
+}
+
+#[test]
+fn messages_always_show_the_recipient() {
+    let message = with_task(courier_with_spot(3), CourierTask::Message);
+    assert_eq!(point_kinds(&message, &[]), [QuestPointKind::Recipient]);
+}
+
+#[test]
+fn slays_and_escorts_show_every_point() {
+    assert_eq!(point_kinds(&escort(2), &[]), [QuestPointKind::Destination]);
+    assert_eq!(point_kinds(&slay(1, QuestStatus::Active), &[CARVING]), [
+        QuestPointKind::Target
+    ]);
+}
+
+#[test]
+fn holding_the_item_tells_where_to_take_it() {
+    let phase = courier_with_spot(3).phase_text(&[CARVING]).unwrap();
+    assert_eq!(key(&phase), "quest-phase-take_item");
+    assert_eq!(arg_key(&phase, "item"), "quest-item-gnarling_carving");
+    assert_eq!(arg_plain(&phase, "name"), "Luis");
+    assert_eq!(courier_with_spot(3).phase_text(&[]), None);
+    let message = with_task(courier_with_spot(3), CourierTask::Message);
+    assert_eq!(message.phase_text(&[CARVING]), None);
+}
+
+// Slay target names
+
+#[test]
+fn a_slain_target_keeps_its_last_known_body() {
+    let old = vec![slay(1, QuestStatus::Active), slay(2, QuestStatus::Active)];
+    let mut new = vec![
+        slay(1, QuestStatus::ReadyToClaim),
+        slay(3, QuestStatus::Active),
+    ];
+    for q in &mut new {
+        q.kind = QuestSummaryKind::Slay { target: None };
+    }
+    keep_known_targets(&old, &mut new);
+    assert_eq!(new[0].kind, QuestSummaryKind::Slay {
+        target: Some(wolf())
+    });
+    // A quest the client never saw keeps the generic name.
+    assert_eq!(new[1].kind, QuestSummaryKind::Slay { target: None });
 }
 
 #[test]
 fn ready_to_claim_marker_points_at_the_giver() {
-    let markers = slay(1, QuestStatus::ReadyToClaim).markers();
+    let markers = slay(1, QuestStatus::ReadyToClaim).markers(&[]);
     assert_eq!(markers.len(), 1);
     assert_eq!(markers[0].wpos, Vec2::new(10.0, 20.0));
     assert_eq!(
@@ -302,11 +524,15 @@ fn ready_to_claim_marker_points_at_the_giver() {
 }
 
 #[test]
-fn focus_is_the_first_point() {
-    assert_eq!(courier_with_spot(3).focus(), Some(Vec2::new(64, 96)));
+fn focus_is_the_first_active_point() {
+    assert_eq!(courier_with_spot(3).focus(&[]), Some(Vec2::new(64, 96)));
+    assert_eq!(
+        courier_with_spot(3).focus(&[CARVING]),
+        Some(Vec2::new(900, 900))
+    );
     let mut empty = escort(2);
     empty.points.clear();
-    assert_eq!(empty.focus(), None);
+    assert_eq!(empty.focus(&[]), None);
 }
 
 // Diff (client notifications)
