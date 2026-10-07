@@ -43,6 +43,7 @@ command-quests-entry = #{ $id } { $title } ({ $status })
 command-quest-not_found = No tienes ninguna misión activa con el id { $id }.
 
 ## Rastreador en el HUD
+hud-settings-quest_tracker_rows = Misiones en el rastreador
 hud-settings-quest_tracker = Mostrar rastreador de misiones
 hud-quest_tracker-more = +{ $count } más
 

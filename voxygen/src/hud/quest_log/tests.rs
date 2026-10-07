@@ -408,6 +408,7 @@ fn tracker_distance_follows_the_delivery_phase() {
         &[QuestItem::LegoomLeaf],
         Vec2::zero(),
         0.0,
+        TRACKER_DEFAULT_ROWS,
     );
     assert_eq!(t.rows[0].distance, Some(500.0));
 }
@@ -433,6 +434,9 @@ fn every_marker_carries_its_quest_icon() {
 
 // HUD tracker
 
+/// Same as `InterfaceSettings::default().quest_tracker_rows`.
+const TRACKER_DEFAULT_ROWS: usize = 5;
+
 fn quest_at(id: u64, x: i32, y: i32) -> QuestSummary {
     quest(id, QuestStatus::Active, vec![QuestPoint {
         kind: QuestPointKind::Target,
@@ -450,7 +454,14 @@ fn tracker_lists_nearest_first() {
         quest_at(2, 100, 0),
         quest_at(3, 0, 200),
     ];
-    let t = tracker(&log, &QuestTracking::default(), &[], Vec2::zero(), 0.0);
+    let t = tracker(
+        &log,
+        &QuestTracking::default(),
+        &[],
+        Vec2::zero(),
+        0.0,
+        TRACKER_DEFAULT_ROWS,
+    );
     assert_eq!(ids(&t), [2, 3, 1]);
     assert_eq!(t.rows[0].distance, Some(100.0));
     assert_eq!(t.more, 0);
@@ -463,7 +474,14 @@ fn quests_without_a_point_go_last_and_ties_keep_id_order() {
         quest_at(5, 50, 0),
         quest_at(4, 0, 50),
     ];
-    let t = tracker(&log, &QuestTracking::default(), &[], Vec2::zero(), 0.0);
+    let t = tracker(
+        &log,
+        &QuestTracking::default(),
+        &[],
+        Vec2::zero(),
+        0.0,
+        TRACKER_DEFAULT_ROWS,
+    );
     assert_eq!(ids(&t), [4, 5, 9]);
     assert_eq!(t.rows[2].distance, None);
     assert_eq!(t.rows[2].direction, None);
@@ -474,9 +492,26 @@ fn tracker_shows_five_and_counts_the_rest() {
     let log = (1..=8)
         .map(|i| quest_at(i, i as i32 * 10, 0))
         .collect::<Vec<_>>();
-    let t = tracker(&log, &QuestTracking::default(), &[], Vec2::zero(), 0.0);
+    let t = tracker(
+        &log,
+        &QuestTracking::default(),
+        &[],
+        Vec2::zero(),
+        0.0,
+        TRACKER_DEFAULT_ROWS,
+    );
     assert_eq!(ids(&t), [1, 2, 3, 4, 5]);
     assert_eq!(t.more, 3);
+}
+
+#[test]
+fn tracker_shows_as_many_rows_as_configured() {
+    let log = (1..=8)
+        .map(|i| quest_at(i, i as i32 * 10, 0))
+        .collect::<Vec<_>>();
+    let t = tracker(&log, &QuestTracking::default(), &[], Vec2::zero(), 0.0, 2);
+    assert_eq!(ids(&t), [1, 2]);
+    assert_eq!(t.more, 6);
 }
 
 #[test]
@@ -484,14 +519,28 @@ fn untracked_quests_stay_out_of_the_tracker() {
     let log = vec![quest_at(1, 10, 0), quest_at(2, 20, 0)];
     let mut tracking = QuestTracking::default();
     tracking.toggle(QuestId(1));
-    let t = tracker(&log, &tracking, &[], Vec2::zero(), 0.0);
+    let t = tracker(
+        &log,
+        &tracking,
+        &[],
+        Vec2::zero(),
+        0.0,
+        TRACKER_DEFAULT_ROWS,
+    );
     assert_eq!(ids(&t), [2]);
     assert_eq!(t.more, 0);
 }
 
 #[test]
 fn nothing_tracked_means_an_empty_tracker() {
-    let t = tracker(&[], &QuestTracking::default(), &[], Vec2::zero(), 0.0);
+    let t = tracker(
+        &[],
+        &QuestTracking::default(),
+        &[],
+        Vec2::zero(),
+        0.0,
+        TRACKER_DEFAULT_ROWS,
+    );
     assert!(t.rows.is_empty());
     assert_eq!(t.more, 0);
 }
@@ -500,7 +549,14 @@ fn nothing_tracked_means_an_empty_tracker() {
 fn tracker_row_carries_the_quest_icon() {
     let mut log = vec![quest_at(1, 10, 0)];
     log[0].status = QuestStatus::ReadyToClaim;
-    let t = tracker(&log, &QuestTracking::default(), &[], Vec2::zero(), 0.0);
+    let t = tracker(
+        &log,
+        &QuestTracking::default(),
+        &[],
+        Vec2::zero(),
+        0.0,
+        TRACKER_DEFAULT_ROWS,
+    );
     assert_eq!(t.rows[0].icon, QuestIcon::Claim);
 }
 

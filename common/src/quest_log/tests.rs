@@ -310,6 +310,15 @@ fn escorts_explain_the_destination_when_known() {
 }
 
 #[test]
+fn what_to_do_picks_the_same_wording_every_time() {
+    // Upstream dialogue keys have several wordings chosen by a seed; a
+    // random seed per call made the panel text change every frame.
+    assert_eq!(escort(2).what_to_do(), escort(2).what_to_do());
+    let message = with_task(courier_with_spot(3), CourierTask::Message);
+    assert_eq!(message.what_to_do(), message.what_to_do());
+}
+
+#[test]
 fn slays_have_no_extra_explanation() {
     assert_eq!(todo_line(&slay(1, QuestStatus::Active)), None);
 }

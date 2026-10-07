@@ -43,6 +43,7 @@ command-quests-entry = #{ $id } { $title } ({ $status })
 command-quest-not_found = You have no active quest with id { $id }.
 
 ## HUD tracker
+hud-settings-quest_tracker_rows = Quests in tracker
 hud-settings-quest_tracker = Show quest tracker
 hud-quest_tracker-more = +{ $count } more
 

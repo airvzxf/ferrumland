@@ -50,6 +50,9 @@ widget_ids! {
         hotkey_hints_button_label,
         quest_tracker_button,
         quest_tracker_button_label,
+        quest_tracker_rows_text,
+        quest_tracker_rows_slider,
+        quest_tracker_rows_value,
         ch_title,
         ch_transp_slider,
         ch_transp_value,
@@ -477,13 +480,48 @@ impl Widget for Interface<'_> {
             .color(TEXT_COLOR)
             .set(state.ids.quest_tracker_button_label, ui);
 
+        let tracker_rows = self.global_state.settings.interface.quest_tracker_rows;
+        Text::new(
+            &self
+                .localized_strings
+                .get_msg("hud-settings-quest_tracker_rows"),
+        )
+        .down_from(state.ids.quest_tracker_button, 8.0)
+        .font_size(self.fonts.cyri.scale(14))
+        .font_id(self.fonts.cyri.conrod_id)
+        .color(TEXT_COLOR)
+        .set(state.ids.quest_tracker_rows_text, ui);
+        if let Some(rows) = ImageSlider::discrete(
+            tracker_rows,
+            1,
+            100,
+            self.imgs.slider_indicator,
+            self.imgs.slider,
+        )
+        .w_h(104.0, 22.0)
+        .down_from(state.ids.quest_tracker_rows_text, 8.0)
+        .track_breadth(12.0)
+        .slider_length(10.0)
+        .pad_track((5.0, 5.0))
+        .set(state.ids.quest_tracker_rows_slider, ui)
+        {
+            events.push(QuestTrackerRows(rows));
+        }
+        Text::new(&format!("{tracker_rows}"))
+            .right_from(state.ids.quest_tracker_rows_slider, 8.0)
+            .font_size(self.fonts.cyri.scale(14))
+            .graphics_for(state.ids.quest_tracker_rows_slider)
+            .font_id(self.fonts.cyri.conrod_id)
+            .color(TEXT_COLOR)
+            .set(state.ids.quest_tracker_rows_value, ui);
+
         // Row background opacity
         Text::new(
             &self
                 .localized_strings
                 .get_msg("hud-settings-row_background_opacity"),
         )
-        .down_from(state.ids.quest_tracker_button, 10.0)
+        .down_from(state.ids.quest_tracker_rows_slider, 10.0)
         .font_size(self.fonts.cyri.scale(14))
         .font_id(self.fonts.cyri.conrod_id)
         .color(TEXT_COLOR)

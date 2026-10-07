@@ -34,6 +34,7 @@ pub struct QuestTracker<'a> {
     i18n: &'a Localization,
     quest: QuestUi<'a>,
     yaw: f32,
+    max_rows: usize,
     #[conrod(common_builder)]
     common: widget::CommonBuilder,
 }
@@ -46,6 +47,7 @@ impl<'a> QuestTracker<'a> {
         i18n: &'a Localization,
         quest: QuestUi<'a>,
         yaw: f32,
+        max_rows: usize,
     ) -> Self {
         Self {
             client,
@@ -54,6 +56,7 @@ impl<'a> QuestTracker<'a> {
             i18n,
             quest,
             yaw,
+            max_rows,
             common: widget::CommonBuilder::default(),
         }
     }
@@ -92,6 +95,7 @@ impl Widget for QuestTracker<'_> {
             &quest_log::held_items(self.client),
             player.xy(),
             self.yaw,
+            self.max_rows,
         );
         if tracker.rows.is_empty() {
             return;

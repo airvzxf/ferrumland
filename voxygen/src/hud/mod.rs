@@ -3527,6 +3527,7 @@ impl Hud {
                     item_imgs: &self.item_imgs,
                 },
                 camera.get_orientation().x,
+                interface.quest_tracker_rows as usize,
             )
             .w_h(quest_tracker::WIDTH, 0.0)
             .top_right_with_margins_on(ui_widgets.window, top, right)

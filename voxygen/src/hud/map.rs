@@ -391,9 +391,8 @@ impl Widget for Map<'_> {
         let drag = self.map_drag.clamped(min_drag, max_drag);
 
         for event in QuestLogPanel::new(self.client, self.imgs, self.fonts, i18n, self.quest)
-            .down_from(state.ids.qlog_title, 10.0)
-            .align_middle_x_of(state.ids.qlog_align)
-            .w_h(224.0, 760.0)
+            .top_left_with_margins_on(state.ids.qlog_align, 64.0, 4.0)
+            .w_h(224.0, 754.0)
             .set(state.ids.quest_log_panel, ui)
         {
             match event {

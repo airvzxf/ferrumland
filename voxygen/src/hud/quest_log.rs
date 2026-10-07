@@ -60,7 +60,7 @@ impl QuestIcon {
                 item_imgs.img_ids_or_not_found_img(ItemKey::Simple(item.item_id().to_string()))[0]
             },
             Self::Spot(_) => imgs.mmap_site_gnarling,
-            Self::Destination => imgs.location_marker,
+            Self::Destination => imgs.sp_indicator_arrow,
             Self::Claim => imgs.quest_ico,
         }
     }
@@ -243,8 +243,6 @@ pub fn tracker_margins(minimap_pos: Vec2<f64>, scale: f64, minimap_shown: bool) 
     [minimap_pos.y + height + 6.0, minimap_pos.x]
 }
 
-pub const TRACKER_MAX_ROWS: usize = 5;
-
 pub struct TrackerRow<'a> {
     pub quest: &'a QuestSummary,
     pub icon: QuestIcon,
@@ -258,13 +256,14 @@ pub struct Tracker<'a> {
 }
 
 /// Tracked quests nearest first (quests without a point last, ties by id),
-/// capped at [`TRACKER_MAX_ROWS`]; `more` counts the ones left out.
+/// capped at `max_rows`; `more` counts the ones left out.
 pub fn tracker<'a>(
     log: &'a [QuestSummary],
     tracking: &QuestTracking,
     held: &[QuestItem],
     player: Vec2<f32>,
     yaw: f32,
+    max_rows: usize,
 ) -> Tracker<'a> {
     let mut rows = log
         .iter()
@@ -285,8 +284,8 @@ pub fn tracker<'a>(
             .total_cmp(&dist(b))
             .then(a.quest.id.0.cmp(&b.quest.id.0))
     });
-    let more = rows.len().saturating_sub(TRACKER_MAX_ROWS);
-    rows.truncate(TRACKER_MAX_ROWS);
+    let more = rows.len().saturating_sub(max_rows);
+    rows.truncate(max_rows);
     Tracker { rows, more }
 }
 

@@ -158,6 +158,7 @@ pub enum Interface {
     ToggleBiomeChangePopups(bool),
     ToggleHotkeyHints(bool),
     ToggleQuestTracker(bool),
+    QuestTrackerRows(u32),
 
     CrosshairTransp(f32),
     CrosshairType(CrosshairType),
@@ -738,6 +739,9 @@ impl SettingsChange {
                     },
                     Interface::ToggleQuestTracker(show) => {
                         settings.interface.quest_tracker_show = show;
+                    },
+                    Interface::QuestTrackerRows(rows) => {
+                        settings.interface.quest_tracker_rows = rows;
                     },
                     Interface::ToggleTips(loading_tips) => {
                         settings.interface.loading_tips = loading_tips;

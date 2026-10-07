@@ -174,7 +174,7 @@ impl QuestSummary {
 
     /// What the quest giver answers when asked about the quest.
     pub fn what_to_do(&self) -> Option<Content> {
-        match &self.kind {
+        let text = match &self.kind {
             QuestSummaryKind::Slay { .. } => None,
             QuestSummaryKind::Escort { destination } => destination.as_ref().map(|dst| {
                 Content::localized("npc-response-quest-escort-where").with_arg("dst", dst.as_str())
@@ -191,7 +191,10 @@ impl QuestSummary {
                 task: CourierTask::Deliver(item) | CourierTask::Fetch(item),
                 ..
             } => Some(item.what_is_needed()),
-        }
+        }?;
+        // Upstream keys have several wordings; tie the choice to the quest so
+        // the text does not change every time it is built.
+        Some(with_seed(text, self.id.0 as u16))
     }
 
     pub fn required_item(&self) -> Option<QuestItem> {
@@ -294,6 +297,13 @@ impl QuestSummary {
         };
         Content::localized(key).with_arg(arg, value)
     }
+}
+
+fn with_seed(mut content: Content, seed: u16) -> Content {
+    if let Content::Localized { seed: s, .. } = &mut content {
+        *s = seed;
+    }
+    content
 }
 
 fn body_name(target: &Option<Body>) -> Content {
