@@ -218,3 +218,132 @@ fn every_marker_carries_its_quest_icon() {
         .collect::<Vec<_>>();
     assert_eq!(icons, [QuestIcon::Slay, QuestIcon::Slay, QuestIcon::Claim]);
 }
+
+// HUD tracker
+
+fn quest_at(id: u64, x: i32, y: i32) -> QuestSummary {
+    quest(id, QuestStatus::Active, vec![QuestPoint {
+        kind: QuestPointKind::Target,
+        wpos: Vec2::new(x, y),
+        actor: None,
+    }])
+}
+
+fn ids(t: &Tracker) -> Vec<u64> { t.rows.iter().map(|r| r.quest.id.0).collect() }
+
+#[test]
+fn tracker_lists_nearest_first() {
+    let log = vec![
+        quest_at(1, 300, 0),
+        quest_at(2, 100, 0),
+        quest_at(3, 0, 200),
+    ];
+    let t = tracker(&log, &QuestTracking::default(), Vec2::zero(), 0.0);
+    assert_eq!(ids(&t), [2, 3, 1]);
+    assert_eq!(t.rows[0].distance, Some(100.0));
+    assert_eq!(t.more, 0);
+}
+
+#[test]
+fn quests_without_a_point_go_last_and_ties_keep_id_order() {
+    let log = vec![
+        quest(9, QuestStatus::Active, vec![]),
+        quest_at(5, 50, 0),
+        quest_at(4, 0, 50),
+    ];
+    let t = tracker(&log, &QuestTracking::default(), Vec2::zero(), 0.0);
+    assert_eq!(ids(&t), [4, 5, 9]);
+    assert_eq!(t.rows[2].distance, None);
+    assert_eq!(t.rows[2].direction, None);
+}
+
+#[test]
+fn tracker_shows_five_and_counts_the_rest() {
+    let log = (1..=8)
+        .map(|i| quest_at(i, i as i32 * 10, 0))
+        .collect::<Vec<_>>();
+    let t = tracker(&log, &QuestTracking::default(), Vec2::zero(), 0.0);
+    assert_eq!(ids(&t), [1, 2, 3, 4, 5]);
+    assert_eq!(t.more, 3);
+}
+
+#[test]
+fn untracked_quests_stay_out_of_the_tracker() {
+    let log = vec![quest_at(1, 10, 0), quest_at(2, 20, 0)];
+    let mut tracking = QuestTracking::default();
+    tracking.toggle(QuestId(1));
+    let t = tracker(&log, &tracking, Vec2::zero(), 0.0);
+    assert_eq!(ids(&t), [2]);
+    assert_eq!(t.more, 0);
+}
+
+#[test]
+fn nothing_tracked_means_an_empty_tracker() {
+    let t = tracker(&[], &QuestTracking::default(), Vec2::zero(), 0.0);
+    assert!(t.rows.is_empty());
+    assert_eq!(t.more, 0);
+}
+
+#[test]
+fn tracker_row_carries_the_quest_icon() {
+    let mut log = vec![quest_at(1, 10, 0)];
+    log[0].status = QuestStatus::ReadyToClaim;
+    let t = tracker(&log, &QuestTracking::default(), Vec2::zero(), 0.0);
+    assert_eq!(t.rows[0].icon, QuestIcon::Claim);
+}
+
+fn assert_close(a: Vec2<f32>, b: Vec2<f32>) {
+    assert!((a - b).magnitude() < 1e-4, "{a:?} != {b:?}");
+}
+
+#[test]
+fn target_straight_ahead_of_the_camera_points_up() {
+    for yaw in [0.0_f32, 0.7, 2.0, -1.3] {
+        // Camera::forward_xy for this yaw.
+        let forward = Vec2::new(yaw.sin(), yaw.cos());
+        let player = Vec2::new(500.0, -200.0);
+        let dir = screen_direction(player, player + forward * 80.0, yaw).unwrap();
+        assert_close(dir, Vec2::new(0.0, 1.0));
+    }
+}
+
+#[test]
+fn target_to_the_camera_right_points_right() {
+    let yaw = 0.9_f32;
+    // Camera::right_xy for this yaw.
+    let right = Vec2::new(yaw.cos(), -yaw.sin());
+    let dir = screen_direction(Vec2::zero(), right * 30.0, yaw).unwrap();
+    assert_close(dir, Vec2::new(1.0, 0.0));
+}
+
+#[test]
+fn standing_on_the_target_has_no_direction() {
+    let p = Vec2::new(10.0, 10.0);
+    assert_eq!(screen_direction(p, p + Vec2::new(0.3, 0.2), 1.0), None);
+}
+
+#[test]
+fn distance_is_metres_below_a_kilometre() {
+    assert_eq!(distance_text(0.4), "0 m");
+    assert_eq!(distance_text(85.4), "85 m");
+    assert_eq!(distance_text(999.4), "999 m");
+}
+
+#[test]
+fn distance_switches_to_kilometres() {
+    assert_eq!(distance_text(999.6), "1.0 km");
+    assert_eq!(distance_text(1000.0), "1.0 km");
+    assert_eq!(distance_text(12345.0), "12.3 km");
+}
+
+#[test]
+fn arrow_tip_points_along_the_direction() {
+    let c = Vec2::new(100.0, 50.0);
+    let [tip, right, notch, left] = arrow_points(c, Vec2::new(1.0, 0.0), 6.0);
+    assert_eq!(tip, [106.0, 50.0]);
+    // Corners sit behind the centre, mirrored across the arrow's axis.
+    assert!(right[0] < c.x && left[0] < c.x);
+    assert!((right[1] - c.y + (left[1] - c.y)).abs() < 1e-9);
+    assert!(right[1] < c.y, "right corner is clockwise from the tip");
+    assert!(notch[0] < c.x && notch[0] > right[0]);
+}

@@ -48,6 +48,8 @@ widget_ids! {
         compact_item_slots_button_label,
         hotkey_hints_button,
         hotkey_hints_button_label,
+        quest_tracker_button,
+        quest_tracker_button_label,
         ch_title,
         ch_transp_slider,
         ch_transp_value,
@@ -451,13 +453,37 @@ impl Widget for Interface<'_> {
         .color(TEXT_COLOR)
         .set(state.ids.hotkey_hints_button_label, ui);
 
+        // Quest tracker
+        let show_quest_tracker = ToggleButton::new(
+            self.global_state.settings.interface.quest_tracker_show,
+            self.imgs.checkbox,
+            self.imgs.checkbox_checked,
+        )
+        .w_h(18.0, 18.0)
+        .down_from(state.ids.hotkey_hints_button, 8.0)
+        .hover_images(self.imgs.checkbox_mo, self.imgs.checkbox_checked_mo)
+        .press_images(self.imgs.checkbox_press, self.imgs.checkbox_checked)
+        .set(state.ids.quest_tracker_button, ui);
+
+        if self.global_state.settings.interface.quest_tracker_show != show_quest_tracker {
+            events.push(ToggleQuestTracker(show_quest_tracker));
+        }
+
+        Text::new(&self.localized_strings.get_msg("hud-settings-quest_tracker"))
+            .right_from(state.ids.quest_tracker_button, 10.0)
+            .font_size(self.fonts.cyri.scale(14))
+            .font_id(self.fonts.cyri.conrod_id)
+            .graphics_for(state.ids.quest_tracker_button)
+            .color(TEXT_COLOR)
+            .set(state.ids.quest_tracker_button_label, ui);
+
         // Row background opacity
         Text::new(
             &self
                 .localized_strings
                 .get_msg("hud-settings-row_background_opacity"),
         )
-        .down_from(state.ids.hotkey_hints_button, 10.0)
+        .down_from(state.ids.quest_tracker_button, 10.0)
         .font_size(self.fonts.cyri.scale(14))
         .font_id(self.fonts.cyri.conrod_id)
         .color(TEXT_COLOR)

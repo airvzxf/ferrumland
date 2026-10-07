@@ -61,6 +61,7 @@ pub struct InterfaceSettings {
     pub toggle_biome_change_popups: bool,
     pub toggle_compact_item_slots: bool,
     pub toggle_hotkey_hints: bool,
+    pub quest_tracker_show: bool,
     pub pause_menu_overlay_opacity: f32,
 }
 
@@ -120,6 +121,7 @@ impl Default for InterfaceSettings {
             toggle_biome_change_popups: true,
             toggle_compact_item_slots: false,
             toggle_hotkey_hints: true,
+            quest_tracker_show: true,
         }
     }
 }

@@ -19,6 +19,7 @@ mod prompt_dialog;
 mod quest;
 mod quest_log;
 mod quest_log_panel;
+mod quest_tracker;
 mod settings_window;
 mod skillbar;
 mod slot_grid;
@@ -308,6 +309,7 @@ widget_ids! {
         world_map,
         popup,
         minimap,
+        quest_tracker,
         prompt_dialog,
         bag,
         trade,
@@ -3504,6 +3506,25 @@ impl Hud {
                     global_state.settings.hud_position.minimap = pos;
                 },
             }
+        }
+        if global_state.settings.interface.quest_tracker_show
+            && let Some(mmap) = ui_widgets.kids_bounding_box(self.ids.minimap)
+        {
+            quest_tracker::QuestTracker::new(
+                client,
+                &self.imgs,
+                &self.fonts,
+                i18n,
+                &persisted_state.quest_tracking,
+                camera.get_orientation().x,
+            )
+            .w_h(quest_tracker::WIDTH, 0.0)
+            .top_right_with_margins_on(
+                ui_widgets.window,
+                ui_widgets.win_h / 2.0 - mmap.bottom() + 6.0,
+                ui_widgets.win_w / 2.0 - mmap.right(),
+            )
+            .set(self.ids.quest_tracker, ui_widgets);
         }
         drop(persisted_state);
 

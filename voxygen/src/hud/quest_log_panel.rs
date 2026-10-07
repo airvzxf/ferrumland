@@ -1,7 +1,7 @@
 use super::{
     TEXT_COLOR,
     img_ids::Imgs,
-    quest_log::{QuestIcon, QuestTracking},
+    quest_log::{QuestIcon, QuestTracking, READY_COLOR},
 };
 use crate::ui::fonts::Fonts;
 use client::Client;
@@ -70,7 +70,6 @@ impl<'a> QuestLogPanel<'a> {
 }
 
 const ROW_H: f64 = 30.0;
-const READY_COLOR: Color = Color::Rgba(0.3, 1.0, 0.85, 1.0);
 
 impl Widget for QuestLogPanel<'_> {
     type Event = Vec<Event>;

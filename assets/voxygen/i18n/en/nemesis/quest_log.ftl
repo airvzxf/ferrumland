@@ -36,3 +36,7 @@ command-quests-empty = You have no active quests.
 command-quests-header = Active quests: { $count }
 command-quests-entry = #{ $id } { $title } ({ $status })
 command-quest-not_found = You have no active quest with id { $id }.
+
+## HUD tracker
+hud-settings-quest_tracker = Show quest tracker
+hud-quest_tracker-more = +{ $count } more
