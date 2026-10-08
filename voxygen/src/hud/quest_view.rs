@@ -1,0 +1,135 @@
+use super::quest_log::QuestTracking;
+use common::{
+    quest_log::{QuestItem, QuestSummary},
+    resources::Time,
+    rtsim::QuestId,
+};
+use vek::Vec2;
+
+#[derive(Copy, Clone, Debug, PartialEq, Eq)]
+pub enum SortKey {
+    Reward,
+    Time,
+    Distance,
+}
+
+impl SortKey {
+    pub const ALL: [Self; 3] = [Self::Reward, Self::Time, Self::Distance];
+
+    fn descending_by_default(self) -> bool { matches!(self, Self::Reward) }
+}
+
+/// How the player wants the quest list shown. Lives for the session.
+#[derive(Clone, Debug, Default, PartialEq)]
+pub struct QuestView {
+    /// Newest criterion first; the others break ties. Empty means the
+    /// server's order. The bool is "descending".
+    pub sort: Vec<(SortKey, bool)>,
+    pub search: String,
+}
+
+#[derive(Clone, Debug, PartialEq)]
+pub enum Change {
+    Toggle(QuestId),
+    SetTracked(Vec<QuestId>, bool),
+    /// `None` is "Default": clears the chain.
+    Sort(Option<SortKey>),
+    FlipDirection,
+    Search(String),
+}
+
+impl QuestView {
+    pub fn primary(&self) -> Option<(SortKey, bool)> { self.sort.first().copied() }
+}
+
+pub fn apply(change: Change, view: &mut QuestView, tracking: &mut QuestTracking) {
+    match change {
+        Change::Toggle(id) => tracking.toggle(id),
+        Change::SetTracked(ids, tracked) => {
+            ids.into_iter().for_each(|id| tracking.set(id, tracked))
+        },
+        Change::Sort(None) => view.sort.clear(),
+        Change::Sort(Some(key)) => {
+            let descending = view
+                .sort
+                .iter()
+                .find(|(k, _)| *k == key)
+                .map_or(key.descending_by_default(), |(_, d)| *d);
+            view.sort.retain(|(k, _)| *k != key);
+            view.sort.insert(0, (key, descending));
+        },
+        Change::FlipDirection => {
+            if let Some((_, descending)) = view.sort.first_mut() {
+                *descending = !*descending;
+            }
+        },
+        Change::Search(text) => view.search = text,
+    }
+}
+
+/// Value a quest is sorted by; `None` when the quest lacks it.
+pub fn sort_value(
+    quest: &QuestSummary,
+    key: SortKey,
+    now: Time,
+    player: Option<Vec2<f32>>,
+    held: &[QuestItem],
+) -> Option<f64> {
+    match key {
+        SortKey::Reward => quest.reward.map(|(_, amount)| amount as f64),
+        SortKey::Time => quest.deadline.map(|d| d.0 - now.0),
+        SortKey::Distance => quest
+            .focus(held)
+            .zip(player)
+            .map(|(f, p)| f.as_::<f32>().distance(p) as f64),
+    }
+}
+
+/// Quests matching the search, in the chosen order. `text_of` gives the
+/// searchable text as shown on screen; `value_of` gives sort values.
+pub fn visible<'a>(
+    log: &'a [QuestSummary],
+    view: &QuestView,
+    text_of: impl Fn(&QuestSummary) -> String,
+    value_of: impl Fn(&QuestSummary, SortKey) -> Option<f64>,
+) -> Vec<&'a QuestSummary> {
+    let search = view.search.trim().to_lowercase();
+    let mut shown = log
+        .iter()
+        .filter(|q| search.is_empty() || text_of(q).to_lowercase().contains(&search))
+        .collect::<Vec<_>>();
+    if view.sort.is_empty() {
+        return shown;
+    }
+    shown.sort_by(|a, b| {
+        view.sort
+            .iter()
+            .map(
+                |&(key, descending)| match (value_of(a, key), value_of(b, key)) {
+                    (Some(x), Some(y)) if descending => y.total_cmp(&x),
+                    (Some(x), Some(y)) => x.total_cmp(&y),
+                    // Missing values go last whatever the direction.
+                    (x, y) => y.is_some().cmp(&x.is_some()),
+                },
+            )
+            .find(|o| o.is_ne())
+            .unwrap_or(a.id.0.cmp(&b.id.0))
+    });
+    shown
+}
+
+/// The select-all checkbox shows checked only when every visible quest is
+/// tracked.
+pub fn all_tracked(visible: &[&QuestSummary], tracking: &QuestTracking) -> bool {
+    !visible.is_empty() && visible.iter().all(|q| tracking.is_tracked(q.id))
+}
+
+/// What clicking the select-all checkbox does to the visible quests.
+pub fn select_all(visible: &[&QuestSummary], tracking: &QuestTracking) -> Change {
+    Change::SetTracked(
+        visible.iter().map(|q| q.id).collect(),
+        !all_tracked(visible, tracking),
+    )
+}
+
+#[cfg(test)] mod tests;
