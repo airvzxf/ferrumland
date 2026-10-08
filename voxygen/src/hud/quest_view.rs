@@ -1,6 +1,6 @@
 use super::quest_log::QuestTracking;
 use common::{
-    quest_log::{QuestItem, QuestSummary},
+    quest_log::{CourierTask, QuestItem, QuestStatus, QuestSummary, QuestSummaryKind},
     resources::Time,
     rtsim::QuestId,
 };
@@ -11,10 +11,18 @@ pub enum SortKey {
     Reward,
     Time,
     Distance,
+    Kind,
+    Status,
 }
 
 impl SortKey {
-    pub const ALL: [Self; 3] = [Self::Reward, Self::Time, Self::Distance];
+    pub const ALL: [Self; 5] = [
+        Self::Reward,
+        Self::Time,
+        Self::Distance,
+        Self::Kind,
+        Self::Status,
+    ];
 
     fn descending_by_default(self) -> bool { matches!(self, Self::Reward) }
 }
@@ -82,6 +90,22 @@ pub fn sort_value(
             .focus(held)
             .zip(player)
             .map(|(f, p)| f.as_::<f32>().distance(p) as f64),
+        // Slay, escort, message, then deliveries grouped by item.
+        SortKey::Kind => Some(match &quest.kind {
+            QuestSummaryKind::Slay { .. } => 0.0,
+            QuestSummaryKind::Escort { .. } => 1.0,
+            QuestSummaryKind::Courier { task, .. } => match task {
+                CourierTask::Message => 2.0,
+                CourierTask::Deliver(item) | CourierTask::Fetch(item) => match item {
+                    QuestItem::GnarlingCarving => 3.0,
+                    QuestItem::LegoomLeaf => 4.0,
+                },
+            },
+        }),
+        SortKey::Status => Some(match quest.status {
+            QuestStatus::ReadyToClaim => 0.0,
+            QuestStatus::Active => 1.0,
+        }),
     }
 }
 

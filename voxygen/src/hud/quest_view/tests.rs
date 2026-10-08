@@ -61,7 +61,7 @@ fn sort_values_are_coins_seconds_left_and_blocks() {
 #[test]
 fn missing_data_has_no_sort_value() {
     let q = quest(1, None, None, None);
-    for key in SortKey::ALL {
+    for key in [SortKey::Reward, SortKey::Time, SortKey::Distance] {
         assert_eq!(values(&q, key), None);
     }
     // Without a player position there is no distance either.
@@ -245,4 +245,66 @@ fn select_all_only_touches_visible_quests() {
 #[test]
 fn nothing_visible_is_never_all_tracked() {
     assert!(!all_tracked(&[], &QuestTracking::default()));
+}
+
+// Type and status
+
+fn of_kind(id: u64, kind: QuestSummaryKind) -> QuestSummary {
+    QuestSummary {
+        kind,
+        ..quest(id, None, None, None)
+    }
+}
+
+fn courier(id: u64, task: common::quest_log::CourierTask) -> QuestSummary {
+    of_kind(id, QuestSummaryKind::Courier {
+        task,
+        recipient_name: None,
+        destination: None,
+    })
+}
+
+#[test]
+fn type_groups_each_kind_of_quest_apart() {
+    use common::quest_log::{CourierTask::*, QuestItem::*};
+    let log = vec![
+        courier(1, Fetch(LegoomLeaf)),
+        courier(2, Deliver(GnarlingCarving)),
+        of_kind(3, QuestSummaryKind::Escort { destination: None }),
+        courier(4, Message),
+        quest(5, None, None, None),
+        courier(6, Deliver(LegoomLeaf)),
+        courier(7, Fetch(GnarlingCarving)),
+    ];
+    // Slay, escort, message, gnarling carving, legoom leaf; deliveries and
+    // fetches of the same item share a group.
+    assert_eq!(order(&log, &sorted_by(&[SortKey::Kind])), [
+        5, 3, 4, 2, 7, 1, 6
+    ]);
+}
+
+#[test]
+fn status_puts_quests_ready_to_claim_first() {
+    let mut ready = quest(2, None, None, None);
+    ready.status = QuestStatus::ReadyToClaim;
+    let log = vec![
+        quest(1, None, None, None),
+        ready,
+        quest(3, None, None, None),
+    ];
+    assert_eq!(order(&log, &sorted_by(&[SortKey::Status])), [2, 1, 3]);
+}
+
+#[test]
+fn type_and_status_chain_with_the_rest() {
+    // Type first, then reward inside each type.
+    let log = vec![
+        quest(1, Some(100), None, None),
+        of_kind(2, QuestSummaryKind::Escort { destination: None }),
+        quest(3, Some(900), None, None),
+    ];
+    assert_eq!(
+        order(&log, &sorted_by(&[SortKey::Reward, SortKey::Kind])),
+        [3, 1, 2]
+    );
 }

@@ -58,5 +58,7 @@ hud-quest_log-sort-default = Default order
 hud-quest_log-sort-reward = By reward
 hud-quest_log-sort-time = By time left
 hud-quest_log-sort-distance = By distance
+hud-quest_log-sort-kind = By type
+hud-quest_log-sort-status = By status
 hud-quest_log-search = Search quests...
 hud-quest_log-no_match = No quests match.

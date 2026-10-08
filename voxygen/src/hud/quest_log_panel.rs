@@ -364,6 +364,8 @@ impl Widget for QuestLogPanel<'_> {
             "hud-quest_log-sort-reward",
             "hud-quest_log-sort-time",
             "hud-quest_log-sort-distance",
+            "hud-quest_log-sort-kind",
+            "hud-quest_log-sort-status",
         ]
         .map(|key| self.i18n.get_msg(key).into_owned());
         let selected = primary.map_or(0, |(key, _)| {
