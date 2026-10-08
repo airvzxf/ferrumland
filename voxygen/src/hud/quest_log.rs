@@ -70,6 +70,7 @@ impl QuestIcon {
 #[derive(Copy, Clone)]
 pub struct QuestUi<'a> {
     pub tracking: &'a QuestTracking,
+    pub view: &'a super::quest_view::QuestView,
     pub item_imgs: &'a ItemImgs,
 }
 
@@ -105,6 +106,14 @@ pub struct QuestTracking {
 
 impl QuestTracking {
     pub fn is_tracked(&self, id: QuestId) -> bool { !self.hidden.contains(&id) }
+
+    pub fn set(&mut self, id: QuestId, tracked: bool) {
+        if tracked {
+            self.hidden.remove(&id);
+        } else {
+            self.hidden.insert(id);
+        }
+    }
 
     pub fn toggle(&mut self, id: QuestId) {
         if !self.hidden.remove(&id) {

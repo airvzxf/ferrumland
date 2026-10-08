@@ -52,3 +52,13 @@ quest-fact-reward = { $amount } monedas
 quest-fact-time_left = { $mins } min
 quest-fact-expired = Vencida
 hud-map-quest-escortee-label = Escoltar a { $name }
+
+## Barra del panel
+hud-quest_log-sort-default = Orden normal
+hud-quest_log-sort-reward = Por recompensa
+hud-quest_log-sort-time = Por tiempo restante
+hud-quest_log-sort-distance = Por distancia
+hud-quest_log-sort-kind = Por tipo
+hud-quest_log-sort-status = Por estado
+hud-quest_log-search = Buscar misiones...
+hud-quest_log-no_match = Ninguna misión coincide.

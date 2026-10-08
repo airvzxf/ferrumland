@@ -1,14 +1,19 @@
 use super::{
-    TEXT_COLOR,
+    MENU_BG, TEXT_COLOR, TEXT_GRAY_COLOR,
     img_ids::Imgs,
     quest_log::{self, QuestIcon, QuestUi, READY_COLOR},
+    quest_view::{self, Change, SortKey},
 };
 use crate::ui::fonts::Fonts;
 use client::Client;
-use common::{quest_log::QuestStatus, resources::Time, rtsim::QuestId};
+use common::{
+    quest_log::{QuestStatus, QuestSummary, QuestSummaryKind},
+    resources::Time,
+    rtsim::QuestId,
+};
 use conrod_core::{
-    Color, Colorable, Positionable, Sizeable, Widget, WidgetCommon, color,
-    widget::{self, Button, Image, Rectangle, Scrollbar, Text},
+    Color, Colorable, Labelable, Positionable, Sizeable, Widget, WidgetCommon, color,
+    widget::{self, Button, DropDownList, Image, Rectangle, Scrollbar, Text, TextEdit},
     widget_ids,
 };
 use i18n::Localization;
@@ -19,6 +24,14 @@ widget_ids! {
         bg,
         scrollbar,
         empty_text,
+        tool_all,
+        sort_list,
+        sort_dir,
+        search_bg,
+        search_hint,
+        search,
+        search_clear,
+        toolbar_rule,
         bottom_pad,
         anchors[],
         rows[],
@@ -37,7 +50,7 @@ pub struct State {
 }
 
 pub enum Event {
-    ToggleTracked(QuestId),
+    View(Change),
     CenterOn(Vec2<i32>),
 }
 
@@ -71,6 +84,13 @@ impl<'a> QuestLogPanel<'a> {
     }
 }
 
+/// Fixed sort and search bar above the list.
+const TOOLBAR_H: f64 = 68.0;
+const SEARCH_TOP: f64 = 30.0;
+const SEARCH_H: f64 = 26.0;
+/// `TextEdit` draws from its top edge; a box one line high, centred in the
+/// search field, keeps the text and cursor vertically centred.
+const SEARCH_LINE_H: f64 = 16.0;
 /// Up to reward, time left and distance.
 const FACTS: usize = 3;
 const TEXT_X: f64 = 47.0;
@@ -124,8 +144,8 @@ impl Widget for QuestLogPanel<'_> {
         let now = Time(self.client.state().get_time());
         let width = rect.w();
 
-        Rectangle::fill_with(rect.dim(), color::TRANSPARENT)
-            .middle_of(id)
+        Rectangle::fill_with([width, rect.h() - TOOLBAR_H], color::TRANSPARENT)
+            .mid_bottom_of(id)
             .scroll_kids_vertically()
             .set(state.ids.bg, ui);
         Scrollbar::y_axis(state.ids.bg)
@@ -151,7 +171,26 @@ impl Widget for QuestLogPanel<'_> {
             .and_then(|id| log.iter().find(|q| q.id == id))
             .map(|q| quest_log::details(q, &held))
             .unwrap_or_default();
-        let n = log.len();
+        let text_of = |q: &QuestSummary| {
+            let place = match &q.kind {
+                QuestSummaryKind::Escort { destination }
+                | QuestSummaryKind::Courier { destination, .. } => destination.as_deref(),
+                QuestSummaryKind::Slay { .. } => None,
+            };
+            [
+                Some(self.i18n.get_content(&q.title())),
+                q.giver_name.clone(),
+                place.map(str::to_owned),
+            ]
+            .into_iter()
+            .flatten()
+            .collect::<Vec<_>>()
+            .join(" ")
+        };
+        let shown = quest_view::visible(log, self.quest.view, text_of, |q, key| {
+            quest_view::sort_value(q, key, now, player, &held)
+        });
+        let n = shown.len();
         if state.ids.rows.len() < n || state.ids.details.len() < details.len() {
             state.update(|s| {
                 let id_gen = &mut ui.widget_id_generator();
@@ -176,7 +215,7 @@ impl Widget for QuestLogPanel<'_> {
         };
         let mut last = None;
         let mut clicked = None;
-        for (i, quest) in log.iter().enumerate() {
+        for (i, &quest) in shown.iter().enumerate() {
             // A zero-height anchor marks the top of the row; everything in it
             // hangs from it, so the row grows with its text.
             let anchor =
@@ -242,7 +281,7 @@ impl Widget for QuestLogPanel<'_> {
                 .set(state.ids.checkboxes[i], ui)
                 .was_clicked()
             {
-                events.push(Event::ToggleTracked(quest.id));
+                events.push(Event::View(Change::Toggle(quest.id)));
             }
 
             Image::new(self.quest.img(QuestIcon::of(quest), self.imgs))
@@ -288,6 +327,114 @@ impl Widget for QuestLogPanel<'_> {
                 .parent(state.ids.bg)
                 .down_from(last, 0.0)
                 .set(state.ids.bottom_pad, ui);
+        }
+
+        if shown.is_empty() {
+            Text::new(&self.i18n.get_msg("hud-quest_log-no_match"))
+                .mid_top_with_margin_on(state.ids.bg, 10.0)
+                .font_id(self.fonts.cyri.conrod_id)
+                .font_size(self.fonts.cyri.scale(14))
+                .color(TEXT_COLOR)
+                .set(state.ids.empty_text, ui);
+        }
+
+        // The bar is drawn last so the open dropdown covers the rows.
+        let (img, hover) = if quest_view::all_tracked(&shown, self.quest.tracking) {
+            (self.imgs.checkbox_checked, self.imgs.checkbox_checked_mo)
+        } else {
+            (self.imgs.checkbox, self.imgs.checkbox_mo)
+        };
+        if Button::image(img)
+            .hover_image(hover)
+            .w_h(18.0, 18.0)
+            .top_left_with_margins_on(id, 3.0, 4.0)
+            .set(state.ids.tool_all, ui)
+            .was_clicked()
+            && !shown.is_empty()
+        {
+            events.push(Event::View(quest_view::select_all(
+                &shown,
+                self.quest.tracking,
+            )));
+        }
+
+        let primary = self.quest.view.primary();
+        let labels = [
+            "hud-quest_log-sort-default",
+            "hud-quest_log-sort-reward",
+            "hud-quest_log-sort-time",
+            "hud-quest_log-sort-distance",
+            "hud-quest_log-sort-kind",
+            "hud-quest_log-sort-status",
+        ]
+        .map(|key| self.i18n.get_msg(key).into_owned());
+        let selected = primary.map_or(0, |(key, _)| {
+            1 + SortKey::ALL.iter().position(|k| *k == key).unwrap_or(0)
+        });
+        if let Some(choice) = DropDownList::new(&labels, Some(selected))
+            .w_h(150.0, 22.0)
+            .color(MENU_BG)
+            .label_color(TEXT_COLOR)
+            .label_font_id(self.fonts.cyri.conrod_id)
+            .label_font_size(self.fonts.cyri.scale(12))
+            .right_from(state.ids.tool_all, 6.0)
+            .set(state.ids.sort_list, ui)
+        {
+            let key = choice.checked_sub(1).map(|i| SortKey::ALL[i]);
+            events.push(Event::View(Change::Sort(key)));
+        }
+        if let Some((_, descending)) = primary
+            && Button::image(if descending {
+                self.imgs.indicator_group_down
+            } else {
+                self.imgs.indicator_group_up
+            })
+            .w_h(18.0, 18.0)
+            .right_from(state.ids.sort_list, 6.0)
+            .set(state.ids.sort_dir, ui)
+            .was_clicked()
+        {
+            events.push(Event::View(Change::FlipDirection));
+        }
+
+        let search = &self.quest.view.search;
+        Rectangle::fill([width - 8.0, SEARCH_H])
+            .hsla(0.0, 0.0, 0.0, 0.5)
+            .top_left_with_margins_on(id, SEARCH_TOP, 4.0)
+            .set(state.ids.search_bg, ui);
+        // A faint rule halfway through the gap sets the bar apart from the list.
+        Rectangle::fill([width - 8.0, 1.0])
+            .rgba(1.0, 1.0, 1.0, 0.15)
+            .top_left_with_margins_on(id, (SEARCH_TOP + SEARCH_H + TOOLBAR_H) / 2.0, 4.0)
+            .set(state.ids.toolbar_rule, ui);
+        if search.is_empty() {
+            Text::new(&self.i18n.get_msg("hud-quest_log-search"))
+                .mid_left_with_margin_on(state.ids.search_bg, 5.0)
+                .font_id(self.fonts.cyri.conrod_id)
+                .font_size(self.fonts.cyri.scale(12))
+                .color(TEXT_GRAY_COLOR)
+                .graphics_for(state.ids.search)
+                .set(state.ids.search_hint, ui);
+        }
+        if let Some(text) = TextEdit::new(search)
+            .w_h(width - 32.0, SEARCH_LINE_H)
+            .mid_left_with_margin_on(state.ids.search_bg, 5.0)
+            .font_id(self.fonts.cyri.conrod_id)
+            .font_size(self.fonts.cyri.scale(12))
+            .color(TEXT_COLOR)
+            .set(state.ids.search, ui)
+        {
+            events.push(Event::View(Change::Search(text.replace('\n', ""))));
+        }
+        if !search.is_empty()
+            && Button::image(self.imgs.close_btn)
+                .hover_image(self.imgs.close_btn_hover)
+                .w_h(12.0, 12.0)
+                .mid_right_with_margin_on(state.ids.search_bg, 4.0)
+                .set(state.ids.search_clear, ui)
+                .was_clicked()
+        {
+            events.push(Event::View(Change::Search(String::new())));
         }
 
         if let Some(id) = clicked {

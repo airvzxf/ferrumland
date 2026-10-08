@@ -20,6 +20,7 @@ mod quest;
 mod quest_log;
 mod quest_log_panel;
 mod quest_tracker;
+mod quest_view;
 mod settings_window;
 mod skillbar;
 mod slot_grid;
@@ -1329,6 +1330,7 @@ pub struct PersistedHudState {
     pub message_backlog: MessageBacklog,
     pub location_markers: MapMarkers,
     pub quest_tracking: quest_log::QuestTracking,
+    pub quest_view: quest_view::QuestView,
 }
 
 pub struct Hud {
@@ -3496,6 +3498,7 @@ impl Hud {
             &self.extra_markers,
             quest_log::QuestUi {
                 tracking: &persisted_state.quest_tracking,
+                view: &persisted_state.quest_view,
                 item_imgs: &self.item_imgs,
             },
         )
@@ -3524,6 +3527,7 @@ impl Hud {
                 i18n,
                 quest_log::QuestUi {
                     tracking: &persisted_state.quest_tracking,
+                    view: &persisted_state.quest_view,
                     item_imgs: &self.item_imgs,
                 },
                 camera.get_orientation().x,
@@ -4028,6 +4032,7 @@ impl Hud {
                 &self.extra_markers,
                 quest_log::QuestUi {
                     tracking: &persisted_state.quest_tracking,
+                    view: &persisted_state.quest_view,
                     item_imgs: &self.item_imgs,
                 },
             )
@@ -4054,8 +4059,9 @@ impl Hud {
                     map::Event::MapDrag(new_drag) => {
                         self.map_drag = new_drag;
                     },
-                    map::Event::ToggleQuestTracked(id) => {
-                        persisted_state.quest_tracking.toggle(id);
+                    map::Event::QuestPanel(change) => {
+                        let state = &mut *persisted_state;
+                        quest_view::apply(change, &mut state.quest_view, &mut state.quest_tracking);
                     },
                     map::Event::RemoveMarker => {
                         persisted_state

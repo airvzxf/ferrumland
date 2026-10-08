@@ -182,7 +182,7 @@ pub enum Event {
     SetLocationMarker(Vec2<i32>),
     MapDrag(Vec2<f64>),
     RemoveMarker,
-    ToggleQuestTracked(common::rtsim::QuestId),
+    QuestPanel(super::quest_view::Change),
 }
 
 fn get_site_economy(site: &SiteMarker) -> String {
@@ -396,9 +396,7 @@ impl Widget for Map<'_> {
             .set(state.ids.quest_log_panel, ui)
         {
             match event {
-                quest_log_panel::Event::ToggleTracked(id) => {
-                    events.push(Event::ToggleQuestTracked(id))
-                },
+                quest_log_panel::Event::View(change) => events.push(Event::QuestPanel(change)),
                 quest_log_panel::Event::CenterOn(wpos) => events.push(Event::MapDrag(
                     quest_log::drag_to_center(player_pos.xy(), wpos),
                 )),
