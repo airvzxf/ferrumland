@@ -31,6 +31,7 @@ widget_ids! {
         search_hint,
         search,
         search_clear,
+        toolbar_rule,
         bottom_pad,
         anchors[],
         rows[],
@@ -84,7 +85,12 @@ impl<'a> QuestLogPanel<'a> {
 }
 
 /// Fixed sort and search bar above the list.
-const TOOLBAR_H: f64 = 50.0;
+const TOOLBAR_H: f64 = 68.0;
+const SEARCH_TOP: f64 = 30.0;
+const SEARCH_H: f64 = 26.0;
+/// `TextEdit` draws from its top edge; a box one line high, centred in the
+/// search field, keeps the text and cursor vertically centred.
+const SEARCH_LINE_H: f64 = 16.0;
 /// Up to reward, time left and distance.
 const FACTS: usize = 3;
 const TEXT_X: f64 = 47.0;
@@ -390,13 +396,18 @@ impl Widget for QuestLogPanel<'_> {
         }
 
         let search = &self.quest.view.search;
-        Rectangle::fill([width - 8.0, 20.0])
+        Rectangle::fill([width - 8.0, SEARCH_H])
             .hsla(0.0, 0.0, 0.0, 0.5)
-            .top_left_with_margins_on(id, 28.0, 4.0)
+            .top_left_with_margins_on(id, SEARCH_TOP, 4.0)
             .set(state.ids.search_bg, ui);
+        // A faint rule halfway through the gap sets the bar apart from the list.
+        Rectangle::fill([width - 8.0, 1.0])
+            .rgba(1.0, 1.0, 1.0, 0.15)
+            .top_left_with_margins_on(id, (SEARCH_TOP + SEARCH_H + TOOLBAR_H) / 2.0, 4.0)
+            .set(state.ids.toolbar_rule, ui);
         if search.is_empty() {
             Text::new(&self.i18n.get_msg("hud-quest_log-search"))
-                .mid_left_with_margin_on(state.ids.search_bg, 4.0)
+                .mid_left_with_margin_on(state.ids.search_bg, 5.0)
                 .font_id(self.fonts.cyri.conrod_id)
                 .font_size(self.fonts.cyri.scale(12))
                 .color(TEXT_GRAY_COLOR)
@@ -404,8 +415,8 @@ impl Widget for QuestLogPanel<'_> {
                 .set(state.ids.search_hint, ui);
         }
         if let Some(text) = TextEdit::new(search)
-            .w_h(width - 32.0, 20.0)
-            .mid_left_with_margin_on(state.ids.search_bg, 4.0)
+            .w_h(width - 32.0, SEARCH_LINE_H)
+            .mid_left_with_margin_on(state.ids.search_bg, 5.0)
             .font_id(self.fonts.cyri.conrod_id)
             .font_size(self.fonts.cyri.scale(12))
             .color(TEXT_COLOR)
