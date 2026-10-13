@@ -1,4 +1,4 @@
-use super::{img_ids::Imgs, item_imgs::ItemImgs, map::ExtraMarker};
+use super::{img_ids::Imgs, item_imgs::ItemImgs, map::ExtraMarker, quest_view::Change};
 use client::Client;
 use common::{
     comp::{Content, ItemKey, item::ItemDefinitionIdOwned},
@@ -12,7 +12,7 @@ use common::{
     terrain::TerrainChunkSize,
     vol::RectVolSize,
 };
-use conrod_core::{Color, image};
+use conrod_core::{Color, UiCell, image, widget};
 use hashbrown::HashSet;
 use vek::Vec2;
 
@@ -75,11 +75,30 @@ pub struct QuestUi<'a> {
 }
 
 impl QuestUi<'_> {
-    pub fn markers(&self, client: &Client) -> Vec<(Marker, QuestIcon)> {
+    pub fn markers(&self, client: &Client) -> Vec<(Marker, QuestIcon, QuestId)> {
         tracked_markers(client.quest_log(), self.tracking, &held_items(client))
     }
 
     pub fn img(&self, icon: QuestIcon, imgs: &Imgs) -> image::Id { icon.img(imgs, self.item_imgs) }
+
+    /// Focus for a left click on a map icon, but not for a drag of the map
+    /// that started on it. `press` keeps where the button went down.
+    pub fn clicked(
+        &self,
+        client: &Client,
+        id: QuestId,
+        ui: &UiCell,
+        icon: widget::Id,
+        press: &mut Option<[f64; 2]>,
+    ) -> Option<Change> {
+        let input = ui.widget_input(icon);
+        let mouse = ui.global_input().current.mouse.xy;
+        if input.presses().mouse().left().next().is_some() {
+            *press = Some(mouse);
+        }
+        (input.clicks().left().next().is_some() && press.is_some_and(|p| is_click(p, mouse)))
+            .then(|| Change::Focus(id, client.state().get_time()))
+    }
 }
 
 /// Quest items in the player's inventory.
@@ -130,7 +149,7 @@ pub fn tracked_markers(
     log: &[QuestSummary],
     tracking: &QuestTracking,
     held: &[QuestItem],
-) -> Vec<(Marker, QuestIcon)> {
+) -> Vec<(Marker, QuestIcon, QuestId)> {
     let mut spots = Vec::new();
     log.iter()
         .filter(|q| tracking.is_tracked(q.id))
@@ -138,9 +157,9 @@ pub fn tracked_markers(
             q.active_points(held)
                 .into_iter()
                 .zip(q.markers(held))
-                .map(move |(p, m)| (*p, m, QuestIcon::of_point(q, p.kind)))
+                .map(move |(p, m)| (*p, m, QuestIcon::of_point(q, p.kind), q.id))
         })
-        // Quests sharing a spot draw it once.
+        // Quests sharing a spot draw it once, for the first of them.
         .filter(|(p, ..)| {
             p.kind != QuestPointKind::Spot || {
                 let new = !spots.contains(&p.wpos);
@@ -148,7 +167,7 @@ pub fn tracked_markers(
                 new
             }
         })
-        .map(|(_, m, icon)| (m, icon))
+        .map(|(_, m, icon, id)| (m, icon, id))
         .collect()
 }
 
@@ -181,6 +200,16 @@ pub const MARKER_MAX: f32 = 24.0;
 /// Side of a quest icon on the world map, in pixels. Unlike site icons it
 /// stops growing past `MARKER_MAX`, so zooming in pulls stacked icons apart.
 pub fn marker_size(zoom: f64) -> f32 { (zoom as f32 * 8.0 * 1.2).clamp(MARKER_MIN, MARKER_MAX) }
+
+/// How far, in pixels, the mouse may move between press and release on a
+/// quest icon for it to count as a click rather than a drag of the map.
+pub const CLICK_SLOP: f64 = 4.0;
+
+/// conrod reports a click whenever press and release land on the same
+/// widget, and a map icon moves with the map while dragged.
+pub fn is_click(press: [f64; 2], release: [f64; 2]) -> bool {
+    Vec2::<f64>::from(press).distance(Vec2::from(release)) <= CLICK_SLOP
+}
 
 pub fn drag_to_center(player: Vec2<f32>, target: Vec2<i32>) -> Vec2<f64> {
     (player.as_::<f64>() - target.as_::<f64>()) / TerrainChunkSize::RECT_SIZE.as_::<f64>()

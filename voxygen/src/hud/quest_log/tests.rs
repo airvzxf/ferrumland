@@ -272,7 +272,7 @@ fn spot_and_recipient_get_different_icons() {
     let log = vec![courier(1, CourierTask::Deliver(carving))];
     let icons = tracked_markers(&log, &QuestTracking::default(), &[carving])
         .into_iter()
-        .map(|(_, icon)| icon)
+        .map(|(_, icon, _)| icon)
         .collect::<Vec<_>>();
     assert_eq!(icons, [QuestIcon::Item(carving), QuestIcon::Spot(carving)]);
 }
@@ -306,7 +306,7 @@ fn escortee_and_destination_get_different_icons() {
     q.kind = QuestSummaryKind::Escort { destination: None };
     let icons = tracked_markers(&[q], &QuestTracking::default(), &[])
         .into_iter()
-        .map(|(_, icon)| icon)
+        .map(|(_, icon, _)| icon)
         .collect::<Vec<_>>();
     assert_eq!(icons, [QuestIcon::Escort, QuestIcon::Destination]);
 }
@@ -427,7 +427,7 @@ fn every_marker_carries_its_quest_icon() {
     ];
     let icons = tracked_markers(&log, &QuestTracking::default(), &[])
         .into_iter()
-        .map(|(_, icon)| icon)
+        .map(|(_, icon, _)| icon)
         .collect::<Vec<_>>();
     assert_eq!(icons, [QuestIcon::Slay, QuestIcon::Slay, QuestIcon::Claim]);
 }
@@ -643,4 +643,34 @@ fn zooming_in_separates_two_nearby_quests() {
         gap > marker_size(zoom),
         "two icons 3 chunks apart don't overlap"
     );
+}
+
+// Clicking a marker
+
+#[test]
+fn every_marker_carries_its_quest_id() {
+    let log = vec![
+        quest(1, QuestStatus::Active, vec![at(100)]),
+        quest(2, QuestStatus::Active, vec![at(200), at(300)]),
+    ];
+    let ids = tracked_markers(&log, &QuestTracking::default(), &[])
+        .into_iter()
+        .map(|(.., id)| id.0)
+        .collect::<Vec<_>>();
+    assert_eq!(ids, [1, 2, 2]);
+}
+
+#[test]
+fn a_press_and_release_in_place_is_a_click() {
+    assert!(is_click([10.0, 10.0], [10.0, 10.0]));
+    assert!(
+        is_click([10.0, 10.0], [12.0, 11.0]),
+        "a shaky hand still clicks"
+    );
+}
+
+#[test]
+fn dragging_the_map_from_an_icon_is_not_a_click() {
+    assert!(!is_click([10.0, 10.0], [30.0, 10.0]));
+    assert!(!is_click([10.0, 10.0], [10.0, 10.0 + CLICK_SLOP + 0.1]));
 }

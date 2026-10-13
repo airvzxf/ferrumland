@@ -173,6 +173,8 @@ impl<'a> Map<'a> {
 
 pub struct State {
     ids: Ids,
+    /// Where the left button went down on a quest icon.
+    quest_press: Option<[f64; 2]>,
 }
 
 pub enum Event {
@@ -241,6 +243,7 @@ impl Widget for Map<'_> {
     fn init_state(&self, id_gen: widget::id::Generator) -> Self::State {
         State {
             ids: Ids::new(id_gen),
+            quest_press: None,
         }
     }
 
@@ -974,7 +977,11 @@ impl Widget for Map<'_> {
             .markers()
             .chain(self.extra_markers.iter().map(|em| &em.marker))
             .map(|m| (m, None))
-            .chain(quest_markers.iter().map(|(m, icon)| (m, Some(*icon))))
+            .chain(
+                quest_markers
+                    .iter()
+                    .map(|(m, icon, id)| (m, Some((*icon, *id)))),
+            )
             .collect::<Vec<_>>();
 
         if state.ids.mmap_site_icons.len() < markers.len() {
@@ -1020,7 +1027,8 @@ impl Widget for Map<'_> {
                 }
             };
 
-        for (i, &(marker, quest_icon)) in markers.iter().enumerate() {
+        for (i, &(marker, quest)) in markers.iter().enumerate() {
+            let quest_icon = quest.map(|(icon, _)| icon);
             let quest_img = quest_icon.map(|icon| self.quest.img(icon, self.imgs));
             let rside =
                 quest_icon.map_or(zoom as f32 * 8.0 * 1.2, |_| quest_log::marker_size(zoom));
@@ -1194,6 +1202,22 @@ impl Widget for Map<'_> {
             };
             if show_site {
                 let tooltip_visible = site_btn.set_ext(state.ids.mmap_site_icons[i], ui).1;
+
+                if let Some((_, quest_id)) = quest {
+                    let mut press = state.quest_press;
+                    if let Some(focus) = self.quest.clicked(
+                        self.client,
+                        quest_id,
+                        ui,
+                        state.ids.mmap_site_icons[i],
+                        &mut press,
+                    ) {
+                        events.push(Event::QuestPanel(focus));
+                    }
+                    if press != state.quest_press {
+                        state.update(|s| s.quest_press = press);
+                    }
+                }
 
                 if SHOW_ECONOMY
                     && tooltip_visible

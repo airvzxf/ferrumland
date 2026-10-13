@@ -714,7 +714,7 @@ impl Widget for MiniMap<'_> {
                 .markers()
                 .chain(self.extra_markers.iter().map(|em| &em.marker))
                 .map(|m| (m, None))
-                .chain(quest_markers.iter().map(|(m, icon)| (m, Some(*icon))))
+                .chain(quest_markers.iter().map(|(m, icon, _)| (m, Some(*icon))))
                 .collect::<Vec<_>>();
 
             // Map icons

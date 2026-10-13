@@ -9,7 +9,6 @@ use client::Client;
 use common::{
     quest_log::{QuestStatus, QuestSummary, QuestSummaryKind},
     resources::Time,
-    rtsim::QuestId,
 };
 use conrod_core::{
     Color, Colorable, Labelable, Positionable, Sizeable, Widget, WidgetCommon, color,
@@ -46,7 +45,6 @@ widget_ids! {
 
 pub struct State {
     ids: Ids,
-    selected: Option<QuestId>,
 }
 
 pub enum Event {
@@ -125,7 +123,6 @@ impl Widget for QuestLogPanel<'_> {
     fn init_state(&self, id_gen: widget::id::Generator) -> Self::State {
         State {
             ids: Ids::new(id_gen),
-            selected: None,
         }
     }
 
@@ -166,8 +163,9 @@ impl Widget for QuestLogPanel<'_> {
 
         let held = quest_log::held_items(self.client);
         let player = self.client.position().map(|p| p.xy());
-        let details = state
-            .selected
+        let selected = self.quest.view.selected;
+        let picked = self.quest.view.focus;
+        let details = selected
             .and_then(|id| log.iter().find(|q| q.id == id))
             .map(|q| quest_log::details(q, &held))
             .unwrap_or_default();
@@ -214,7 +212,6 @@ impl Widget for QuestLogPanel<'_> {
             width: text_w,
         };
         let mut last = None;
-        let mut clicked = None;
         for (i, &quest) in shown.iter().enumerate() {
             // A zero-height anchor marks the top of the row; everything in it
             // hangs from it, so the row grows with its text.
@@ -254,8 +251,11 @@ impl Widget for QuestLogPanel<'_> {
                 (Some(top), Some(bottom)) => top.top() - bottom.bottom() + 3.0,
                 _ => 30.0,
             };
+            let highlight = picked
+                .filter(|f| f.id == quest.id)
+                .map_or(0.0, |f| quest_view::highlight_alpha(f.since, now.0));
             if Button::new()
-                .color(Color::Rgba(1.0, 1.0, 1.0, 0.0))
+                .color(Color::Rgba(1.0, 1.0, 1.0, highlight))
                 .hover_color(Color::Rgba(1.0, 1.0, 1.0, 0.05))
                 .press_color(Color::Rgba(1.0, 1.0, 1.0, 0.1))
                 .parent(state.ids.bg)
@@ -264,9 +264,22 @@ impl Widget for QuestLogPanel<'_> {
                 .set(state.ids.rows[i], ui)
                 .was_clicked()
             {
-                clicked = Some(quest.id);
+                events.push(Event::View(Change::Select(quest.id)));
             }
             last = Some(state.ids.rows[i]);
+            // Centre a quest picked on the map, once; the scroll lands next frame.
+            if let Some(f) = picked
+                && f.id == quest.id
+                && !f.scrolled
+                && let (Some(row), Some(list)) =
+                    (ui.rect_of(state.ids.rows[i]), ui.rect_of(state.ids.bg))
+            {
+                ui.scroll_widget(state.ids.bg, [
+                    0.0,
+                    quest_view::scroll_to_center(row.y(), list.y()),
+                ]);
+                events.push(Event::View(Change::FocusScrolled));
+            }
 
             let (img, hover) = if self.quest.tracking.is_tracked(quest.id) {
                 (self.imgs.checkbox_checked, self.imgs.checkbox_checked_mo)
@@ -308,7 +321,7 @@ impl Widget for QuestLogPanel<'_> {
                 events.push(Event::CenterOn(wpos));
             }
 
-            if state.selected == Some(quest.id) {
+            if selected == Some(quest.id) {
                 for (j, (style, text)) in details.iter().enumerate() {
                     lines
                         .line(&self.i18n.get_content(text), 12, style.color())
@@ -435,10 +448,6 @@ impl Widget for QuestLogPanel<'_> {
                 .was_clicked()
         {
             events.push(Event::View(Change::Search(String::new())));
-        }
-
-        if let Some(id) = clicked {
-            state.update(|s| s.selected = (s.selected != Some(id)).then_some(id));
         }
 
         events
