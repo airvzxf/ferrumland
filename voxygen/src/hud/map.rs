@@ -1022,7 +1022,8 @@ impl Widget for Map<'_> {
 
         for (i, &(marker, quest_icon)) in markers.iter().enumerate() {
             let quest_img = quest_icon.map(|icon| self.quest.img(icon, self.imgs));
-            let rside = zoom as f32 * 8.0 * 1.2;
+            let rside =
+                quest_icon.map_or(zoom as f32 * 8.0 * 1.2, |_| quest_log::marker_size(zoom));
 
             let (rpos, fade) =
                 match wpos_to_rpos_fade(marker.wpos, Vec2::from(rside / 2.0), rside / 2.0) {
