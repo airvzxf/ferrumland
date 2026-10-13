@@ -34,7 +34,24 @@ pub struct QuestView {
     /// server's order. The bool is "descending".
     pub sort: Vec<(SortKey, bool)>,
     pub search: String,
+    /// The quest opened in the panel.
+    pub selected: Option<QuestId>,
+    /// The quest last picked on the map.
+    pub focus: Option<Focus>,
 }
+
+#[derive(Copy, Clone, Debug, PartialEq)]
+pub struct Focus {
+    pub id: QuestId,
+    /// Client time of the click, for the highlight.
+    pub since: f64,
+    /// The panel already scrolled to it; it does so only once.
+    pub scrolled: bool,
+}
+
+/// Opacity of the highlight behind a quest focused from the map.
+pub const HIGHLIGHT_ALPHA: f32 = 0.25;
+pub const HIGHLIGHT_SECS: f64 = 3.0;
 
 #[derive(Clone, Debug, PartialEq)]
 pub enum Change {
@@ -44,6 +61,12 @@ pub enum Change {
     Sort(Option<SortKey>),
     FlipDirection,
     Search(String),
+    /// Clicking a row: opens it, or closes it if already open.
+    Select(QuestId),
+    /// Clicking a quest on the map: opens it, clears the search so it shows,
+    /// and asks the panel to scroll to it. The `f64` is the client time.
+    Focus(QuestId, f64),
+    FocusScrolled,
 }
 
 impl QuestView {
@@ -72,6 +95,21 @@ pub fn apply(change: Change, view: &mut QuestView, tracking: &mut QuestTracking)
             }
         },
         Change::Search(text) => view.search = text,
+        Change::Select(id) => view.selected = (view.selected != Some(id)).then_some(id),
+        Change::Focus(id, now) => {
+            view.selected = Some(id);
+            view.search.clear();
+            view.focus = Some(Focus {
+                id,
+                since: now,
+                scrolled: false,
+            });
+        },
+        Change::FocusScrolled => {
+            if let Some(focus) = &mut view.focus {
+                focus.scrolled = true;
+            }
+        },
     }
 }
 
@@ -155,5 +193,15 @@ pub fn select_all(visible: &[&QuestSummary], tracking: &QuestTracking) -> Change
         !all_tracked(visible, tracking),
     )
 }
+
+/// Fades linearly from `HIGHLIGHT_ALPHA` to nothing over `HIGHLIGHT_SECS`.
+pub fn highlight_alpha(since: f64, now: f64) -> f32 {
+    let left = 1.0 - (now - since) / HIGHLIGHT_SECS;
+    HIGHLIGHT_ALPHA * left.clamp(0.0, 1.0) as f32
+}
+
+/// Scroll that brings a row's centre to the list's centre. conrod's y grows
+/// upwards and a positive scroll raises the content.
+pub fn scroll_to_center(row_y: f64, list_y: f64) -> f64 { list_y - row_y }
 
 #[cfg(test)] mod tests;

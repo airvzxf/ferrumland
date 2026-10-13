@@ -308,3 +308,101 @@ fn type_and_status_chain_with_the_rest() {
         [3, 1, 2]
     );
 }
+
+// Focus from the map
+
+fn after(changes: Vec<Change>) -> QuestView {
+    let mut view = QuestView::default();
+    let mut tracking = QuestTracking::default();
+    changes
+        .into_iter()
+        .for_each(|c| apply(c, &mut view, &mut tracking));
+    view
+}
+
+#[test]
+fn clicking_a_row_opens_it() {
+    assert_eq!(
+        after(vec![Change::Select(QuestId(1))]).selected,
+        Some(QuestId(1))
+    );
+}
+
+#[test]
+fn clicking_the_open_row_closes_it() {
+    let view = after(vec![Change::Select(QuestId(1)), Change::Select(QuestId(1))]);
+    assert_eq!(view.selected, None);
+}
+
+#[test]
+fn clicking_another_row_switches_to_it() {
+    let view = after(vec![Change::Select(QuestId(1)), Change::Select(QuestId(2))]);
+    assert_eq!(view.selected, Some(QuestId(2)));
+}
+
+#[test]
+fn focusing_from_the_map_opens_the_quest() {
+    let view = after(vec![Change::Focus(QuestId(4), 10.0)]);
+    assert_eq!(view.selected, Some(QuestId(4)));
+    assert_eq!(
+        view.focus,
+        Some(Focus {
+            id: QuestId(4),
+            since: 10.0,
+            scrolled: false,
+        })
+    );
+}
+
+#[test]
+fn focusing_the_open_quest_keeps_it_open() {
+    // Unlike the row, the map never closes a quest.
+    let view = after(vec![
+        Change::Select(QuestId(4)),
+        Change::Focus(QuestId(4), 1.0),
+    ]);
+    assert_eq!(view.selected, Some(QuestId(4)));
+}
+
+#[test]
+fn focusing_clears_the_search() {
+    let view = after(vec![
+        Change::Search("bandit".to_string()),
+        Change::Focus(QuestId(4), 1.0),
+    ]);
+    assert_eq!(view.search, "");
+}
+
+#[test]
+fn focusing_scrolls_only_once() {
+    let view = after(vec![Change::Focus(QuestId(4), 1.0), Change::FocusScrolled]);
+    assert!(view.focus.is_some_and(|f| f.scrolled));
+    // Focusing again asks for a new scroll and restarts the highlight.
+    let view = after(vec![
+        Change::Focus(QuestId(4), 1.0),
+        Change::FocusScrolled,
+        Change::Focus(QuestId(4), 5.0),
+    ]);
+    assert_eq!(
+        view.focus.map(|f| (f.scrolled, f.since)),
+        Some((false, 5.0))
+    );
+}
+
+#[test]
+fn highlight_fades_out_in_three_seconds() {
+    assert_eq!(highlight_alpha(10.0, 10.0), HIGHLIGHT_ALPHA);
+    assert!((highlight_alpha(10.0, 11.5) - HIGHLIGHT_ALPHA / 2.0).abs() < 1e-6);
+    assert_eq!(highlight_alpha(10.0, 13.0), 0.0);
+    assert_eq!(highlight_alpha(10.0, 60.0), 0.0);
+    // A clock that jumps back never makes it brighter than the start.
+    assert_eq!(highlight_alpha(10.0, 9.0), HIGHLIGHT_ALPHA);
+}
+
+#[test]
+fn centring_scrolls_a_row_below_the_middle_up() {
+    // conrod's y grows upwards, and a positive scroll raises the content.
+    assert_eq!(scroll_to_center(-120.0, 0.0), 120.0);
+    assert_eq!(scroll_to_center(50.0, 10.0), -40.0);
+    assert_eq!(scroll_to_center(10.0, 10.0), 0.0);
+}
