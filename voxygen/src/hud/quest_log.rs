@@ -175,6 +175,13 @@ pub fn notifications(diff: &QuestLogDiff) -> Vec<Content> {
     .collect()
 }
 
+pub const MARKER_MIN: f32 = 12.0;
+pub const MARKER_MAX: f32 = 24.0;
+
+/// Side of a quest icon on the world map, in pixels. Unlike site icons it
+/// stops growing past `MARKER_MAX`, so zooming in pulls stacked icons apart.
+pub fn marker_size(zoom: f64) -> f32 { (zoom as f32 * 8.0 * 1.2).clamp(MARKER_MIN, MARKER_MAX) }
+
 pub fn drag_to_center(player: Vec2<f32>, target: Vec2<i32>) -> Vec2<f64> {
     (player.as_::<f64>() - target.as_::<f64>()) / TerrainChunkSize::RECT_SIZE.as_::<f64>()
 }

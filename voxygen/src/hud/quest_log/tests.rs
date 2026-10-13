@@ -615,3 +615,32 @@ fn arrow_tip_points_along_the_direction() {
     assert!(right[1] < c.y, "right corner is clockwise from the tip");
     assert!(notch[0] < c.x && notch[0] > right[0]);
 }
+
+// Marker size on the world map
+
+#[test]
+fn quest_icons_follow_the_zoom_between_the_limits() {
+    assert!((marker_size(1.5) - 14.4).abs() < 1e-4);
+}
+
+#[test]
+fn quest_icons_never_shrink_below_the_minimum() {
+    assert_eq!(marker_size(0.1), MARKER_MIN);
+}
+
+#[test]
+fn quest_icons_stop_growing_at_the_maximum() {
+    assert_eq!(marker_size(16.0), MARKER_MAX);
+}
+
+#[test]
+fn zooming_in_separates_two_nearby_quests() {
+    // A chunk is `zoom` pixels wide on the map.
+    let (chunks, zoom) = (3.0, 16.0);
+    let gap = chunks * zoom as f32;
+    assert_eq!(gap, 48.0);
+    assert!(
+        gap > marker_size(zoom),
+        "two icons 3 chunks apart don't overlap"
+    );
+}
