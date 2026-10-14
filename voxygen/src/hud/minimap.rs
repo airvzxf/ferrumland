@@ -58,7 +58,9 @@ pub struct VoxelMinimap {
     keyed_jobs: KeyedJobs<Vec2<i32>, MinimapColumn>,
 }
 
-const VOXEL_MINIMAP_SIDELENGTH: u32 = 256;
+// 10 chunks, so the square around the player stays complete three zoom steps
+// out from the closest zoom (256 blocks across, see voxel_view) (#1).
+const VOXEL_MINIMAP_SIDELENGTH: u32 = 320;
 
 impl VoxelMinimap {
     pub fn new(ui: &mut Ui) -> Self {
