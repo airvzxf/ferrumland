@@ -137,6 +137,9 @@ pub struct CraftingShow {
     pub craft_sprite: Option<(VolumePos, SpriteKind)>,
     pub salvage: bool,
     pub initialize_repair: bool,
+    /// Set when the window opens or the tab changes: scroll the list to the
+    /// top and select its first recipe (#18).
+    pub reset_view: bool,
     // TODO: Maybe try to do something that doesn't need to allocate?
     pub recipe_inputs: HashMap<u32, Slot>,
 }
@@ -149,6 +152,7 @@ impl Default for CraftingShow {
             craft_sprite: None,
             salvage: false,
             initialize_repair: false,
+            reset_view: false,
             recipe_inputs: HashMap::new(),
         }
     }
@@ -353,6 +357,8 @@ impl Widget for Crafting<'_> {
         // Handle any initialization
         // TODO: Replace with struct instead of making assorted booleans once there is
         // more than 1 field.
+        let repair_init = self.show.crafting_fields.initialize_repair;
+        let reset_view = std::mem::take(&mut self.show.crafting_fields.reset_view);
         if self.show.crafting_fields.initialize_repair {
             state.update(|s| {
                 s.selected_recipe = Some(String::from("veloren.core.pseudo_recipe.repair"))
@@ -531,6 +537,10 @@ impl Widget for Crafting<'_> {
             .set(state.ids.category_tabs[i], ui)
             .was_clicked()
             {
+                // The new tab shows next frame: reset the list then
+                if crafting_tab != *sel_crafting_tab {
+                    self.show.crafting_fields.reset_view = true;
+                }
                 events.push(Event::ChangeCraftingTab(crafting_tab))
             };
             // Tab images
@@ -820,6 +830,22 @@ impl Widget for Crafting<'_> {
                     .recipe_list_materials_indicators
                     .resize(recipe_list_length, &mut ui.widget_id_generator())
             });
+        }
+        let tab = self.show.crafting_fields.crafting_tab;
+        if !tab.is_adhoc() && !repair_init {
+            let first = ordered_recipes
+                .iter()
+                .find(|(_, recipe, _, _, _)| tab.satisfies(recipe))
+                .map(|(name, _, _, _, _)| name.as_str());
+            let selected =
+                selection::keep_or_first(state.selected_recipe.as_deref(), reset_view, first);
+            if selected != state.selected_recipe {
+                state.update(|s| s.selected_recipe = selected);
+                events.push(Event::ClearRecipeInputs);
+            }
+        }
+        if reset_view {
+            ui.scroll_widget(state.ids.align_rec, [0.0, -f64::MAX]);
         }
         for (i, (name, recipe, is_craftable, has_materials, knows_recipe)) in ordered_recipes
             .into_iter()
