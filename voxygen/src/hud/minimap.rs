@@ -35,6 +35,8 @@ use std::sync::Arc;
 
 use vek::{Rgba, Vec2, Vec3, approx::AbsDiffEq};
 
+mod voxel_view;
+
 struct MinimapColumn {
     /// Coordinate of lowest z-slice
     zlo: i32,
@@ -689,19 +691,15 @@ impl Widget for MiniMap<'_> {
                 let cmod: Vec2<f64> = player_pos.xy().map2(TerrainChunkSize::RECT_SIZE, |i, j| {
                     (i as f64).rem_euclid(j as f64)
                 });
-                let rect_src = position::Rect::from_xy_dim(
-                    [
-                        cmod.x + VOXEL_MINIMAP_SIDELENGTH as f64 / 2.0,
-                        -cmod.y + VOXEL_MINIMAP_SIDELENGTH as f64 / 2.0,
-                    ],
-                    [
-                        TerrainChunkSize::RECT_SIZE.x as f64 * max_zoom / zoom,
-                        TerrainChunkSize::RECT_SIZE.y as f64 * max_zoom / zoom,
-                    ],
+                let view = voxel_view::voxel_view(
+                    cmod,
+                    TerrainChunkSize::RECT_SIZE.x as f64 * max_zoom / zoom,
                 );
+                let rect_src =
+                    position::Rect::from_xy_dim(view.src_center, [view.src_side, view.src_side]);
                 Image::new(voxelmap_rotation)
                     .middle_of(state.ids.mmap_frame_bg)
-                    .w_h(map_size.x, map_size.y)
+                    .w_h(map_size.x * view.scale, map_size.y * view.scale)
                     .parent(state.ids.mmap_frame_bg)
                     .source_rectangle(rect_src)
                     .graphics_for(state.ids.map_layers[0])
