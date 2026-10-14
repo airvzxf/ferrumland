@@ -48,6 +48,8 @@ use strum::{EnumIter, IntoEnumIterator};
 use tracing::{error, warn};
 use vek::{approx::AbsDiffEq, *};
 
+mod selection;
+
 widget_ids! {
     pub struct Ids {
         window,
@@ -878,17 +880,16 @@ impl Widget for Crafting<'_> {
                 .set(state.ids.recipe_list_btns[i], ui)
                 .was_clicked()
             {
-                if state.selected_recipe.as_ref() == Some(name) {
-                    state.update(|s| s.selected_recipe = None);
-                } else {
+                if state.selected_recipe.as_ref() != Some(name) {
                     if self.show.crafting_fields.crafting_tab.is_adhoc() {
                         // If current tab is an adhoc tab, and recipe is selected, change to general
                         // tab
                         events.push(Event::ChangeCraftingTab(CraftingTab::All));
                     }
-                    state.update(|s| s.selected_recipe = Some(name.clone()));
+                    events.push(Event::ClearRecipeInputs);
                 }
-                events.push(Event::ClearRecipeInputs);
+                let selected = selection::after_click(state.selected_recipe.as_deref(), name);
+                state.update(|s| s.selected_recipe = Some(selected));
             }
             // set the text here so that the correct position of the button is retrieved
             text.set(state.ids.recipe_list_labels[i], ui);
