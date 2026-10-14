@@ -853,7 +853,7 @@ impl Widget for Crafting<'_> {
         if reset_view {
             ui.scroll_widget(state.ids.align_rec, [0.0, -f64::MAX]);
         }
-        for (i, (name, recipe, is_craftable, has_materials, knows_recipe)) in ordered_recipes
+        for (i, (name, recipe, is_craftable, _, knows_recipe)) in ordered_recipes
             .into_iter()
             .filter(|(_, recipe, _, _, _)| self.show.crafting_fields.crafting_tab.satisfies(recipe))
             .enumerate()
@@ -962,7 +962,8 @@ impl Widget for Crafting<'_> {
                 .top_left_with_margins_on(state.ids.recipe_list_btns[i], 4.0, 4.0)
                 .graphics_for(state.ids.recipe_list_btns[i])
                 .set(state.ids.recipe_list_materials_indicators[i], ui);
-            } else if has_materials && !is_craftable {
+            } else {
+                // Every recipe that needs a station shows it, in full colour (#15)
                 let station_img = match recipe.craft_sprite {
                     Some(SpriteKind::Anvil) => Some("Anvil"),
                     Some(SpriteKind::Cauldron) => Some("Cauldron"),
@@ -984,7 +985,6 @@ impl Widget for Crafting<'_> {
                             .img_ids_or_not_found_img(ItemKey::Simple(station_img_str.to_string())),
                         self.pulse,
                     ))
-                    .image_color(color::LIGHT_RED)
                     .w_h(button_height - 8.0, button_height - 8.0)
                     .top_left_with_margins_on(state.ids.recipe_list_btns[i], 4.0, 4.0)
                     .graphics_for(state.ids.recipe_list_btns[i])
