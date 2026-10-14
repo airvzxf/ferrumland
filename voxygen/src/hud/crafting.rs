@@ -914,6 +914,8 @@ impl Widget for Crafting<'_> {
                 _ => 0.0,
             };
             let button_height = (text_height + 7.0).max(20.0);
+            // One line high, so long names wrapping to two lines don't stretch it (#15)
+            let icon_side = 20.0 - 8.0;
 
             if button
                 .h(button_height)
@@ -966,7 +968,7 @@ impl Widget for Crafting<'_> {
                     self.pulse,
                 ))
                 .image_color(color::LIGHT_RED)
-                .w_h(button_height - 8.0, button_height - 8.0)
+                .w_h(icon_side, icon_side)
                 .top_left_with_margins_on(state.ids.recipe_list_btns[i], 4.0, 4.0)
                 .graphics_for(state.ids.recipe_list_btns[i])
                 .set(state.ids.recipe_list_materials_indicators[i], ui);
@@ -993,7 +995,7 @@ impl Widget for Crafting<'_> {
                             .img_ids_or_not_found_img(ItemKey::Simple(station_img_str.to_string())),
                         self.pulse,
                     ))
-                    .w_h(button_height - 8.0, button_height - 8.0)
+                    .w_h(icon_side, icon_side)
                     .top_left_with_margins_on(state.ids.recipe_list_btns[i], 4.0, 4.0)
                     .graphics_for(state.ids.recipe_list_btns[i])
                     .set(state.ids.recipe_list_materials_indicators[i], ui);
