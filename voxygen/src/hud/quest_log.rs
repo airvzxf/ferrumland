@@ -2,7 +2,7 @@ use super::{img_ids::Imgs, item_imgs::ItemImgs, map::ExtraMarker, quest_view::Ch
 use client::Client;
 use common::{
     comp::{Content, ItemKey, item::ItemDefinitionIdOwned},
-    map::Marker,
+    map::{Marker, MarkerFlags},
     quest_log::{
         CourierTask, QuestItem, QuestLogDiff, QuestPointKind, QuestStatus, QuestSummary,
         QuestSummaryKind, TimeLeft,
@@ -200,6 +200,17 @@ pub const MARKER_MAX: f32 = 24.0;
 /// Side of a quest icon on the world map, in pixels. Unlike site icons it
 /// stops growing past `MARKER_MAX`, so zooming in pulls stacked icons apart.
 pub fn marker_size(zoom: f64) -> f32 { (zoom as f32 * 8.0 * 1.2).clamp(MARKER_MIN, MARKER_MAX) }
+
+/// Side of any marker on the world map, in pixels. Markers an NPC hands out
+/// (quest icons, "last known location" of someone you asked about) carry the
+/// quest flag and use `marker_size`; site icons keep growing with the zoom.
+pub fn map_icon_size(marker: &Marker, zoom: f64) -> f32 {
+    if marker.flags.contains(MarkerFlags::IS_QUEST) {
+        marker_size(zoom)
+    } else {
+        zoom as f32 * 8.0 * 1.2
+    }
+}
 
 /// How far, in pixels, the mouse may move between press and release on a
 /// quest icon for it to count as a click rather than a drag of the map.
