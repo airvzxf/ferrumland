@@ -450,8 +450,14 @@ impl Widget for Crafting<'_> {
             events.push(Event::Close);
         }
 
-        // Title
-        Text::new(&self.localized_strings.get_msg("hud-crafting"))
+        // Title: the station's name when opened from one (#13)
+        let title = self
+            .show
+            .crafting_fields
+            .craft_sprite
+            .and_then(|(_, sprite)| super::get_sprite_desc(sprite, self.localized_strings))
+            .unwrap_or_else(|| self.localized_strings.get_msg("hud-crafting"));
+        Text::new(&title)
             .mid_top_with_margin_on(state.ids.window_frame, 9.0)
             .font_id(self.fonts.cyri.conrod_id)
             .font_size(self.fonts.cyri.scale(20))
