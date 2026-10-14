@@ -2,7 +2,7 @@ use super::{img_ids::Imgs, item_imgs::ItemImgs, map::ExtraMarker, quest_view::Ch
 use client::Client;
 use common::{
     comp::{Content, ItemKey, item::ItemDefinitionIdOwned},
-    map::{Marker, MarkerFlags},
+    map::{Marker, MarkerFlags, MarkerKind},
     quest_log::{
         CourierTask, QuestItem, QuestLogDiff, QuestPointKind, QuestStatus, QuestSummary,
         QuestSummaryKind, TimeLeft,
@@ -202,10 +202,11 @@ pub const MARKER_MAX: f32 = 24.0;
 pub fn marker_size(zoom: f64) -> f32 { (zoom as f32 * 8.0 * 1.2).clamp(MARKER_MIN, MARKER_MAX) }
 
 /// Side of any marker on the world map, in pixels. Markers an NPC hands out
-/// (quest icons, "last known location" of someone you asked about) carry the
-/// quest flag and use `marker_size`; site icons keep growing with the zoom.
+/// (quest icons, "last known location" of someone) use `marker_size`; site
+/// icons keep growing with the zoom. Courier quests hand out character
+/// markers without the quest flag, so a person is always capped too.
 pub fn map_icon_size(marker: &Marker, zoom: f64) -> f32 {
-    if marker.flags.contains(MarkerFlags::IS_QUEST) {
+    if marker.flags.contains(MarkerFlags::IS_QUEST) || marker.kind == MarkerKind::Character {
         marker_size(zoom)
     } else {
         zoom as f32 * 8.0 * 1.2

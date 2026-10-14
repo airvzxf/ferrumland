@@ -662,6 +662,13 @@ fn asked_about_character_marker_never_shrinks_below_the_minimum() {
 }
 
 #[test]
+fn courier_target_marker_without_quest_flag_is_capped_too() {
+    // Courier quests hand out character markers without the quest flag.
+    let marker = Marker::at(Vec2::zero()).with_kind(common::map::MarkerKind::Character);
+    assert_eq!(map_icon_size(&marker, 16.0), MARKER_MAX);
+}
+
+#[test]
 fn site_icons_keep_growing_with_the_zoom() {
     let town = Marker::at(Vec2::zero()).with_kind(common::map::MarkerKind::Town);
     assert!((map_icon_size(&town, 16.0) - 153.6).abs() < 1e-3);
