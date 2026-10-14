@@ -317,6 +317,9 @@ impl CraftingTab {
 pub struct State {
     ids: Ids,
     selected_recipe: Option<String>,
+    /// Tab clicked last frame. conrod ignores scrolling a list too short to
+    /// scroll, so the old list goes to the top before the tab changes (#18).
+    pending_tab: Option<CraftingTab>,
 }
 
 enum SearchFilter {
@@ -343,6 +346,7 @@ impl Widget for Crafting<'_> {
         State {
             ids: Ids::new(id_gen),
             selected_recipe: None,
+            pending_tab: None,
         }
     }
 
@@ -499,6 +503,12 @@ impl Widget for Crafting<'_> {
                 )
             })
         };
+        // The old list was scrolled to the top last frame: change tab now (#18)
+        if let Some(tab) = state.pending_tab {
+            state.update(|s| s.pending_tab = None);
+            self.show.crafting_fields.reset_view = true;
+            events.push(Event::ChangeCraftingTab(tab));
+        }
         let sel_crafting_tab = &self.show.crafting_fields.crafting_tab;
         for (i, crafting_tab) in CraftingTab::iter()
             .filter(|tab| !tab.is_adhoc())
@@ -542,12 +552,10 @@ impl Widget for Crafting<'_> {
             )
             .set(state.ids.category_tabs[i], ui)
             .was_clicked()
+                && crafting_tab != *sel_crafting_tab
             {
-                // The new tab shows next frame: reset the list then
-                if crafting_tab != *sel_crafting_tab {
-                    self.show.crafting_fields.reset_view = true;
-                }
-                events.push(Event::ChangeCraftingTab(crafting_tab))
+                ui.scroll_widget(state.ids.align_rec, [0.0, -f64::MAX]);
+                state.update(|s| s.pending_tab = Some(crafting_tab));
             };
             // Tab images
             Image::new(tab_img)
