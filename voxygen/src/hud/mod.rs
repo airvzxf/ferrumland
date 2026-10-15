@@ -14,6 +14,7 @@ mod map;
 mod minimap;
 mod overhead;
 mod overitem;
+mod pets;
 mod popup;
 mod prompt_dialog;
 mod quest;

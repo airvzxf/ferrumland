@@ -704,7 +704,21 @@ impl<'a> Trade<'a> {
             .set(state.ids.accept_button, ui)
             .was_clicked()
         {
-            if matches!(trade.phase, TradePhase::Review) && self.needs_thirdconfirm {
+            let me = self.client.uid();
+            let alignments = self
+                .client
+                .state()
+                .read_storage::<common::comp::Alignment>();
+            let partner_is_my_pet = trade
+                .parties
+                .iter()
+                .filter(|uid| Some(**uid) != me)
+                .filter_map(|uid| self.client.state().ecs().entity_from_uid(*uid))
+                .any(|e| super::pets::is_my_pet(alignments.get(e), me));
+            if matches!(trade.phase, TradePhase::Review)
+                && self.needs_thirdconfirm
+                && super::pets::confirm_gift(partner_is_my_pet)
+            {
                 event = Some(TradeEvent::ShowPrompt(PromptDialogSettings::new(
                     self.localized_strings
                         .get_msg("hud-confirm-trade-for-nothing")
