@@ -48,6 +48,8 @@ use strum::{EnumIter, IntoEnumIterator};
 use tracing::{error, warn};
 use vek::{approx::AbsDiffEq, *};
 
+mod selection;
+
 widget_ids! {
     pub struct Ids {
         window,
@@ -135,6 +137,9 @@ pub struct CraftingShow {
     pub craft_sprite: Option<(VolumePos, SpriteKind)>,
     pub salvage: bool,
     pub initialize_repair: bool,
+    /// Set when the window opens or the tab changes: scroll the list to the
+    /// top and select its first recipe (#18).
+    pub reset_view: bool,
     // TODO: Maybe try to do something that doesn't need to allocate?
     pub recipe_inputs: HashMap<u32, Slot>,
 }
@@ -147,6 +152,7 @@ impl Default for CraftingShow {
             craft_sprite: None,
             salvage: false,
             initialize_repair: false,
+            reset_view: false,
             recipe_inputs: HashMap::new(),
         }
     }
@@ -311,6 +317,9 @@ impl CraftingTab {
 pub struct State {
     ids: Ids,
     selected_recipe: Option<String>,
+    /// Tab clicked last frame. conrod ignores scrolling a list too short to
+    /// scroll, so the old list goes to the top before the tab changes (#18).
+    pending_tab: Option<CraftingTab>,
 }
 
 enum SearchFilter {
@@ -337,6 +346,7 @@ impl Widget for Crafting<'_> {
         State {
             ids: Ids::new(id_gen),
             selected_recipe: None,
+            pending_tab: None,
         }
     }
 
@@ -351,6 +361,8 @@ impl Widget for Crafting<'_> {
         // Handle any initialization
         // TODO: Replace with struct instead of making assorted booleans once there is
         // more than 1 field.
+        let repair_init = self.show.crafting_fields.initialize_repair;
+        let reset_view = std::mem::take(&mut self.show.crafting_fields.reset_view);
         if self.show.crafting_fields.initialize_repair {
             state.update(|s| {
                 s.selected_recipe = Some(String::from("veloren.core.pseudo_recipe.repair"))
@@ -442,8 +454,14 @@ impl Widget for Crafting<'_> {
             events.push(Event::Close);
         }
 
-        // Title
-        Text::new(&self.localized_strings.get_msg("hud-crafting"))
+        // Title: the station's name when opened from one (#13)
+        let title = self
+            .show
+            .crafting_fields
+            .craft_sprite
+            .and_then(|(_, sprite)| super::get_sprite_desc(sprite, self.localized_strings))
+            .unwrap_or_else(|| self.localized_strings.get_msg("hud-crafting"));
+        Text::new(&title)
             .mid_top_with_margin_on(state.ids.window_frame, 9.0)
             .font_id(self.fonts.cyri.conrod_id)
             .font_size(self.fonts.cyri.scale(20))
@@ -485,6 +503,12 @@ impl Widget for Crafting<'_> {
                 )
             })
         };
+        // The old list was scrolled to the top last frame: change tab now (#18)
+        if let Some(tab) = state.pending_tab {
+            state.update(|s| s.pending_tab = None);
+            self.show.crafting_fields.reset_view = true;
+            events.push(Event::ChangeCraftingTab(tab));
+        }
         let sel_crafting_tab = &self.show.crafting_fields.crafting_tab;
         for (i, crafting_tab) in CraftingTab::iter()
             .filter(|tab| !tab.is_adhoc())
@@ -528,8 +552,10 @@ impl Widget for Crafting<'_> {
             )
             .set(state.ids.category_tabs[i], ui)
             .was_clicked()
+                && crafting_tab != *sel_crafting_tab
             {
-                events.push(Event::ChangeCraftingTab(crafting_tab))
+                ui.scroll_widget(state.ids.align_rec, [0.0, -f64::MAX]);
+                state.update(|s| s.pending_tab = Some(crafting_tab));
             };
             // Tab images
             Image::new(tab_img)
@@ -819,7 +845,23 @@ impl Widget for Crafting<'_> {
                     .resize(recipe_list_length, &mut ui.widget_id_generator())
             });
         }
-        for (i, (name, recipe, is_craftable, has_materials, knows_recipe)) in ordered_recipes
+        let tab = self.show.crafting_fields.crafting_tab;
+        if !tab.is_adhoc() && !repair_init {
+            let first = ordered_recipes
+                .iter()
+                .find(|(_, recipe, _, _, _)| tab.satisfies(recipe))
+                .map(|(name, _, _, _, _)| name.as_str());
+            let selected =
+                selection::keep_or_first(state.selected_recipe.as_deref(), reset_view, first);
+            if selected != state.selected_recipe {
+                state.update(|s| s.selected_recipe = selected);
+                events.push(Event::ClearRecipeInputs);
+            }
+        }
+        if reset_view {
+            ui.scroll_widget(state.ids.align_rec, [0.0, -f64::MAX]);
+        }
+        for (i, (name, recipe, is_craftable, _, knows_recipe)) in ordered_recipes
             .into_iter()
             .filter(|(_, recipe, _, _, _)| self.show.crafting_fields.crafting_tab.satisfies(recipe))
             .enumerate()
@@ -872,23 +914,24 @@ impl Widget for Crafting<'_> {
                 _ => 0.0,
             };
             let button_height = (text_height + 7.0).max(20.0);
+            // One line high, so long names wrapping to two lines don't stretch it (#15)
+            let icon_side = 20.0 - 8.0;
 
             if button
                 .h(button_height)
                 .set(state.ids.recipe_list_btns[i], ui)
                 .was_clicked()
             {
-                if state.selected_recipe.as_ref() == Some(name) {
-                    state.update(|s| s.selected_recipe = None);
-                } else {
+                if state.selected_recipe.as_ref() != Some(name) {
                     if self.show.crafting_fields.crafting_tab.is_adhoc() {
                         // If current tab is an adhoc tab, and recipe is selected, change to general
                         // tab
                         events.push(Event::ChangeCraftingTab(CraftingTab::All));
                     }
-                    state.update(|s| s.selected_recipe = Some(name.clone()));
+                    events.push(Event::ClearRecipeInputs);
                 }
-                events.push(Event::ClearRecipeInputs);
+                let selected = selection::after_click(state.selected_recipe.as_deref(), name);
+                state.update(|s| s.selected_recipe = Some(selected));
             }
             // set the text here so that the correct position of the button is retrieved
             text.set(state.ids.recipe_list_labels[i], ui);
@@ -925,11 +968,12 @@ impl Widget for Crafting<'_> {
                     self.pulse,
                 ))
                 .image_color(color::LIGHT_RED)
-                .w_h(button_height - 8.0, button_height - 8.0)
+                .w_h(icon_side, icon_side)
                 .top_left_with_margins_on(state.ids.recipe_list_btns[i], 4.0, 4.0)
                 .graphics_for(state.ids.recipe_list_btns[i])
                 .set(state.ids.recipe_list_materials_indicators[i], ui);
-            } else if has_materials && !is_craftable {
+            } else {
+                // Every recipe that needs a station shows it, in full colour (#15)
                 let station_img = match recipe.craft_sprite {
                     Some(SpriteKind::Anvil) => Some("Anvil"),
                     Some(SpriteKind::Cauldron) => Some("Cauldron"),
@@ -951,8 +995,7 @@ impl Widget for Crafting<'_> {
                             .img_ids_or_not_found_img(ItemKey::Simple(station_img_str.to_string())),
                         self.pulse,
                     ))
-                    .image_color(color::LIGHT_RED)
-                    .w_h(button_height - 8.0, button_height - 8.0)
+                    .w_h(icon_side, icon_side)
                     .top_left_with_margins_on(state.ids.recipe_list_btns[i], 4.0, 4.0)
                     .graphics_for(state.ids.recipe_list_btns[i])
                     .set(state.ids.recipe_list_materials_indicators[i], ui);

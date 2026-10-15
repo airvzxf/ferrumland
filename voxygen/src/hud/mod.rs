@@ -1065,6 +1065,7 @@ impl Show {
             if !self.crafting && open {
                 // rising edge detector
                 self.search_crafting_recipe(None);
+                self.crafting_fields.reset_view = true;
             }
             self.crafting = open;
             self.crafting_fields.salvage = false;
