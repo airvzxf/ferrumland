@@ -47,6 +47,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Overlay tint when game is paused
 - Sfx priority system; more important sfx can override less important ones
 - Quest log: the map's left panel lists your active quests (follow on map, details, centre map), quest markers follow their target and point back to the giver once it is gone, and `/quests` and `/quest <id>` print them in chat.
+- Added a "Remember password" option to the menu for securely storing login credentials on Linux
 
 ### Changed
 
