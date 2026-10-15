@@ -210,6 +210,10 @@ fn loadout_default(
     loadout
 }
 
+/// Coins every trader carries, whatever their profession (#27): specialists
+/// only buy their own kind of goods, so they need a merchant's purse.
+const TRADER_COINS: Range<f32> = 1500.0..3000.0;
+
 fn merchant_loadout(
     loadout_builder: LoadoutBuilder,
     economy: Option<&SiteInformation>,
@@ -225,7 +229,7 @@ fn merchant_loadout(
             )
         },
         |quality| matches!(quality, Quality::Low | Quality::Common | Quality::Moderate),
-        1000.0..3000.0,
+        TRADER_COINS,
     )
 }
 
@@ -239,7 +243,7 @@ fn farmer_loadout(
         economy,
         |good| matches!(good, Good::Food | Good::Coin),
         |quality| matches!(quality, Quality::Low | Quality::Common | Quality::Moderate),
-        500.0..1400.0,
+        TRADER_COINS,
     )
 }
 
@@ -258,7 +262,7 @@ fn herbalist_loadout(
             )
         },
         |quality| matches!(quality, Quality::Low | Quality::Common | Quality::Moderate),
-        500.0..1400.0,
+        TRADER_COINS,
     )
 }
 
@@ -272,7 +276,7 @@ fn chef_loadout(
         economy,
         |good| matches!(good, Good::Food | Good::Coin),
         |quality| matches!(quality, Quality::Low | Quality::Common | Quality::Moderate),
-        500.0..1400.0,
+        TRADER_COINS,
     )
 }
 
@@ -286,7 +290,7 @@ fn blacksmith_loadout(
         economy,
         |good| matches!(good, Good::Armor | Good::Coin),
         |quality| matches!(quality, Quality::Low | Quality::Common | Quality::Moderate),
-        500.0..1400.0,
+        TRADER_COINS,
     )
 }
 
@@ -300,7 +304,7 @@ fn hunter_loadout(
         economy,
         |good| matches!(good, Good::Tools | Good::Coin),
         |quality| matches!(quality, Quality::Low | Quality::Common | Quality::Moderate),
-        500.0..1400.0,
+        TRADER_COINS,
     )
 }
 
@@ -319,7 +323,7 @@ fn alchemist_loadout(
             )
         },
         |quality| matches!(quality, Quality::Low | Quality::Common | Quality::Moderate),
-        500.0..1400.0,
+        TRADER_COINS,
     )
 }
 
