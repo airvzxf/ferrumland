@@ -49,6 +49,7 @@ use tracing::{error, warn};
 use vek::{approx::AbsDiffEq, *};
 
 mod selection;
+mod station;
 
 widget_ids! {
     pub struct Ids {
@@ -792,6 +793,9 @@ impl Widget for Crafting<'_> {
                     }),
             )
             .collect();
+        let at_station = self.show.crafting_fields.craft_sprite.map(|(_, s)| s);
+        ordered_recipes
+            .retain(|(_, recipe, _, _, _)| station::listed(recipe.craft_sprite, at_station));
 
         ordered_recipes.sort_by_key(|(_, recipe, is_craftable, has_materials, known)| {
             (
