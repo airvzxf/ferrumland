@@ -376,8 +376,6 @@ impl<'a> Trade<'a> {
         tradeslots: &[TradeSlot],
     ) -> Vec<TradeEvent> {
         let mut events = Vec::new();
-        // Below the trader's title box, which grows for a two-line title (#43)
-        let mut toolbar_top = 61.0;
         // Tooltips
         let item_tooltip = ItemTooltip::new(
             {
@@ -451,7 +449,6 @@ impl<'a> Trade<'a> {
                     InventoryScrollerEvent::View(change) => {
                         events.push(TradeEvent::View(change));
                     },
-                    InventoryScrollerEvent::ToolbarTop(top) => toolbar_top = top,
                     _ => {},
                 }
             }
@@ -474,7 +471,8 @@ impl<'a> Trade<'a> {
             .font_id(self.fonts.cyri.conrod_id)
             .desc_text_color(TEXT_COLOR);
 
-            let buttons_top = toolbar_top + 1.0;
+            // Below a title of up to two lines (#43)
+            let buttons_top = 62.0;
             let (txt, btn, hover, press) = if self.show.trade_details {
                 (
                     "Grid mode",

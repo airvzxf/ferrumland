@@ -81,22 +81,11 @@ widget_ids! {
         search_clear,
         sort_list,
         sort_dir,
-        header_bg_strip,
-        header_frame_strip,
     }
 }
 
 /// Long trader names wrap the title onto a second line inside the frame (#43).
 const TITLE_W: f64 = 360.0;
-/// How much the title box grows for a second line. The frame's header repeats
-/// its side ornament every 24 rows from row 20, so redrawing rows 20..76 this
-/// much lower makes the box taller without breaking the art.
-const HEADER_EXTRA: f64 = 24.0;
-/// Top of the trader's toolbar row with a one-line title.
-const TOOLBAR_TOP: f64 = 61.0;
-/// Rows 20..76 of the 548 px high frame, measured from the bottom as the
-/// renderer reads source rectangles.
-const HEADER_STRIP: [[f64; 2]; 2] = [[0.0, 472.0], [424.0, 528.0]];
 
 pub struct InventoryScrollerState {
     ids: InventoryScrollerIds,
@@ -105,9 +94,6 @@ pub struct InventoryScrollerState {
 pub enum InventoryScrollerEvent {
     Drag(Vec2<f64>),
     Close,
-    /// Top of the toolbar row below the title, which moves down when the title
-    /// takes two lines (#43).
-    ToolbarTop(f64),
     /// A change in the trader's search and sort toolbar (#45)
     View(inventory_view::TradeViewChange),
 }
@@ -204,30 +190,7 @@ impl<'a> InventoryScroller<'a> {
         }
     }
 
-    /// Extra height of the title box: [`HEADER_EXTRA`] while the title takes
-    /// two lines (measured on the previous frame), otherwise 0.
-    fn header_extra(
-        &self,
-        state: &ConrodState<'_, InventoryScrollerState>,
-        ui: &UiCell<'_>,
-    ) -> f64 {
-        let line_h = f64::from(self.fonts.cyri.scale(22));
-        if ui
-            .h_of(state.ids.inventory_title)
-            .is_some_and(|h| h > line_h * 1.5)
-        {
-            HEADER_EXTRA
-        } else {
-            0.0
-        }
-    }
-
-    fn background(
-        &mut self,
-        state: &ConrodState<'_, InventoryScrollerState>,
-        extra: f64,
-        ui: &mut UiCell<'_>,
-    ) {
+    fn background(&mut self, ui: &mut UiCell<'_>) {
         let bag_settings = &self.global_state.settings.hud_position;
         let bag_pos = if !self.on_right {
             bag_settings.bag.other
@@ -287,24 +250,6 @@ impl<'a> InventoryScroller<'a> {
         .middle_of(self.bg_ids.bg)
         .color(Some(UI_HIGHLIGHT_0))
         .set(self.bg_ids.bg_frame, ui);
-
-        // A taller title box for a two-line title (#43)
-        if extra > 0.0 && self.show_bag_inv && !self.on_right {
-            let [min, max] = HEADER_STRIP;
-            let strip = conrod_core::Rect::from_corners(min, max);
-            Image::new(bg_id)
-                .source_rectangle(strip)
-                .w_h(strip.w(), strip.h())
-                .top_left_with_margins_on(self.bg_ids.bg_frame, 20.0 + extra, 0.0)
-                .color(Some(UI_MAIN))
-                .set(state.ids.header_bg_strip, ui);
-            Image::new(img_id)
-                .source_rectangle(strip)
-                .w_h(strip.w(), strip.h())
-                .top_left_with_margins_on(self.bg_ids.bg_frame, 20.0 + extra, 0.0)
-                .color(Some(UI_HIGHLIGHT_0))
-                .set(state.ids.header_frame_strip, ui);
-        }
     }
 
     fn title(&mut self, state: &ConrodState<'_, InventoryScrollerState>, ui: &mut UiCell<'_>) {
@@ -343,7 +288,6 @@ impl<'a> InventoryScroller<'a> {
     fn scrollbar_and_slots(
         &mut self,
         state: &mut ConrodState<'_, InventoryScrollerState>,
-        extra: f64,
         events: &mut Vec<InventoryScrollerEvent>,
         ui: &mut UiCell<'_>,
     ) {
@@ -365,7 +309,7 @@ impl<'a> InventoryScroller<'a> {
 
         let grid_width = 376.0;
         let grid_height = if self.show_bag_inv && !self.on_right {
-            440.0 - extra // This for the left bag, below the title box (#43)
+            440.0 // This for the left bag, below a title of up to two lines (#43)
         } else if self.show_bag_inv && self.on_right {
             600.0 // This for the expanded right bag
         } else {
@@ -487,7 +431,6 @@ impl<'a> InventoryScroller<'a> {
     fn toolbar(
         &mut self,
         state: &ConrodState<'_, InventoryScrollerState>,
-        extra: f64,
         events: &mut Vec<InventoryScrollerEvent>,
         ui: &mut UiCell<'_>,
     ) {
@@ -497,7 +440,7 @@ impl<'a> InventoryScroller<'a> {
         let i18n = self.localized_strings;
         Rectangle::fill([168.0, 20.0])
             .hsla(0.0, 0.0, 0.0, 0.5)
-            .top_left_with_margins_on(self.bg_ids.bg_frame, TOOLBAR_TOP + extra, 22.0)
+            .top_left_with_margins_on(self.bg_ids.bg_frame, 61.0, 22.0)
             .set(state.ids.search_bg, ui);
         if view.search.is_empty() {
             Text::new(&i18n.get_msg("hud-bag-search"))
@@ -549,7 +492,7 @@ impl<'a> InventoryScroller<'a> {
             .label_color(TEXT_COLOR)
             .label_font_id(self.fonts.cyri.conrod_id)
             .label_font_size(self.fonts.cyri.scale(12))
-            .top_left_with_margins_on(self.bg_ids.bg_frame, TOOLBAR_TOP + extra, 236.0)
+            .top_left_with_margins_on(self.bg_ids.bg_frame, 61.0, 236.0)
             .set(state.ids.sort_list, ui)
         {
             events.push(InventoryScrollerEvent::View(
@@ -711,12 +654,10 @@ impl Widget for InventoryScroller<'_> {
     fn update(mut self, args: widget::UpdateArgs<Self>) -> Self::Event {
         let widget::UpdateArgs { state, ui, .. } = args;
         let mut events = Vec::new();
-        let extra = self.header_extra(state, ui);
-        self.background(state, extra, ui);
+        self.background(ui);
         self.title(state, ui);
-        self.scrollbar_and_slots(state, extra, &mut events, ui);
-        self.toolbar(state, extra, &mut events, ui);
-        events.push(InventoryScrollerEvent::ToolbarTop(TOOLBAR_TOP + extra));
+        self.scrollbar_and_slots(state, &mut events, ui);
+        self.toolbar(state, &mut events, ui);
         self.footer_metrics(state, ui);
         if self
             .global_state
