@@ -9,6 +9,7 @@ mod diary;
 mod esc_menu;
 mod group;
 mod hotbar;
+mod inventory_view;
 mod loot_scroller;
 mod map;
 mod minimap;

@@ -2,6 +2,7 @@ use super::{
     CRITICAL_HP_COLOR, HudInfo, LOW_HP_COLOR, Show, SlotGrid, TEXT_COLOR, UI_HIGHLIGHT_0, UI_MAIN,
     cr_color,
     img_ids::{Imgs, ImgsRot},
+    inventory_view,
     item_imgs::ItemImgs,
     slot_grid::SlotEvents,
     slots::{ArmorSlot, EquipSlot, SlotManager},
@@ -36,8 +37,9 @@ use common::{
     recipe::RecipeBookManifest,
 };
 use conrod_core::{
-    Color, Colorable, Positionable, Sizeable, UiCell, Widget, WidgetCommon, builder_methods, color,
-    widget::{self, Button, Image, Rectangle, Scrollbar, State as ConrodState, Text},
+    Color, Colorable, Labelable, Positionable, Sizeable, UiCell, Widget, WidgetCommon,
+    builder_methods, color,
+    widget::{self, Button, DropDownList, Image, Rectangle, Scrollbar, State as ConrodState, Text},
     widget_ids,
 };
 use i18n::Localization;
@@ -1377,10 +1379,9 @@ impl Widget for BagWindow<'_> {
                             InventoryMenuEvent::SetDetailsMode => {
                                 events.push(BagEvent::SetDetailsMode(!self.show.bag_details))
                             },
-                            InventoryMenuEvent::ChangeInventorySortOrder => {
-                                events.push(BagEvent::ChangeInventorySortOrder(
-                                    self.global_state.settings.inventory.sort_order.next(),
-                                ))
+                            InventoryMenuEvent::SortBy(order) => {
+                                events.push(BagEvent::ChangeInventorySortOrder(order));
+                                events.push(BagEvent::SortInventory(order));
                             },
                             InventoryMenuEvent::SortInventory => {
                                 events.push(BagEvent::SortInventory(
@@ -1421,7 +1422,8 @@ pub enum InventoryMenuEvent {
     Close,
     BagExpand,
     SetDetailsMode,
-    ChangeInventorySortOrder,
+    /// Picked in the sort dropdown: remember the order and sort now (#41).
+    SortBy(InventorySortOrder),
     SortInventory,
 }
 
@@ -1641,22 +1643,37 @@ impl Widget for InventoryMenu<'_> {
             }
         }
 
-        // Sort inventory button with selected mode -- middle button
+        // Sort order dropdown -- middle; picking an order sorts at once (#41)
+        let sort_order = self.tab_package.global_state.settings.inventory.sort_order;
+        let labels = inventory_view::BAG_ORDERS.map(|order| {
+            i18n.get_msg(inventory_view::bag_order_label(order))
+                .into_owned()
+        });
+        if let Some(choice) =
+            DropDownList::new(&labels, Some(inventory_view::bag_order_index(sort_order)))
+                .w_h(130.0, 20.0)
+                .color(Color::Rgba(0.0, 0.0, 0.0, 0.8))
+                .label_color(TEXT_COLOR)
+                .label_font_id(self.tab_package.fonts.cyri.conrod_id)
+                .label_font_size(self.tab_package.fonts.cyri.scale(12))
+                .align_middle_x_of(state.ids.scroll_divider)
+                .up_from(state.ids.scroll_divider, 3.0)
+                .set(state.ids.inventory_sort, ui)
+        {
+            events.push(InventoryMenuEvent::SortBy(
+                inventory_view::BAG_ORDERS[choice],
+            ));
+        }
+
+        // Sort again with the current order -- left of the dropdown
         if Button::image(self.tab_package.imgs.inv_sort_selected_btn)
             .w_h(30.0, 17.0)
             .hover_image(self.tab_package.imgs.inv_sort_selected_btn_hover)
             .press_image(self.tab_package.imgs.inv_sort_selected_btn_press)
-            .align_middle_x_of(state.ids.scroll_divider)
-            .up_from(state.ids.scroll_divider, 5.0)
+            .left_from(state.ids.inventory_sort, 8.0)
             .with_tooltip(
                 self.tooltip_manager,
-                &(match self.tab_package.global_state.settings.inventory.sort_order {
-                    InventorySortOrder::Name => i18n.get_msg("hud-bag-sort_by_name"),
-                    InventorySortOrder::Quality => i18n.get_msg("hud-bag-sort_by_quality"),
-                    InventorySortOrder::Category => i18n.get_msg("hud-bag-sort_by_category"),
-                    InventorySortOrder::Tag => i18n.get_msg("hud-bag-sort_by_tag"),
-                    InventorySortOrder::Amount => i18n.get_msg("hud-bag-sort_by_quantity"),
-                }),
+                &i18n.get_msg(inventory_view::bag_order_label(sort_order)),
                 "",
                 self.tooltip,
                 color::WHITE,
@@ -1665,44 +1682,6 @@ impl Widget for InventoryMenu<'_> {
             .was_clicked()
         {
             events.push(InventoryMenuEvent::SortInventory);
-        }
-
-        // Sort mode inventory button -- left button
-        if Button::image(self.tab_package.imgs.inv_sort_btn)
-            .w_h(30.0, 17.0)
-            .hover_image(self.tab_package.imgs.inv_sort_btn_hover)
-            .press_image(self.tab_package.imgs.inv_sort_btn_press)
-            .left_from(state.ids.inventory_sort_selected, 10.0)
-            .with_tooltip(
-                self.tooltip_manager,
-                &(match self
-                    .tab_package
-                    .global_state
-                    .settings
-                    .inventory
-                    .sort_order
-                    .next()
-                {
-                    InventorySortOrder::Name => i18n.get_msg("hud-bag-change_to_sort_by_name"),
-                    InventorySortOrder::Quality => {
-                        i18n.get_msg("hud-bag-change_to_sort_by_quality")
-                    },
-                    InventorySortOrder::Category => {
-                        i18n.get_msg("hud-bag-change_to_sort_by_category")
-                    },
-                    InventorySortOrder::Tag => i18n.get_msg("hud-bag-change_to_sort_by_tag"),
-                    InventorySortOrder::Amount => {
-                        i18n.get_msg("hud-bag-change_to_sort_by_quantity")
-                    },
-                }),
-                "",
-                self.tooltip,
-                color::WHITE,
-            )
-            .set(state.ids.inventory_sort, ui)
-            .was_clicked()
-        {
-            events.push(InventoryMenuEvent::ChangeInventorySortOrder);
         }
 
         // Button to toggle grid/list mode -- right button
@@ -1725,7 +1704,7 @@ impl Widget for InventoryMenu<'_> {
             .w_h(32.0, 17.0)
             .hover_image(hover)
             .press_image(press)
-            .right_from(state.ids.inventory_sort_selected, 10.0)
+            .right_from(state.ids.inventory_sort, 8.0)
             .with_tooltip(self.tooltip_manager, txt, "", self.bag_tooltip, TEXT_COLOR)
             .set(state.ids.bag_details_btn, ui)
             .was_clicked()
