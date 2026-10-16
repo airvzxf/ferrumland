@@ -332,6 +332,8 @@ pub struct State {
     /// too short to scroll, and conrod would keep the old offset, showing
     /// empty rows above the first recipe.
     scroll_pad_frames: u8,
+    /// Station of the last frame, to notice a walk to another one.
+    last_station: Option<SpriteKind>,
 }
 
 enum SearchFilter {
@@ -360,6 +362,7 @@ impl Widget for Crafting<'_> {
             selected_recipe: None,
             pending_tab: None,
             scroll_pad_frames: 0,
+            last_station: None,
         }
     }
 
@@ -375,7 +378,15 @@ impl Widget for Crafting<'_> {
         // TODO: Replace with struct instead of making assorted booleans once there is
         // more than 1 field.
         let repair_init = self.show.crafting_fields.initialize_repair;
-        let reset_view = std::mem::take(&mut self.show.crafting_fields.reset_view);
+        // Walking from one station to another without closing the window also
+        // starts a fresh view (#12)
+        let station = self.show.crafting_fields.craft_sprite.map(|(_, s)| s);
+        let station_changed = station != state.last_station;
+        if station_changed {
+            state.update(|s| s.last_station = station);
+        }
+        let reset_view =
+            std::mem::take(&mut self.show.crafting_fields.reset_view) || station_changed;
         if self.show.crafting_fields.initialize_repair {
             state.update(|s| {
                 s.selected_recipe = Some(String::from("veloren.core.pseudo_recipe.repair"))
