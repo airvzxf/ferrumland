@@ -927,6 +927,8 @@ pub struct Show {
     bag_search: String,
     trade: bool,
     trade_details: bool,
+    /// Search and order of the trader's window (#45).
+    trade_view: inventory_view::TradeView,
     social: bool,
     diary: bool,
     group: bool,
@@ -969,6 +971,7 @@ impl Show {
             bag_search: String::new(),
             trade: false,
             trade_details: false,
+            trade_view: inventory_view::TradeView::default(),
             social: false,
             diary: false,
             group: false,
@@ -1026,6 +1029,9 @@ impl Show {
     fn trade(&mut self, open: bool) {
         if !self.esc_menu {
             self.set_bag_state(open);
+            if open && !self.trade {
+                self.trade_view.on_open();
+            }
             self.trade = open;
             self.map = false;
             self.want_grab = !self.any_window_requires_cursor();
@@ -3684,6 +3690,7 @@ impl Hud {
                     trade::TradeEvent::ShowPrompt(prompt) => {
                         self.show.prompt_dialog = Some(prompt);
                     },
+                    trade::TradeEvent::View(change) => self.show.trade_view.apply(change),
                     trade::TradeEvent::MoveBag(pos) => {
                         global_state.settings.hud_position.bag.other = pos;
                     },

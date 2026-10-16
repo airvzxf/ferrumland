@@ -75,6 +75,12 @@ widget_ids! {
         second_phase_scrollbar_bg,
         scrollbar_slots,
         left_scrollbar_slots,
+        search_bg,
+        search_hint,
+        search,
+        search_clear,
+        sort_list,
+        sort_dir,
     }
 }
 
@@ -88,6 +94,8 @@ pub struct InventoryScrollerState {
 pub enum InventoryScrollerEvent {
     Drag(Vec2<f64>),
     Close,
+    /// A change in the trader's search and sort toolbar (#45)
+    View(inventory_view::TradeViewChange),
 }
 
 #[derive(WidgetCommon)]
@@ -117,9 +125,14 @@ pub struct InventoryScroller<'a> {
     bg_ids: &'a BackgroundIds,
     show_salvage: bool,
     details_mode: bool,
+    trade_view: Option<&'a inventory_view::TradeView>,
 }
 
 impl<'a> InventoryScroller<'a> {
+    builder_methods! {
+        pub trade_view { trade_view = Some(&'a inventory_view::TradeView) }
+    }
+
     // InventoryScroller is only used by the trade screen now, and should be removed
     // sometime TODO: replace this with the new bag defined further below
     #[expect(clippy::too_many_arguments)]
@@ -173,6 +186,7 @@ impl<'a> InventoryScroller<'a> {
             bg_ids,
             show_salvage,
             details_mode,
+            trade_view: None,
         }
     }
 
@@ -346,6 +360,8 @@ impl<'a> InventoryScroller<'a> {
         .columns(columns)
         .spacing(if self.details_mode { 0.0 } else { spacing })
         .slot_size(if self.details_mode { 20.0 } else { slot_size })
+        .search(self.trade_view.map_or("", |view| view.search.as_str()))
+        .view_sort(self.trade_view.map(|view| (view.sort, view.reversed)))
         .w_of(state.ids.inv_alignment)
         .down_from(state.ids.spacing_above, 0.0)
         .set(state.ids.slot_grid, ui)
@@ -407,6 +423,95 @@ impl<'a> InventoryScroller<'a> {
                 .color(UI_MAIN)
                 .middle_of(state.ids.second_phase_scrollbar_bg)
                 .set(state.ids.left_scrollbar_slots, ui);
+        }
+    }
+
+    /// Search box and sort dropdown of the trader's window, between the title
+    /// and the items (#45). Drawn after the items so the open list covers them.
+    fn toolbar(
+        &mut self,
+        state: &ConrodState<'_, InventoryScrollerState>,
+        events: &mut Vec<InventoryScrollerEvent>,
+        ui: &mut UiCell<'_>,
+    ) {
+        let Some(view) = self.trade_view else {
+            return;
+        };
+        let i18n = self.localized_strings;
+        Rectangle::fill([168.0, 20.0])
+            .hsla(0.0, 0.0, 0.0, 0.5)
+            .top_left_with_margins_on(self.bg_ids.bg_frame, 61.0, 22.0)
+            .set(state.ids.search_bg, ui);
+        if view.search.is_empty() {
+            Text::new(&i18n.get_msg("hud-bag-search"))
+                .mid_left_with_margin_on(state.ids.search_bg, 5.0)
+                .font_id(self.fonts.cyri.conrod_id)
+                .font_size(self.fonts.cyri.scale(12))
+                .color(TEXT_GRAY_COLOR)
+                .graphics_for(state.ids.search)
+                .set(state.ids.search_hint, ui);
+        }
+        if let Some(text) = TextEdit::new(&view.search)
+            .w_h(142.0, 16.0)
+            .mid_left_with_margin_on(state.ids.search_bg, 5.0)
+            .font_id(self.fonts.cyri.conrod_id)
+            .font_size(self.fonts.cyri.scale(12))
+            .color(TEXT_COLOR)
+            .set(state.ids.search, ui)
+        {
+            events.push(InventoryScrollerEvent::View(
+                inventory_view::TradeViewChange::Search(text.replace('\n', "")),
+            ));
+        }
+        if !view.search.is_empty()
+            && Button::image(self.imgs.close_btn)
+                .hover_image(self.imgs.close_btn_hover)
+                .w_h(12.0, 12.0)
+                .mid_right_with_margin_on(state.ids.search_bg, 4.0)
+                .set(state.ids.search_clear, ui)
+                .was_clicked()
+        {
+            events.push(InventoryScrollerEvent::View(
+                inventory_view::TradeViewChange::Search(String::new()),
+            ));
+        }
+
+        let labels = inventory_view::TRADE_SORTS.map(|sort| {
+            i18n.get_msg(inventory_view::trade_sort_label(sort))
+                .into_owned()
+        });
+        let selected = inventory_view::TRADE_SORTS
+            .iter()
+            .position(|sort| *sort == view.sort)
+            .unwrap_or(0);
+        if let Some(choice) = DropDownList::new(&labels, Some(selected))
+            .w_h(130.0, 20.0)
+            .color(Color::Rgba(0.0, 0.0, 0.0, 0.8))
+            .label_color(TEXT_COLOR)
+            .label_font_id(self.fonts.cyri.conrod_id)
+            .label_font_size(self.fonts.cyri.scale(12))
+            .top_left_with_margins_on(self.bg_ids.bg_frame, 61.0, 236.0)
+            .set(state.ids.sort_list, ui)
+        {
+            events.push(InventoryScrollerEvent::View(
+                inventory_view::TradeViewChange::Sort(inventory_view::TRADE_SORTS[choice]),
+            ));
+        }
+        let biggest_first = inventory_view::descending_first(view.sort) != view.reversed;
+        if view.sort != inventory_view::TradeSort::Default
+            && Button::image(if biggest_first {
+                self.imgs.indicator_group_down
+            } else {
+                self.imgs.indicator_group_up
+            })
+            .w_h(18.0, 18.0)
+            .right_from(state.ids.sort_list, 6.0)
+            .set(state.ids.sort_dir, ui)
+            .was_clicked()
+        {
+            events.push(InventoryScrollerEvent::View(
+                inventory_view::TradeViewChange::FlipDirection,
+            ));
         }
     }
 
@@ -550,6 +655,7 @@ impl Widget for InventoryScroller<'_> {
         self.background(ui);
         self.title(state, ui);
         self.scrollbar_and_slots(state, &mut events, ui);
+        self.toolbar(state, &mut events, ui);
         self.footer_metrics(state, ui);
         if self
             .global_state

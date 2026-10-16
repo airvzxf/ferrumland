@@ -22,7 +22,7 @@ use common::{
     comp::{
         Inventory,
         inventory::slot::Slot,
-        item::{ItemDef, ItemDesc, ItemI18n, ItemKind, Quality},
+        item::{Item, ItemDef, ItemDesc, ItemI18n, ItemKind, Quality},
     },
 };
 use conrod_core::{
@@ -81,6 +81,7 @@ pub struct SlotGrid<'a> {
     is_focused: bool,
     filter: TabFilters,
     search: &'a str,
+    view_sort: Option<(inventory_view::TradeSort, bool)>,
 }
 
 widget_ids! {
@@ -111,6 +112,7 @@ impl<'a> SlotGrid<'a> {
         pub is_focused { is_focused = bool }
         pub filter { filter = TabFilters }
         pub search { search = &'a str }
+        pub view_sort { view_sort = Option<(inventory_view::TradeSort, bool)> }
     }
 
     #[expect(clippy::too_many_arguments)]
@@ -158,6 +160,7 @@ impl<'a> SlotGrid<'a> {
             is_focused: true,
             filter: TabFilters::None,
             search: "",
+            view_sort: None,
         }
     }
 }
@@ -279,6 +282,35 @@ impl<'a> Widget for SlotGrid<'a> {
                         )
                     }),
                 )
+            });
+        }
+
+        // The trader's window lists the items in the chosen order (#45)
+        if let Some((sort, reversed)) = self.view_sort
+            && sort != inventory_view::TradeSort::Default
+        {
+            let prices = self
+                .client
+                .pending_trade()
+                .as_ref()
+                .and_then(|(_, _, prices)| prices.clone());
+            let name = |item: &Item| {
+                util::item_text(item, self.localized_strings, self.item_i18n)
+                    .0
+                    .to_string()
+            };
+            let price = |item: &Item| {
+                prices
+                    .as_ref()
+                    .map_or(0.0, |prices| inventory_view::unit_price(prices, item))
+            };
+            items.sort_by(|(_, a), (_, b)| match (a, b) {
+                (Some(a), Some(b)) => inventory_view::directed(
+                    sort,
+                    reversed,
+                    inventory_view::ascending(sort, a, b, name, price),
+                ),
+                _ => a.is_none().cmp(&b.is_none()),
             });
         }
 

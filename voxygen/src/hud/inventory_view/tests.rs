@@ -52,3 +52,82 @@ fn every_word_of_the_search_must_appear() {
 fn a_name_without_the_text_is_hidden() {
     assert!(!matches("Apple", "sword"));
 }
+
+#[test]
+fn trade_sorts_reuse_the_bag_labels_and_add_default_and_price() {
+    assert_eq!(trade_sort_label(TradeSort::Default), "hud-bag-sort_default");
+    assert_eq!(trade_sort_label(TradeSort::Name), "hud-bag-sort_by_name");
+    assert_eq!(
+        trade_sort_label(TradeSort::Amount),
+        "hud-bag-sort_by_quantity"
+    );
+    assert_eq!(trade_sort_label(TradeSort::Price), "hud-bag-sort_by_price");
+}
+
+#[test]
+fn quality_amount_and_price_list_the_biggest_first() {
+    for sort in [TradeSort::Quality, TradeSort::Amount, TradeSort::Price] {
+        assert_eq!(directed(sort, false, Ordering::Less), Ordering::Greater);
+    }
+}
+
+#[test]
+fn names_and_tags_go_from_a_to_z() {
+    for sort in [TradeSort::Name, TradeSort::Tag, TradeSort::Category] {
+        assert_eq!(directed(sort, false, Ordering::Less), Ordering::Less);
+    }
+}
+
+#[test]
+fn the_direction_button_reverses_the_order() {
+    assert_eq!(
+        directed(TradeSort::Price, true, Ordering::Less),
+        Ordering::Less
+    );
+    assert_eq!(
+        directed(TradeSort::Name, true, Ordering::Less),
+        Ordering::Greater
+    );
+}
+
+#[test]
+fn picking_an_order_starts_in_its_natural_direction() {
+    let mut view = TradeView {
+        reversed: true,
+        ..TradeView::default()
+    };
+    view.apply(TradeViewChange::Sort(TradeSort::Price));
+    assert_eq!(view.sort, TradeSort::Price);
+    assert!(!view.reversed);
+}
+
+#[test]
+fn flipping_twice_restores_the_direction() {
+    let mut view = TradeView::default();
+    view.apply(TradeViewChange::FlipDirection);
+    assert!(view.reversed);
+    view.apply(TradeViewChange::FlipDirection);
+    assert!(!view.reversed);
+}
+
+#[test]
+fn typing_sets_the_search() {
+    let mut view = TradeView::default();
+    view.apply(TradeViewChange::Search("sword".into()));
+    assert_eq!(view.search, "sword");
+}
+
+#[test]
+fn a_new_trade_clears_the_search_but_keeps_the_order() {
+    let mut view = TradeView {
+        search: "sword".into(),
+        sort: TradeSort::Price,
+        reversed: true,
+    };
+    view.on_open();
+    assert_eq!(view, TradeView {
+        search: String::new(),
+        sort: TradeSort::Price,
+        reversed: true,
+    });
+}
