@@ -60,6 +60,7 @@ widget_ids! {
         title_main,
         title_rec,
         align_rec,
+        scroll_pad,
         scrollbar_rec,
         btn_show_all_recipes,
         btn_show_station_recipes,
@@ -326,6 +327,11 @@ pub struct State {
     /// Tab clicked last frame. conrod ignores scrolling a list too short to
     /// scroll, so the old list goes to the top before the tab changes (#18).
     pending_tab: Option<CraftingTab>,
+    /// Frames left with a tall invisible pad in the list after a view reset.
+    /// The list of another station (#12) or the station toggle (#14) can be
+    /// too short to scroll, and conrod would keep the old offset, showing
+    /// empty rows above the first recipe.
+    scroll_pad_frames: u8,
 }
 
 enum SearchFilter {
@@ -353,6 +359,7 @@ impl Widget for Crafting<'_> {
             ids: Ids::new(id_gen),
             selected_recipe: None,
             pending_tab: None,
+            scroll_pad_frames: 0,
         }
     }
 
@@ -873,7 +880,16 @@ impl Widget for Crafting<'_> {
             }
         }
         if reset_view {
+            // The scroll lands one frame later, so the pad stays two frames
+            state.update(|s| s.scroll_pad_frames = 2);
+        }
+        if state.scroll_pad_frames > 0 {
+            Rectangle::fill_with([1.0, 10_000.0], color::TRANSPARENT)
+                .top_left_of(state.ids.align_rec)
+                .parent(state.ids.align_rec)
+                .set(state.ids.scroll_pad, ui);
             ui.scroll_widget(state.ids.align_rec, [0.0, -f64::MAX]);
+            state.update(|s| s.scroll_pad_frames -= 1);
         }
         for (i, (name, recipe, is_craftable, _, knows_recipe)) in ordered_recipes
             .into_iter()
