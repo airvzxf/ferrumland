@@ -923,6 +923,8 @@ pub struct Show {
     bag: bool,
     bag_menu_split: bool,
     bag_details: bool,
+    /// Text typed in the bag's search box; cleared when the bag closes (#42).
+    bag_search: String,
     trade: bool,
     trade_details: bool,
     social: bool,
@@ -964,6 +966,7 @@ impl Show {
             bag: false,
             bag_menu_split: false,
             bag_details: false,
+            bag_search: String::new(),
             trade: false,
             trade_details: false,
             social: false,
@@ -1000,6 +1003,7 @@ impl Show {
         } else {
             self.focus.retain(|x| *x != WindowId::Bag);
             self.bag = false;
+            self.bag_search.clear();
         }
     }
 
@@ -3609,6 +3613,7 @@ impl Hud {
                         self.show.bag_menu_split = !self.show.bag_menu_split
                     },
                     bag::BagEvent::SetDetailsMode(mode) => self.show.bag_details = mode,
+                    bag::BagEvent::Search(text) => self.show.bag_search = text,
                     bag::BagEvent::ChangeInventorySortOrder(sort_order) => {
                         self.events
                             .push(Event::SettingsChange(SettingsChange::Inventory(

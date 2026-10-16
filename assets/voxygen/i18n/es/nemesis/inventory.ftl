@@ -1,0 +1,3 @@
+## Ventanas de inventario: búsqueda y orden (fork)
+
+hud-bag-search = Buscar objetos...

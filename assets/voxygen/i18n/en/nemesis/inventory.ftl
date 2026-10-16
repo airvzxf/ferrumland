@@ -1,0 +1,3 @@
+## Inventory windows: search and sort (fork)
+
+hud-bag-search = Search items...

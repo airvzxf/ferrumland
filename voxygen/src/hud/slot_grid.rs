@@ -1,6 +1,7 @@
 use super::{
     TEXT_COLOR, UI_MAIN,
     img_ids::Imgs,
+    inventory_view,
     item_imgs::ItemImgs,
     slots::{InventorySlot, SlotManager},
     util,
@@ -79,6 +80,7 @@ pub struct SlotGrid<'a> {
     slot_size: f64,
     is_focused: bool,
     filter: TabFilters,
+    search: &'a str,
 }
 
 widget_ids! {
@@ -108,6 +110,7 @@ impl<'a> SlotGrid<'a> {
         pub slot_size { slot_size = f64 }
         pub is_focused { is_focused = bool }
         pub filter { filter = TabFilters }
+        pub search { search = &'a str }
     }
 
     #[expect(clippy::too_many_arguments)]
@@ -154,6 +157,7 @@ impl<'a> SlotGrid<'a> {
             spacing: 6.0,
             is_focused: true,
             filter: TabFilters::None,
+            search: "",
         }
     }
 }
@@ -247,6 +251,15 @@ impl<'a> Widget for SlotGrid<'a> {
                 },
                 */
                 TabFilters::None => true,
+            })
+            // Search by name: only the matching items, no empty slots (#42)
+            .filter(|(_, item)| {
+                self.search.trim().is_empty()
+                    || item.is_some_and(|item| {
+                        let (name, _) =
+                            util::item_text(item, self.localized_strings, self.item_i18n);
+                        inventory_view::matches(&name, self.search)
+                    })
             })
             .collect::<Vec<_>>();
         if self.details_mode && !self.is_us {
@@ -427,7 +440,10 @@ impl<'a> Widget for SlotGrid<'a> {
                 );
 
             // Highlight slots are provided by the loadout item (bag) that the mouse is over
-            if self.filter == TabFilters::None && mouseover_loadout_slots.contains(&i) {
+            if self.filter == TabFilters::None
+                && self.search.trim().is_empty()
+                && mouseover_loadout_slots.contains(&i)
+            {
                 slot_widget = slot_widget.with_background_color(Color::Rgba(1.0, 1.0, 1.0, 1.0));
             }
 

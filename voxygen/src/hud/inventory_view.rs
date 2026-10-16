@@ -1,5 +1,5 @@
 //! How inventory windows (the bag and the trader's window) list their items:
-//! the sort orders offered in their dropdowns.
+//! the sort orders offered in their dropdowns and the search by name.
 
 use common::comp::inventory::InventorySortOrder;
 
@@ -26,6 +26,16 @@ pub fn bag_order_label(order: InventorySortOrder) -> &'static str {
         InventorySortOrder::Tag => "hud-bag-sort_by_tag",
         InventorySortOrder::Amount => "hud-bag-sort_by_quantity",
     }
+}
+
+/// Whether an item called `name` is shown for the search text `query`: every
+/// word of the query appears in the name, ignoring case (#42).
+pub fn matches(name: &str, query: &str) -> bool {
+    let name = name.to_lowercase();
+    query
+        .to_lowercase()
+        .split_whitespace()
+        .all(|word| name.contains(word))
 }
 
 #[cfg(test)] mod tests;
