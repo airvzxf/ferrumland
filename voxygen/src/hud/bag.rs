@@ -516,6 +516,7 @@ impl<'a> InventoryScroller<'a> {
             .color(TEXT_COLOR)
             .set(state.ids.search, ui)
         {
+            ui.scroll_widget(state.ids.inv_alignment, [0.0, -f64::MAX]);
             events.push(InventoryScrollerEvent::View(
                 inventory_view::TradeViewChange::Search(text.replace('\n', "")),
             ));
@@ -528,6 +529,7 @@ impl<'a> InventoryScroller<'a> {
                 .set(state.ids.search_clear, ui)
                 .was_clicked()
         {
+            ui.scroll_widget(state.ids.inv_alignment, [0.0, -f64::MAX]);
             events.push(InventoryScrollerEvent::View(
                 inventory_view::TradeViewChange::Search(String::new()),
             ));
@@ -1810,6 +1812,9 @@ impl Widget for InventoryMenu<'_> {
             .color(TEXT_COLOR)
             .set(state.ids.search, ui)
         {
+            // Back to the top while the list is still long: conrod ignores
+            // scrolling a list too short to scroll (#42)
+            ui.scroll_widget(state.ids.inv_alignment, [0.0, -f64::MAX]);
             events.push(InventoryMenuEvent::Search(text.replace('\n', "")));
         }
         if !self.search.is_empty()
@@ -1820,6 +1825,7 @@ impl Widget for InventoryMenu<'_> {
                 .set(state.ids.search_clear, ui)
                 .was_clicked()
         {
+            ui.scroll_widget(state.ids.inv_alignment, [0.0, -f64::MAX]);
             events.push(InventoryMenuEvent::Search(String::new()));
         }
 
