@@ -62,6 +62,7 @@ widget_ids! {
         align_rec,
         scrollbar_rec,
         btn_show_all_recipes,
+        btn_show_station_recipes,
         btn_open_search,
         btn_close_search,
         input_search,
@@ -141,6 +142,9 @@ pub struct CraftingShow {
     /// Set when the window opens or the tab changes: scroll the list to the
     /// top and select its first recipe (#18).
     pub reset_view: bool,
+    /// With the window opened away from any station, also list the recipes
+    /// that need one. Off every time the window opens (#14).
+    pub show_station_recipes: bool,
     // TODO: Maybe try to do something that doesn't need to allocate?
     pub recipe_inputs: HashMap<u32, Slot>,
 }
@@ -154,6 +158,7 @@ impl Default for CraftingShow {
             salvage: false,
             initialize_repair: false,
             reset_view: false,
+            show_station_recipes: false,
             recipe_inputs: HashMap::new(),
         }
     }
@@ -794,8 +799,13 @@ impl Widget for Crafting<'_> {
             )
             .collect();
         let at_station = self.show.crafting_fields.craft_sprite.map(|(_, s)| s);
-        ordered_recipes
-            .retain(|(_, recipe, _, _, _)| station::listed(recipe.craft_sprite, at_station));
+        ordered_recipes.retain(|(_, recipe, _, _, _)| {
+            station::listed(
+                recipe.craft_sprite,
+                at_station,
+                self.show.crafting_fields.show_station_recipes,
+            )
+        });
 
         ordered_recipes.sort_by_key(|(_, recipe, is_craftable, has_materials, known)| {
             (
@@ -2429,6 +2439,43 @@ impl Widget for Crafting<'_> {
             {
                 events.push(Event::SearchRecipe(Some(String::new())));
                 events.push(Event::Focus(state.ids.input_search));
+            }
+            // Away from stations, the anvil shows or hides the recipes that need
+            // one (#14); at a station the list is always that station's.
+            if self.show.crafting_fields.craft_sprite.is_none() {
+                let shown = self.show.crafting_fields.show_station_recipes;
+                let tooltip_key = if shown {
+                    "hud-crafting-hide_station_recipes"
+                } else {
+                    "hud-crafting-show_station_recipes"
+                };
+                if Button::image(animate_by_pulse(
+                    &self
+                        .item_imgs
+                        .img_ids_or_not_found_img(ItemKey::Simple("Anvil".to_string())),
+                    self.pulse,
+                ))
+                .image_color(if shown {
+                    color::WHITE
+                } else {
+                    Color::Rgba(1.0, 1.0, 1.0, 0.35)
+                })
+                .right_from(state.ids.btn_open_search, 5.0)
+                .w_h(16.0, 16.0)
+                .parent(state.ids.window)
+                .with_tooltip(
+                    self.tooltip_manager,
+                    &self.localized_strings.get_msg(tooltip_key),
+                    "",
+                    &tabs_tooltip,
+                    TEXT_COLOR,
+                )
+                .set(state.ids.btn_show_station_recipes, ui)
+                .was_clicked()
+                {
+                    self.show.crafting_fields.show_station_recipes = !shown;
+                    self.show.crafting_fields.reset_view = true;
+                }
             }
         }
 
