@@ -461,7 +461,8 @@ impl<'a> Trade<'a> {
             .font_id(self.fonts.cyri.conrod_id)
             .desc_text_color(TEXT_COLOR);
 
-            let buttons_top = 53.0;
+            // Below a title of up to two lines (#43)
+            let buttons_top = 62.0;
             let (txt, btn, hover, press) = if self.show.trade_details {
                 (
                     "Grid mode",

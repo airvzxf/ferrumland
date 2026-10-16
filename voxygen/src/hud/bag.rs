@@ -73,6 +73,9 @@ widget_ids! {
     }
 }
 
+/// Long trader names wrap the title onto a second line inside the frame (#43).
+const TITLE_W: f64 = 360.0;
+
 pub struct InventoryScrollerState {
     ids: InventoryScrollerIds,
 }
@@ -239,6 +242,9 @@ impl<'a> InventoryScroller<'a> {
                 }),
         )
         .mid_top_with_margin_on(self.bg_ids.bg_frame, 9.0)
+        .w(TITLE_W)
+        .center_justify()
+        .wrap_by_word()
         .font_id(self.fonts.cyri.conrod_id)
         .font_size(self.fonts.cyri.scale(22))
         .color(Color::Rgba(0.0, 0.0, 0.0, 1.0))
@@ -251,6 +257,9 @@ impl<'a> InventoryScroller<'a> {
                 }),
         )
         .top_left_with_margins_on(state.ids.inventory_title_bg, 2.0, 2.0)
+        .w(TITLE_W)
+        .center_justify()
+        .wrap_by_word()
         .font_id(self.fonts.cyri.conrod_id)
         .font_size(self.fonts.cyri.scale(22))
         .color(TEXT_COLOR)
@@ -281,7 +290,7 @@ impl<'a> InventoryScroller<'a> {
 
         let grid_width = 376.0;
         let grid_height = if self.show_bag_inv && !self.on_right {
-            450.0 // This for the left bag
+            440.0 // This for the left bag, below a title of up to two lines (#43)
         } else if self.show_bag_inv && self.on_right {
             600.0 // This for the expanded right bag
         } else {
