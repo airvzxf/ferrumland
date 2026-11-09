@@ -1,7 +1,8 @@
 use super::{
-    CRITICAL_HP_COLOR, HudInfo, LOW_HP_COLOR, Show, SlotGrid, TEXT_COLOR, UI_HIGHLIGHT_0, UI_MAIN,
-    cr_color,
+    CRITICAL_HP_COLOR, HudInfo, LOW_HP_COLOR, Show, SlotGrid, TEXT_COLOR, TEXT_GRAY_COLOR,
+    UI_HIGHLIGHT_0, UI_MAIN, cr_color,
     img_ids::{Imgs, ImgsRot},
+    inventory_view,
     item_imgs::ItemImgs,
     slot_grid::SlotEvents,
     slots::{ArmorSlot, EquipSlot, SlotManager},
@@ -36,8 +37,12 @@ use common::{
     recipe::RecipeBookManifest,
 };
 use conrod_core::{
-    Color, Colorable, Positionable, Sizeable, UiCell, Widget, WidgetCommon, builder_methods, color,
-    widget::{self, Button, Image, Rectangle, Scrollbar, State as ConrodState, Text},
+    Color, Colorable, Labelable, Positionable, Sizeable, UiCell, Widget, WidgetCommon,
+    builder_methods, color,
+    widget::{
+        self, Button, DropDownList, Image, Rectangle, Scrollbar, State as ConrodState, Text,
+        TextEdit,
+    },
     widget_ids,
 };
 use i18n::Localization;
@@ -70,8 +75,17 @@ widget_ids! {
         second_phase_scrollbar_bg,
         scrollbar_slots,
         left_scrollbar_slots,
+        search_bg,
+        search_hint,
+        search,
+        search_clear,
+        sort_list,
+        sort_dir,
     }
 }
+
+/// Long trader names wrap the title onto a second line inside the frame (#43).
+const TITLE_W: f64 = 360.0;
 
 pub struct InventoryScrollerState {
     ids: InventoryScrollerIds,
@@ -80,6 +94,8 @@ pub struct InventoryScrollerState {
 pub enum InventoryScrollerEvent {
     Drag(Vec2<f64>),
     Close,
+    /// A change in the trader's search and sort toolbar (#45)
+    View(inventory_view::TradeViewChange),
 }
 
 #[derive(WidgetCommon)]
@@ -109,9 +125,14 @@ pub struct InventoryScroller<'a> {
     bg_ids: &'a BackgroundIds,
     show_salvage: bool,
     details_mode: bool,
+    trade_view: Option<&'a inventory_view::TradeView>,
 }
 
 impl<'a> InventoryScroller<'a> {
+    builder_methods! {
+        pub trade_view { trade_view = Some(&'a inventory_view::TradeView) }
+    }
+
     // InventoryScroller is only used by the trade screen now, and should be removed
     // sometime TODO: replace this with the new bag defined further below
     #[expect(clippy::too_many_arguments)]
@@ -165,6 +186,7 @@ impl<'a> InventoryScroller<'a> {
             bg_ids,
             show_salvage,
             details_mode,
+            trade_view: None,
         }
     }
 
@@ -239,6 +261,9 @@ impl<'a> InventoryScroller<'a> {
                 }),
         )
         .mid_top_with_margin_on(self.bg_ids.bg_frame, 9.0)
+        .w(TITLE_W)
+        .center_justify()
+        .wrap_by_word()
         .font_id(self.fonts.cyri.conrod_id)
         .font_size(self.fonts.cyri.scale(22))
         .color(Color::Rgba(0.0, 0.0, 0.0, 1.0))
@@ -251,6 +276,9 @@ impl<'a> InventoryScroller<'a> {
                 }),
         )
         .top_left_with_margins_on(state.ids.inventory_title_bg, 2.0, 2.0)
+        .w(TITLE_W)
+        .center_justify()
+        .wrap_by_word()
         .font_id(self.fonts.cyri.conrod_id)
         .font_size(self.fonts.cyri.scale(22))
         .color(TEXT_COLOR)
@@ -281,7 +309,7 @@ impl<'a> InventoryScroller<'a> {
 
         let grid_width = 376.0;
         let grid_height = if self.show_bag_inv && !self.on_right {
-            450.0 // This for the left bag
+            440.0 // This for the left bag, below a title of up to two lines (#43)
         } else if self.show_bag_inv && self.on_right {
             600.0 // This for the expanded right bag
         } else {
@@ -332,6 +360,8 @@ impl<'a> InventoryScroller<'a> {
         .columns(columns)
         .spacing(if self.details_mode { 0.0 } else { spacing })
         .slot_size(if self.details_mode { 20.0 } else { slot_size })
+        .search(self.trade_view.map_or("", |view| view.search.as_str()))
+        .view_sort(self.trade_view.map(|view| (view.sort, view.reversed)))
         .w_of(state.ids.inv_alignment)
         .down_from(state.ids.spacing_above, 0.0)
         .set(state.ids.slot_grid, ui)
@@ -393,6 +423,97 @@ impl<'a> InventoryScroller<'a> {
                 .color(UI_MAIN)
                 .middle_of(state.ids.second_phase_scrollbar_bg)
                 .set(state.ids.left_scrollbar_slots, ui);
+        }
+    }
+
+    /// Search box and sort dropdown of the trader's window, between the title
+    /// and the items (#45). Drawn after the items so the open list covers them.
+    fn toolbar(
+        &mut self,
+        state: &ConrodState<'_, InventoryScrollerState>,
+        events: &mut Vec<InventoryScrollerEvent>,
+        ui: &mut UiCell<'_>,
+    ) {
+        let Some(view) = self.trade_view else {
+            return;
+        };
+        let i18n = self.localized_strings;
+        Rectangle::fill([168.0, 20.0])
+            .hsla(0.0, 0.0, 0.0, 0.5)
+            .top_left_with_margins_on(self.bg_ids.bg_frame, 61.0, 22.0)
+            .set(state.ids.search_bg, ui);
+        if view.search.is_empty() {
+            Text::new(&i18n.get_msg("hud-bag-search"))
+                .mid_left_with_margin_on(state.ids.search_bg, 5.0)
+                .font_id(self.fonts.cyri.conrod_id)
+                .font_size(self.fonts.cyri.scale(12))
+                .color(TEXT_GRAY_COLOR)
+                .graphics_for(state.ids.search)
+                .set(state.ids.search_hint, ui);
+        }
+        if let Some(text) = TextEdit::new(&view.search)
+            .w_h(142.0, 16.0)
+            .mid_left_with_margin_on(state.ids.search_bg, 5.0)
+            .font_id(self.fonts.cyri.conrod_id)
+            .font_size(self.fonts.cyri.scale(12))
+            .color(TEXT_COLOR)
+            .set(state.ids.search, ui)
+        {
+            ui.scroll_widget(state.ids.inv_alignment, [0.0, -f64::MAX]);
+            events.push(InventoryScrollerEvent::View(
+                inventory_view::TradeViewChange::Search(text.replace('\n', "")),
+            ));
+        }
+        if !view.search.is_empty()
+            && Button::image(self.imgs.close_btn)
+                .hover_image(self.imgs.close_btn_hover)
+                .w_h(12.0, 12.0)
+                .mid_right_with_margin_on(state.ids.search_bg, 4.0)
+                .set(state.ids.search_clear, ui)
+                .was_clicked()
+        {
+            ui.scroll_widget(state.ids.inv_alignment, [0.0, -f64::MAX]);
+            events.push(InventoryScrollerEvent::View(
+                inventory_view::TradeViewChange::Search(String::new()),
+            ));
+        }
+
+        let labels = inventory_view::TRADE_SORTS.map(|sort| {
+            i18n.get_msg(inventory_view::trade_sort_label(sort))
+                .into_owned()
+        });
+        let selected = inventory_view::TRADE_SORTS
+            .iter()
+            .position(|sort| *sort == view.sort)
+            .unwrap_or(0);
+        if let Some(choice) = DropDownList::new(&labels, Some(selected))
+            .w_h(130.0, 20.0)
+            .color(Color::Rgba(0.0, 0.0, 0.0, 0.8))
+            .label_color(TEXT_COLOR)
+            .label_font_id(self.fonts.cyri.conrod_id)
+            .label_font_size(self.fonts.cyri.scale(12))
+            .top_left_with_margins_on(self.bg_ids.bg_frame, 61.0, 236.0)
+            .set(state.ids.sort_list, ui)
+        {
+            events.push(InventoryScrollerEvent::View(
+                inventory_view::TradeViewChange::Sort(inventory_view::TRADE_SORTS[choice]),
+            ));
+        }
+        let biggest_first = inventory_view::descending_first(view.sort) != view.reversed;
+        if view.sort != inventory_view::TradeSort::Default
+            && Button::image(if biggest_first {
+                self.imgs.indicator_group_down
+            } else {
+                self.imgs.indicator_group_up
+            })
+            .w_h(18.0, 18.0)
+            .right_from(state.ids.sort_list, 6.0)
+            .set(state.ids.sort_dir, ui)
+            .was_clicked()
+        {
+            events.push(InventoryScrollerEvent::View(
+                inventory_view::TradeViewChange::FlipDirection,
+            ));
         }
     }
 
@@ -536,6 +657,7 @@ impl Widget for InventoryScroller<'_> {
         self.background(ui);
         self.title(state, ui);
         self.scrollbar_and_slots(state, &mut events, ui);
+        self.toolbar(state, &mut events, ui);
         self.footer_metrics(state, ui);
         if self
             .global_state
@@ -597,6 +719,7 @@ pub enum BagEvent {
     MoveBag(Vec2<f64>),
     BagExpand,
     SetDetailsMode(bool),
+    Search(String),
     ChangeInventorySortOrder(InventorySortOrder),
     SortInventory(InventorySortOrder),
     SwapEquippedWeapons,
@@ -1360,6 +1483,7 @@ impl Widget for BagWindow<'_> {
                     )
                     .expanded_window(self.show.bag_menu_split)
                     .trading(self.show.trade)
+                    .search(&self.show.bag_search)
                     .set(state.ids.inventory_tab_content, ui)
                     {
                         match event {
@@ -1368,10 +1492,10 @@ impl Widget for BagWindow<'_> {
                             InventoryMenuEvent::SetDetailsMode => {
                                 events.push(BagEvent::SetDetailsMode(!self.show.bag_details))
                             },
-                            InventoryMenuEvent::ChangeInventorySortOrder => {
-                                events.push(BagEvent::ChangeInventorySortOrder(
-                                    self.global_state.settings.inventory.sort_order.next(),
-                                ))
+                            InventoryMenuEvent::Search(text) => events.push(BagEvent::Search(text)),
+                            InventoryMenuEvent::SortBy(order) => {
+                                events.push(BagEvent::ChangeInventorySortOrder(order));
+                                events.push(BagEvent::SortInventory(order));
                             },
                             InventoryMenuEvent::SortInventory => {
                                 events.push(BagEvent::SortInventory(
@@ -1401,6 +1525,10 @@ widget_ids! {
         space_txt,
         scroll_divider,
         spacing_above,
+        search_bg,
+        search_hint,
+        search,
+        search_clear,
     }
 }
 
@@ -1412,7 +1540,9 @@ pub enum InventoryMenuEvent {
     Close,
     BagExpand,
     SetDetailsMode,
-    ChangeInventorySortOrder,
+    Search(String),
+    /// Picked in the sort dropdown: remember the order and sort now (#41).
+    SortBy(InventorySortOrder),
     SortInventory,
 }
 
@@ -1435,6 +1565,7 @@ pub struct InventoryMenu<'a> {
     filter: TabFilters,
     expanded_window: bool,
     trading: bool,
+    search: &'a str,
 }
 
 impl<'a> InventoryMenu<'a> {
@@ -1442,6 +1573,7 @@ impl<'a> InventoryMenu<'a> {
         pub filter { filter = TabFilters }
         pub expanded_window { expanded_window = bool }
         pub trading { trading = bool }
+        pub search { search = &'a str }
     }
 
     /// Displays the contents of an inventory, can be filtered
@@ -1476,6 +1608,7 @@ impl<'a> InventoryMenu<'a> {
             filter: TabFilters::None,
             expanded_window: false,
             trading: false,
+            search: "",
         }
     }
 }
@@ -1511,7 +1644,8 @@ impl Widget for InventoryMenu<'_> {
         // However, the slot spacing has a few pixel mismatches, but shouldn't be
         // noticable
         let grid_width = 376.0;
-        let grid_height = 586.0;
+        // Leaves a row for the search box above the grid (#42)
+        let grid_height = 560.0;
 
         // Alignment for Grid
         Rectangle::fill_with([grid_width, grid_height], color::TRANSPARENT)
@@ -1560,6 +1694,7 @@ impl Widget for InventoryMenu<'_> {
         .spacing(if self.details_mode { 0.0 } else { spacing })
         .slot_size(if self.details_mode { 20.0 } else { slot_size })
         .filter(self.filter)
+        .search(self.search)
         .w_of(state.ids.inv_alignment)
         .down_from(state.ids.spacing_above, 0.0)
         .set(state.ids.slot_grid, ui)
@@ -1577,14 +1712,14 @@ impl Widget for InventoryMenu<'_> {
         if space_max > scroll_size {
             // Scrollbar-BG
             Image::new(self.tab_package.imgs.scrollbar_bg_big)
-                .w_h(9.0, 577.0)
+                .w_h(9.0, 551.0)
                 .bottom_right_with_margins_on(self.bag_ids.bg_frame, 24.0, 3.0)
                 .color(Some(UI_HIGHLIGHT_0))
                 .set(state.ids.scrollbar_bg, ui);
             // Scrollbar
             Scrollbar::y_axis(state.ids.inv_alignment)
                 .thickness(6.0)
-                .h(530.0)
+                .h(504.0)
                 .color(UI_MAIN)
                 .middle_of(state.ids.scrollbar_bg)
                 .set(state.ids.scrollbar_slots, ui);
@@ -1594,6 +1729,46 @@ impl Widget for InventoryMenu<'_> {
         Rectangle::fill_with([grid_width, 1.5], Color::Rgba(0.314, 0.443, 0.443, 1.0))
             .up_from(state.ids.inv_alignment, 0.0)
             .set(state.ids.scroll_divider, ui);
+
+        // Search by name (#42)
+        Rectangle::fill([grid_width, 22.0])
+            .hsla(0.0, 0.0, 0.0, 0.5)
+            .align_left_of(state.ids.scroll_divider)
+            .up_from(state.ids.scroll_divider, 3.0)
+            .set(state.ids.search_bg, ui);
+        if self.search.is_empty() {
+            Text::new(&i18n.get_msg("hud-bag-search"))
+                .mid_left_with_margin_on(state.ids.search_bg, 5.0)
+                .font_id(self.tab_package.fonts.cyri.conrod_id)
+                .font_size(self.tab_package.fonts.cyri.scale(12))
+                .color(TEXT_GRAY_COLOR)
+                .graphics_for(state.ids.search)
+                .set(state.ids.search_hint, ui);
+        }
+        if let Some(text) = TextEdit::new(self.search)
+            .w_h(grid_width - 28.0, 16.0)
+            .mid_left_with_margin_on(state.ids.search_bg, 5.0)
+            .font_id(self.tab_package.fonts.cyri.conrod_id)
+            .font_size(self.tab_package.fonts.cyri.scale(12))
+            .color(TEXT_COLOR)
+            .set(state.ids.search, ui)
+        {
+            // Back to the top while the list is still long: conrod ignores
+            // scrolling a list too short to scroll (#42)
+            ui.scroll_widget(state.ids.inv_alignment, [0.0, -f64::MAX]);
+            events.push(InventoryMenuEvent::Search(text.replace('\n', "")));
+        }
+        if !self.search.is_empty()
+            && Button::image(self.tab_package.imgs.close_btn)
+                .hover_image(self.tab_package.imgs.close_btn_hover)
+                .w_h(12.0, 12.0)
+                .mid_right_with_margin_on(state.ids.search_bg, 4.0)
+                .set(state.ids.search_clear, ui)
+                .was_clicked()
+        {
+            ui.scroll_widget(state.ids.inv_alignment, [0.0, -f64::MAX]);
+            events.push(InventoryMenuEvent::Search(String::new()));
+        }
 
         // Top buttons
         //
@@ -1617,7 +1792,7 @@ impl Widget for InventoryMenu<'_> {
                 self.tab_package.imgs.collapse_btn_press
             })
             .align_left_of(state.ids.scroll_divider)
-            .up_from(state.ids.scroll_divider, 5.0)
+            .up_from(state.ids.search_bg, 5.0)
             .with_tooltip(
                 self.tooltip_manager,
                 &i18n.get_msg("hud-bag-toggle-expanded-window"),
@@ -1632,22 +1807,37 @@ impl Widget for InventoryMenu<'_> {
             }
         }
 
-        // Sort inventory button with selected mode -- middle button
+        // Sort order dropdown -- middle; picking an order sorts at once (#41)
+        let sort_order = self.tab_package.global_state.settings.inventory.sort_order;
+        let labels = inventory_view::BAG_ORDERS.map(|order| {
+            i18n.get_msg(inventory_view::bag_order_label(order))
+                .into_owned()
+        });
+        if let Some(choice) =
+            DropDownList::new(&labels, Some(inventory_view::bag_order_index(sort_order)))
+                .w_h(130.0, 20.0)
+                .color(Color::Rgba(0.0, 0.0, 0.0, 0.8))
+                .label_color(TEXT_COLOR)
+                .label_font_id(self.tab_package.fonts.cyri.conrod_id)
+                .label_font_size(self.tab_package.fonts.cyri.scale(12))
+                .align_middle_x_of(state.ids.scroll_divider)
+                .up_from(state.ids.search_bg, 3.0)
+                .set(state.ids.inventory_sort, ui)
+        {
+            events.push(InventoryMenuEvent::SortBy(
+                inventory_view::BAG_ORDERS[choice],
+            ));
+        }
+
+        // Sort again with the current order -- left of the dropdown
         if Button::image(self.tab_package.imgs.inv_sort_selected_btn)
             .w_h(30.0, 17.0)
             .hover_image(self.tab_package.imgs.inv_sort_selected_btn_hover)
             .press_image(self.tab_package.imgs.inv_sort_selected_btn_press)
-            .align_middle_x_of(state.ids.scroll_divider)
-            .up_from(state.ids.scroll_divider, 5.0)
+            .left_from(state.ids.inventory_sort, 8.0)
             .with_tooltip(
                 self.tooltip_manager,
-                &(match self.tab_package.global_state.settings.inventory.sort_order {
-                    InventorySortOrder::Name => i18n.get_msg("hud-bag-sort_by_name"),
-                    InventorySortOrder::Quality => i18n.get_msg("hud-bag-sort_by_quality"),
-                    InventorySortOrder::Category => i18n.get_msg("hud-bag-sort_by_category"),
-                    InventorySortOrder::Tag => i18n.get_msg("hud-bag-sort_by_tag"),
-                    InventorySortOrder::Amount => i18n.get_msg("hud-bag-sort_by_quantity"),
-                }),
+                &i18n.get_msg(inventory_view::bag_order_label(sort_order)),
                 "",
                 self.tooltip,
                 color::WHITE,
@@ -1656,44 +1846,6 @@ impl Widget for InventoryMenu<'_> {
             .was_clicked()
         {
             events.push(InventoryMenuEvent::SortInventory);
-        }
-
-        // Sort mode inventory button -- left button
-        if Button::image(self.tab_package.imgs.inv_sort_btn)
-            .w_h(30.0, 17.0)
-            .hover_image(self.tab_package.imgs.inv_sort_btn_hover)
-            .press_image(self.tab_package.imgs.inv_sort_btn_press)
-            .left_from(state.ids.inventory_sort_selected, 10.0)
-            .with_tooltip(
-                self.tooltip_manager,
-                &(match self
-                    .tab_package
-                    .global_state
-                    .settings
-                    .inventory
-                    .sort_order
-                    .next()
-                {
-                    InventorySortOrder::Name => i18n.get_msg("hud-bag-change_to_sort_by_name"),
-                    InventorySortOrder::Quality => {
-                        i18n.get_msg("hud-bag-change_to_sort_by_quality")
-                    },
-                    InventorySortOrder::Category => {
-                        i18n.get_msg("hud-bag-change_to_sort_by_category")
-                    },
-                    InventorySortOrder::Tag => i18n.get_msg("hud-bag-change_to_sort_by_tag"),
-                    InventorySortOrder::Amount => {
-                        i18n.get_msg("hud-bag-change_to_sort_by_quantity")
-                    },
-                }),
-                "",
-                self.tooltip,
-                color::WHITE,
-            )
-            .set(state.ids.inventory_sort, ui)
-            .was_clicked()
-        {
-            events.push(InventoryMenuEvent::ChangeInventorySortOrder);
         }
 
         // Button to toggle grid/list mode -- right button
@@ -1716,7 +1868,7 @@ impl Widget for InventoryMenu<'_> {
             .w_h(32.0, 17.0)
             .hover_image(hover)
             .press_image(press)
-            .right_from(state.ids.inventory_sort_selected, 10.0)
+            .right_from(state.ids.inventory_sort, 8.0)
             .with_tooltip(self.tooltip_manager, txt, "", self.bag_tooltip, TEXT_COLOR)
             .set(state.ids.bag_details_btn, ui)
             .was_clicked()
@@ -1731,7 +1883,7 @@ impl Widget for InventoryMenu<'_> {
         let bag_space_percentage = space_used as f32 / space_max as f32;
         Text::new(&bag_space)
             .align_right_of(state.ids.scroll_divider)
-            .up_from(state.ids.scroll_divider, 7.5)
+            .up_from(state.ids.search_bg, 7.5)
             .font_id(self.tab_package.fonts.cyri.conrod_id)
             .font_size(self.tab_package.fonts.cyri.scale(14))
             .color(if bag_space_percentage < 0.8 {

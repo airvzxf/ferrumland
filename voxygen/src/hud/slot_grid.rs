@@ -1,6 +1,7 @@
 use super::{
     TEXT_COLOR, UI_MAIN,
     img_ids::Imgs,
+    inventory_view,
     item_imgs::ItemImgs,
     slots::{InventorySlot, SlotManager},
     util,
@@ -21,7 +22,7 @@ use common::{
     comp::{
         Inventory,
         inventory::slot::Slot,
-        item::{ItemDef, ItemDesc, ItemI18n, ItemKind, Quality},
+        item::{Item, ItemDef, ItemDesc, ItemI18n, ItemKind, Quality},
     },
 };
 use conrod_core::{
@@ -79,6 +80,8 @@ pub struct SlotGrid<'a> {
     slot_size: f64,
     is_focused: bool,
     filter: TabFilters,
+    search: &'a str,
+    view_sort: Option<(inventory_view::TradeSort, bool)>,
 }
 
 widget_ids! {
@@ -108,6 +111,8 @@ impl<'a> SlotGrid<'a> {
         pub slot_size { slot_size = f64 }
         pub is_focused { is_focused = bool }
         pub filter { filter = TabFilters }
+        pub search { search = &'a str }
+        pub view_sort { view_sort = Option<(inventory_view::TradeSort, bool)> }
     }
 
     #[expect(clippy::too_many_arguments)]
@@ -154,6 +159,8 @@ impl<'a> SlotGrid<'a> {
             spacing: 6.0,
             is_focused: true,
             filter: TabFilters::None,
+            search: "",
+            view_sort: None,
         }
     }
 }
@@ -248,6 +255,15 @@ impl<'a> Widget for SlotGrid<'a> {
                 */
                 TabFilters::None => true,
             })
+            // Search by name: only the matching items, no empty slots (#42)
+            .filter(|(_, item)| {
+                self.search.trim().is_empty()
+                    || item.is_some_and(|item| {
+                        let (name, _) =
+                            util::item_text(item, self.localized_strings, self.item_i18n);
+                        inventory_view::matches(&name, self.search)
+                    })
+            })
             .collect::<Vec<_>>();
         if self.details_mode && !self.is_us {
             items.sort_by_cached_key(|(_, item)| {
@@ -266,6 +282,35 @@ impl<'a> Widget for SlotGrid<'a> {
                         )
                     }),
                 )
+            });
+        }
+
+        // The trader's window lists the items in the chosen order (#45)
+        if let Some((sort, reversed)) = self.view_sort
+            && sort != inventory_view::TradeSort::Default
+        {
+            let prices = self
+                .client
+                .pending_trade()
+                .as_ref()
+                .and_then(|(_, _, prices)| prices.clone());
+            let name = |item: &Item| {
+                util::item_text(item, self.localized_strings, self.item_i18n)
+                    .0
+                    .to_string()
+            };
+            let price = |item: &Item| {
+                prices
+                    .as_ref()
+                    .map_or(0.0, |prices| inventory_view::unit_price(prices, item))
+            };
+            items.sort_by(|(_, a), (_, b)| match (a, b) {
+                (Some(a), Some(b)) => inventory_view::directed(
+                    sort,
+                    reversed,
+                    inventory_view::ascending(sort, a, b, name, price),
+                ),
+                _ => a.is_none().cmp(&b.is_none()),
             });
         }
 
@@ -427,7 +472,10 @@ impl<'a> Widget for SlotGrid<'a> {
                 );
 
             // Highlight slots are provided by the loadout item (bag) that the mouse is over
-            if self.filter == TabFilters::None && mouseover_loadout_slots.contains(&i) {
+            if self.filter == TabFilters::None
+                && self.search.trim().is_empty()
+                && mouseover_loadout_slots.contains(&i)
+            {
                 slot_widget = slot_widget.with_background_color(Color::Rgba(1.0, 1.0, 1.0, 1.0));
             }
 

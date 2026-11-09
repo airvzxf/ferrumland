@@ -24,6 +24,7 @@ use crate::{
     hud::{
         Event as HudEvent, PromptDialogSettings,
         bag::{BackgroundIds, InventoryScroller, InventoryScrollerEvent},
+        inventory_view,
     },
     ui::{
         ImageFrame, ItemTooltip, ItemTooltipManager, ItemTooltipable, Tooltip, TooltipManager,
@@ -49,6 +50,8 @@ pub enum TradeEvent {
     HudUpdate(HudUpdate),
     ShowPrompt(PromptDialogSettings),
     MoveBag(Vec2<f64>),
+    /// Search and sort in the trader's window (#45)
+    View(inventory_view::TradeViewChange),
 }
 
 #[derive(Debug)]
@@ -430,16 +433,23 @@ impl<'a> Trade<'a> {
                 false,                   // show_salvage
                 self.show.trade_details, // details_mode
             )
+            .trade_view(&self.show.trade_view)
             .set(state.ids.inventory_scroller, ui)
             {
-                if self
-                    .global_state
-                    .settings
-                    .interface
-                    .toggle_draggable_windows
-                    && let InventoryScrollerEvent::Drag(pos) = event
-                {
-                    events.push(TradeEvent::MoveBag(pos));
+                match event {
+                    InventoryScrollerEvent::Drag(pos)
+                        if self
+                            .global_state
+                            .settings
+                            .interface
+                            .toggle_draggable_windows =>
+                    {
+                        events.push(TradeEvent::MoveBag(pos));
+                    },
+                    InventoryScrollerEvent::View(change) => {
+                        events.push(TradeEvent::View(change));
+                    },
+                    _ => {},
                 }
             }
 
@@ -461,7 +471,8 @@ impl<'a> Trade<'a> {
             .font_id(self.fonts.cyri.conrod_id)
             .desc_text_color(TEXT_COLOR);
 
-            let buttons_top = 53.0;
+            // Below a title of up to two lines (#43)
+            let buttons_top = 62.0;
             let (txt, btn, hover, press) = if self.show.trade_details {
                 (
                     "Grid mode",
