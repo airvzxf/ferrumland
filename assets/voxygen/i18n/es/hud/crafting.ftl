@@ -54,3 +54,5 @@ hud-crafting-repair_desc = Arrastra objetos dañados aquí para repararlos
 hud-crafting-recipe-unlearned = Primero debes aprender a fabricar esta receta.
 hud-crafting-show_unknown_recipes = Mostrar recetas desconocidas
 hud-crafting-hide_unknown_recipes = Ocultar recetas desconocidas
+hud-crafting-show_station_recipes = Mostrar recetas de estación
+hud-crafting-hide_station_recipes = Ocultar recetas de estación
