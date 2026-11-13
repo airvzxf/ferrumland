@@ -1,12 +1,13 @@
 use crate::data::{
     Actors, Quests, Sites,
-    quest::{CourierQuest, Payload, QuestKind, Recipient},
+    quest::{CourierQuest, Payload, Quest, QuestKind, Recipient},
 };
 use common::{
     quest_log::{
         CourierTask, QuestItem, QuestPoint, QuestPointKind, QuestStatus, QuestSummary,
         QuestSummaryKind,
     },
+    resources::Time,
     rtsim::{ActorId, SiteId},
     terrain::CoordinateConversions,
 };
@@ -16,6 +17,7 @@ pub fn quest_log(
     quests: &Quests,
     sites: &Sites,
     player: ActorId,
+    now: Time,
     site_name: impl Fn(SiteId) -> Option<String>,
 ) -> Vec<QuestSummary> {
     let name_of = |id: ActorId| actors.get(id).and_then(|a| a.get_name());
@@ -30,7 +32,7 @@ pub fn quest_log(
     let mut log = quests
         .related_to(player)
         .filter_map(|id| {
-            let quest = quests.get(id)?;
+            let quest = quests.get(id).filter(|q| is_open(q, actors, now))?;
             let (kind, giver, status, points) = match &quest.kind {
                 QuestKind::Slay { target, slayer } if *slayer == player => {
                     let target_actor = actors.get(*target);
@@ -108,6 +110,18 @@ pub fn quest_log(
         .collect::<Vec<_>>();
     log.sort_by_key(|q| q.id.0);
     log
+}
+
+/// Whether the quest can still be done (#10). Only its arbiter resolves it,
+/// and rtsim removes dead NPCs, so a quest whose arbiter is gone would stay
+/// unresolved forever. A quest past its deadline is over too, even before the
+/// arbiter gets round to resolving it.
+fn is_open(quest: &Quest, actors: &Actors, now: Time) -> bool {
+    quest.resolution().is_none()
+        && actors
+            .get(quest.arbiter)
+            .is_some_and(|arbiter| !arbiter.is_present_and_dead())
+        && quest.timeout.is_none_or(|deadline| now.0 < deadline.0)
 }
 
 fn courier_task(kind: CourierQuest) -> CourierTask {

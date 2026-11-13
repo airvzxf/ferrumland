@@ -21,6 +21,7 @@ struct World {
     sites: Sites,
     player: ActorId,
     giver: ActorId,
+    now: Time,
 }
 
 fn human() -> Body { Body::Humanoid(humanoid::Body::random()) }
@@ -54,6 +55,7 @@ impl World {
             sites: Sites::default(),
             player,
             giver,
+            now: Time(0.0),
         }
     }
 
@@ -82,10 +84,17 @@ impl World {
     }
 
     fn log(&self) -> Vec<QuestSummary> {
-        quest_log(&self.actors, &self.quests, &self.sites, self.player, |_| {
-            Some("Bosque Alto".to_string())
-        })
+        quest_log(
+            &self.actors,
+            &self.quests,
+            &self.sites,
+            self.player,
+            self.now,
+            |_| Some("Bosque Alto".to_string()),
+        )
     }
+
+    fn ids(&self) -> Vec<QuestId> { self.log().iter().map(|q| q.id).collect() }
 }
 
 fn courier(w: &World, recipient: ActorId, spot: Option<Vec2<i32>>) -> CourierQuestInstance {
@@ -209,15 +218,14 @@ fn slay_is_ready_to_claim_once_the_target_is_gone() {
 }
 
 #[test]
-fn slay_without_target_nor_giver_has_no_points() {
+fn slay_without_target_nor_giver_leaves_the_log() {
     let mut w = World::new();
     let wolf_id = w.npc(3, Vec2::new(100.0, 200.0), wolf(), Role::Monster);
     w.add(Quest::slay(w.giver, wolf_id, w.player));
     w.actors.actors.remove(wolf_id);
     w.actors.actors.remove(w.giver);
-    let q = &w.log()[0];
-    assert!(q.points.is_empty());
-    assert_eq!(q.giver_name, None);
+    // Nobody is left to pay for it (#10).
+    assert!(w.log().is_empty());
 }
 
 // Escort
@@ -357,4 +365,51 @@ fn quest_items_match_the_items_rtsim_asks_for() {
         assert_eq!(required.len(), 1);
         assert_eq!(required[0].0.id(), item.item_id());
     }
+}
+
+// Quests that can no longer be done leave the log (#10)
+
+#[test]
+fn quest_whose_arbiter_was_cleaned_up_leaves_the_log() {
+    let mut w = World::new();
+    let wolf = w.npc(3, Vec2::new(100.0, 200.0), wolf(), Role::Monster);
+    let recipient = w.npc(4, Vec2::new(50.0, 50.0), human(), Role::Civilised(None));
+    w.add(Quest::slay(w.giver, wolf, w.player));
+    let delivery = w.add(Quest::courier(recipient, courier(&w, recipient, None)));
+    assert_eq!(w.log().len(), 2);
+    // rtsim removes dead NPCs, so nobody is left to resolve the delivery.
+    w.actors.remove(recipient);
+    assert!(!w.ids().contains(&delivery));
+    assert_eq!(w.log().len(), 1);
+}
+
+#[test]
+fn quest_whose_arbiter_is_dead_leaves_the_log() {
+    let mut w = World::new();
+    let recipient = w.npc(4, Vec2::new(50.0, 50.0), human(), Role::Civilised(None));
+    w.add(Quest::courier(recipient, courier(&w, recipient, None)));
+    w.actors[recipient].presence = Some(crate::data::actor::Presence {
+        health_fraction: 0.0,
+    });
+    assert!(w.log().is_empty());
+}
+
+#[test]
+fn quest_leaves_the_log_once_its_deadline_passes() {
+    let mut w = World::new();
+    let recipient = w.npc(4, Vec2::new(50.0, 50.0), human(), Role::Civilised(None));
+    w.add(Quest::courier(recipient, courier(&w, recipient, None)).with_timeout(Time(600.0)));
+    w.now = Time(599.0);
+    assert_eq!(w.log().len(), 1);
+    w.now = Time(600.0);
+    assert!(w.log().is_empty());
+}
+
+#[test]
+fn quest_without_deadline_never_expires() {
+    let mut w = World::new();
+    let recipient = w.npc(4, Vec2::new(50.0, 50.0), human(), Role::Civilised(None));
+    w.add(Quest::courier(recipient, courier(&w, recipient, None)));
+    w.now = Time(1.0e9);
+    assert_eq!(w.log().len(), 1);
 }
