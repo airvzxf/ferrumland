@@ -12,6 +12,7 @@
 mod all;
 mod block;
 pub mod canvas;
+mod castle_markers;
 pub mod civ;
 mod column;
 pub mod config;
@@ -202,6 +203,11 @@ impl World {
                             Content::Plain(index.sites[id].name().unwrap_or("").to_string())
                         }))
                     })
+                    .chain(index.sites.values().flat_map(|site| {
+                        castle_markers::town_castles(site)
+                            .into_iter()
+                            .map(|wpos| castle_markers::marker(wpos, site.name()))
+                    }))
                     .chain(
                         layer::cave::surface_entrances(&Land::from_sim(self.sim()), index)
                             .map(|wpos| Marker::at(wpos.as_()).with_kind(MarkerKind::Cave)),
