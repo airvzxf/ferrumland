@@ -264,6 +264,10 @@ impl<'a> Widget for SlotGrid<'a> {
                         inventory_view::matches(&name, self.search)
                     })
             })
+            // The trader's items all together, without empty slots (#44)
+            .filter(|(_, item)| {
+                inventory_view::keeps_slot(self.view_sort.map(|(sort, _)| sort), item.is_some())
+            })
             .collect::<Vec<_>>();
         if self.details_mode && !self.is_us {
             items.sort_by_cached_key(|(_, item)| {

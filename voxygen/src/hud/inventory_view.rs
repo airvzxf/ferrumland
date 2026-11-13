@@ -51,10 +51,11 @@ pub fn matches(name: &str, query: &str) -> bool {
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub enum TradeSort {
     /// The order the trader carries them in.
-    #[default]
     Default,
     Name,
     Quality,
+    /// The window opens with this order (#44).
+    #[default]
     Category,
     Tag,
     Amount,
@@ -131,6 +132,12 @@ pub fn ascending(
         TradeSort::Amount => a.amount().cmp(&b.amount()),
         TradeSort::Price => price(a).total_cmp(&price(b)),
     }
+}
+
+/// Whether a slot is listed: the trader's window (`trader_sort` is set) never
+/// shows empty slots (#44); the bag keeps them.
+pub fn keeps_slot(trader_sort: Option<TradeSort>, has_item: bool) -> bool {
+    trader_sort.is_none() || has_item
 }
 
 /// Coins the trader asks for one `item`: the buy price shown in its tooltip

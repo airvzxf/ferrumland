@@ -131,3 +131,30 @@ fn a_new_trade_clears_the_search_but_keeps_the_order() {
         reversed: true,
     });
 }
+
+// All of the trader's items together (#44)
+
+#[test]
+fn trader_window_opens_sorted_by_category() {
+    assert_eq!(TradeView::default().sort, TradeSort::Category);
+    assert!(!TradeView::default().reversed);
+}
+
+#[test]
+fn trader_window_never_shows_empty_slots() {
+    for sort in TRADE_SORTS {
+        assert!(!keeps_slot(Some(sort), false), "{sort:?}");
+        assert!(keeps_slot(Some(sort), true), "{sort:?}");
+    }
+}
+
+#[test]
+fn bag_keeps_its_empty_slots() {
+    assert!(keeps_slot(None, false));
+    assert!(keeps_slot(None, true));
+}
+
+#[test]
+fn default_order_is_still_offered() {
+    assert_eq!(TRADE_SORTS[0], TradeSort::Default);
+}
