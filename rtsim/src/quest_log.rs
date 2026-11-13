@@ -8,7 +8,7 @@ use common::{
         QuestSummaryKind,
     },
     resources::Time,
-    rtsim::{ActorId, SiteId},
+    rtsim::{ActorId, QuestId, SiteId},
     terrain::CoordinateConversions,
 };
 
@@ -110,6 +110,36 @@ pub fn quest_log(
         .collect::<Vec<_>>();
     log.sort_by_key(|q| q.id.0);
     log
+}
+
+/// Gives up the quest `id` that `player` works on (#11). Returns whether the
+/// quest was in the player's log.
+///
+/// The quest becomes due now: it leaves the log at once, and the arbiter's own
+/// timeout check resolves it as failed and takes the deposit back.
+pub fn abandon(
+    quests: &mut Quests,
+    actors: &Actors,
+    player: ActorId,
+    id: QuestId,
+    now: Time,
+) -> bool {
+    let listed = quests
+        .get(id)
+        .is_some_and(|q| works_on(&q.kind, player) && is_open(q, actors, now));
+    if listed && let Some(quest) = quests.get_mut(id) {
+        quest.timeout = Some(now);
+    }
+    listed
+}
+
+/// Whether `player` is the one doing the quest.
+fn works_on(kind: &QuestKind, player: ActorId) -> bool {
+    match kind {
+        QuestKind::Slay { slayer, .. } => *slayer == player,
+        QuestKind::Escort { escorter, .. } => *escorter == player,
+        QuestKind::Courier { instance } => instance.messenger == player,
+    }
 }
 
 /// Whether the quest can still be done (#10). Only its arbiter resolves it,

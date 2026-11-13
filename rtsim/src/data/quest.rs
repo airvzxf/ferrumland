@@ -70,6 +70,8 @@ impl Quests {
 
     pub fn get(&self, id: QuestId) -> Option<&Quest> { self.quests.get(&id) }
 
+    pub fn get_mut(&mut self, id: QuestId) -> Option<&mut Quest> { self.quests.get_mut(&id) }
+
     pub fn related_to(&self, actor: impl Into<ActorId>) -> impl Iterator<Item = QuestId> + '_ {
         match self.related_quests.get(&actor.into()) {
             Some(quests) => Either::Left(

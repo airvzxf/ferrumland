@@ -205,6 +205,7 @@ fn do_command(
         ServerChatCommand::Quest | ServerChatCommand::Quests => {
             crate::rtsim::quest_log::handle_quest_command
         },
+        ServerChatCommand::QuestAbandon => crate::rtsim::quest_log::handle_quest_abandon_command,
         ServerChatCommand::ResetRecipes => handle_reset_recipes,
         ServerChatCommand::Region => handle_region,
         ServerChatCommand::ReloadChunks => handle_reload_chunks,

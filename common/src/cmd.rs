@@ -426,6 +426,7 @@ pub enum ServerChatCommand {
     Poise,
     Portal,
     Quest,
+    QuestAbandon,
     Quests,
     Region,
     ReloadChunks,
@@ -900,6 +901,11 @@ impl ServerChatCommand {
                 Content::localized("command-quest-desc"),
                 None,
             ),
+            ServerChatCommand::QuestAbandon => cmd(
+                vec![Integer("id", 0, Required)],
+                Content::localized("command-quest_abandon-desc"),
+                None,
+            ),
             ServerChatCommand::Quests => {
                 cmd(vec![], Content::localized("command-quests-desc"), None)
             },
@@ -1234,6 +1240,7 @@ impl ServerChatCommand {
             ServerChatCommand::Poise => "poise",
             ServerChatCommand::Portal => "portal",
             ServerChatCommand::Quest => "quest",
+            ServerChatCommand::QuestAbandon => "quest_abandon",
             ServerChatCommand::Quests => "quests",
             ServerChatCommand::ResetRecipes => "reset_recipes",
             ServerChatCommand::Region => "region",

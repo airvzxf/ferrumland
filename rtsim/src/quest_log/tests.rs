@@ -94,6 +94,10 @@ impl World {
         )
     }
 
+    fn abandon(&mut self, id: QuestId) -> bool {
+        abandon(&mut self.quests, &self.actors, self.player, id, self.now)
+    }
+
     fn ids(&self) -> Vec<QuestId> { self.log().iter().map(|q| q.id).collect() }
 }
 
@@ -412,4 +416,50 @@ fn quest_without_deadline_never_expires() {
     w.add(Quest::courier(recipient, courier(&w, recipient, None)));
     w.now = Time(1.0e9);
     assert_eq!(w.log().len(), 1);
+}
+
+// Abandoning a quest from the log (#11)
+
+#[test]
+fn abandoned_quest_leaves_the_log_and_is_due_now() {
+    let mut w = World::new();
+    let recipient = w.npc(4, Vec2::new(50.0, 50.0), human(), Role::Civilised(None));
+    let id =
+        w.add(Quest::courier(recipient, courier(&w, recipient, None)).with_timeout(Time(9000.0)));
+    w.now = Time(120.0);
+    assert!(w.abandon(id));
+    assert!(w.log().is_empty());
+    // The arbiter's own timeout check resolves it and takes the deposit back.
+    assert_eq!(w.quests.get(id).unwrap().timeout, Some(Time(120.0)));
+    assert_eq!(w.quests.get(id).unwrap().resolution(), None);
+}
+
+#[test]
+fn abandoning_a_quest_without_deadline_gives_it_one() {
+    let mut w = World::new();
+    let wolf = w.npc(3, Vec2::new(100.0, 200.0), wolf(), Role::Monster);
+    let id = w.add(Quest::slay(w.giver, wolf, w.player));
+    w.now = Time(5.0);
+    assert!(w.abandon(id));
+    assert_eq!(w.quests.get(id).unwrap().timeout, Some(Time(5.0)));
+}
+
+#[test]
+fn cannot_abandon_a_quest_someone_else_works_on() {
+    let mut w = World::new();
+    let wolf = w.npc(3, Vec2::new(100.0, 200.0), wolf(), Role::Monster);
+    let other = w.npc(4, Vec2::new(5.0, 5.0), human(), Role::Civilised(None));
+    let id = w.add(Quest::slay(w.giver, wolf, other).with_timeout(Time(900.0)));
+    assert!(!w.abandon(id));
+    assert_eq!(w.quests.get(id).unwrap().timeout, Some(Time(900.0)));
+}
+
+#[test]
+fn cannot_abandon_an_unknown_or_finished_quest() {
+    let mut w = World::new();
+    let wolf = w.npc(3, Vec2::new(100.0, 200.0), wolf(), Role::Monster);
+    let id = w.add(Quest::slay(w.giver, wolf, w.player));
+    assert!(!w.abandon(QuestId(id.0 + 100)));
+    assert!(w.quests.get(id).unwrap().resolve(w.giver, true).is_some());
+    assert!(!w.abandon(id));
 }

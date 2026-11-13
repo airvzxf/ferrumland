@@ -40,6 +40,7 @@ widget_ids! {
         center_btns[],
         facts[],
         details[],
+        abandon,
     }
 }
 
@@ -94,6 +95,8 @@ const FACTS: usize = 3;
 const TEXT_X: f64 = 47.0;
 /// Room for the centre button and the scrollbar on the right.
 const TEXT_RIGHT: f64 = 32.0;
+/// Width of the abandon button under an open quest (#11).
+const ABANDON_W: f64 = 140.0;
 /// Invisible space after the last quest, about one row high.
 const GHOST_H: f64 = 34.0;
 
@@ -330,6 +333,25 @@ impl Widget for QuestLogPanel<'_> {
                         .set(state.ids.details[j], ui);
                     last = Some(state.ids.details[j]);
                 }
+                // Give up the open quest (#11): one click, no confirmation.
+                if Button::new()
+                    .label(&self.i18n.get_msg("hud-quest_log-abandon"))
+                    .label_font_id(self.fonts.cyri.conrod_id)
+                    .label_font_size(self.fonts.cyri.scale(12))
+                    .label_color(TEXT_COLOR)
+                    .color(Color::Rgba(0.5, 0.1, 0.1, 0.6))
+                    .hover_color(Color::Rgba(0.7, 0.15, 0.15, 0.8))
+                    .press_color(Color::Rgba(0.4, 0.05, 0.05, 0.9))
+                    .w_h(ABANDON_W, 20.0)
+                    .parent(state.ids.bg)
+                    .down_from(last.unwrap_or(state.ids.rows[i]), 4.0)
+                    .align_left_of(state.ids.titles[i])
+                    .set(state.ids.abandon, ui)
+                    .was_clicked()
+                {
+                    events.push(Event::View(Change::Abandon(quest.id)));
+                }
+                last = Some(state.ids.abandon);
             }
         }
 

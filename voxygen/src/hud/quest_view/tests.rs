@@ -406,3 +406,47 @@ fn centring_scrolls_a_row_below_the_middle_up() {
     assert_eq!(scroll_to_center(50.0, 10.0), -40.0);
     assert_eq!(scroll_to_center(10.0, 10.0), 0.0);
 }
+
+// Abandoning a quest (#11)
+
+#[test]
+fn abandoning_the_open_quest_closes_it() {
+    let mut view = QuestView {
+        selected: Some(QuestId(3)),
+        focus: Some(Focus {
+            id: QuestId(3),
+            since: 1.0,
+            scrolled: true,
+        }),
+        ..QuestView::default()
+    };
+    apply(
+        Change::Abandon(QuestId(3)),
+        &mut view,
+        &mut QuestTracking::default(),
+    );
+    assert_eq!(view.selected, None);
+    assert_eq!(view.focus, None);
+}
+
+#[test]
+fn abandoning_another_quest_keeps_the_open_one() {
+    let mut view = QuestView {
+        selected: Some(QuestId(3)),
+        ..QuestView::default()
+    };
+    apply(
+        Change::Abandon(QuestId(4)),
+        &mut view,
+        &mut QuestTracking::default(),
+    );
+    assert_eq!(view.selected, Some(QuestId(3)));
+}
+
+#[test]
+fn abandon_sends_the_server_command_with_the_quest_id() {
+    assert_eq!(
+        abandon_command(QuestId(7)),
+        ("quest_abandon".to_string(), vec!["7".to_string()])
+    );
+}
