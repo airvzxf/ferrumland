@@ -624,7 +624,7 @@ impl Widget for Map<'_> {
         {
             events.push(Event::SettingsChange(MapShowCastles(!show_castles)));
         }
-        Text::new(&i18n.get_msg("hud-map-castles_towers"))
+        Text::new(&i18n.get_msg("hud-map-towers"))
             .right_from(state.ids.show_castles_box, 10.0)
             .font_size(self.fonts.cyri.scale(14))
             .font_id(self.fonts.cyri.conrod_id)
@@ -1066,7 +1066,7 @@ impl Widget for Map<'_> {
             let (difficulty, desc) = match &marker.kind {
                 MarkerKind::Unknown => (None, i18n.get_msg("hud-map-unknown")),
                 MarkerKind::Town => (None, i18n.get_msg("hud-map-town")),
-                MarkerKind::Castle => (None, i18n.get_msg("hud-map-castle")),
+                MarkerKind::Castle => (None, i18n.get_msg("hud-map-tower")),
                 MarkerKind::Cave => (None, i18n.get_msg("hud-map-cave")),
                 MarkerKind::Tree => (None, i18n.get_msg("hud-map-tree")),
                 MarkerKind::Gnarling => (Some(0), i18n.get_msg("hud-map-gnarling")),
