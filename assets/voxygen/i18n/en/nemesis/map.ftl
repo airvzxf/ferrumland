@@ -4,3 +4,7 @@
 hud-map-towers = Towers
 hud-map-tower = Tower
 hud-map-mage_tower = Mage Tower
+
+# NPCs near the player that would offer a quest (#9).
+hud-map-quest_givers = Quest givers
+hud-map-quest_giver = Offers quests

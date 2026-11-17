@@ -8,6 +8,8 @@ bitflags::bitflags! {
     #[derive(Debug, Clone, Copy, Serialize, Deserialize, PartialEq)]
     pub struct MarkerFlags: u8 {
         const IS_QUEST = 0b0000_0001;
+        /// An NPC that would offer a quest (nemesis #9).
+        const IS_QUEST_GIVER = 0b0000_0010;
     }
 }
 

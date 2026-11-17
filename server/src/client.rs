@@ -204,7 +204,8 @@ impl Client {
                     | ServerGeneral::SpectatePosition(_)
                     | ServerGeneral::UpdateRecipes
                     | ServerGeneral::Gizmos(_)
-                    | ServerGeneral::QuestLog(_) => {
+                    | ServerGeneral::QuestLog(_)
+                    | ServerGeneral::QuestGivers(_) => {
                         PreparedMsg::new(2, &g, &self.in_game_stream_params)
                     },
                     // Terrain

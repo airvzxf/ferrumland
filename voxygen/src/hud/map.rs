@@ -90,6 +90,9 @@ widget_ids! {
         show_quests_img,
         show_quests_box,
         show_quests_text,
+        show_quest_givers_img,
+        show_quest_givers_box,
+        show_quest_givers_text,
         show_voxel_map_img,
         show_voxel_map_box,
         show_voxel_map_text,
@@ -270,6 +273,7 @@ impl Widget for Map<'_> {
         let show_biomes = self.global_state.settings.interface.map_show_biomes;
         let show_glider_courses = self.global_state.settings.interface.map_show_glider_courses;
         let show_quests = self.global_state.settings.interface.map_show_quests;
+        let show_quest_givers = self.global_state.settings.interface.map_show_quest_givers;
         let show_voxel_map = self.global_state.settings.interface.map_show_voxel_map;
         let show_topo_map = self.global_state.settings.interface.map_show_topo_map;
         let location_marker_binding = self
@@ -912,6 +916,42 @@ impl Widget for Map<'_> {
             .graphics_for(state.ids.show_quests_box)
             .color(TEXT_COLOR)
             .set(state.ids.show_quests_text, ui);
+        // Quest givers (#9)
+        Image::new(self.imgs.mmap_unknown)
+            .down_from(state.ids.show_quests_img, 10.0)
+            .w_h(20.0, 20.0)
+            .set(state.ids.show_quest_givers_img, ui);
+        if Button::image(if show_quest_givers {
+            self.imgs.checkbox_checked
+        } else {
+            self.imgs.checkbox
+        })
+        .w_h(18.0, 18.0)
+        .hover_image(if show_quest_givers {
+            self.imgs.checkbox_checked_mo
+        } else {
+            self.imgs.checkbox_mo
+        })
+        .press_image(if show_quest_givers {
+            self.imgs.checkbox_checked
+        } else {
+            self.imgs.checkbox_press
+        })
+        .right_from(state.ids.show_quest_givers_img, 10.0)
+        .set(state.ids.show_quest_givers_box, ui)
+        .was_clicked()
+        {
+            events.push(Event::SettingsChange(MapShowQuestGivers(
+                !show_quest_givers,
+            )));
+        }
+        Text::new(&i18n.get_msg("hud-map-quest_givers"))
+            .right_from(state.ids.show_quest_givers_box, 10.0)
+            .font_size(self.fonts.cyri.scale(14))
+            .font_id(self.fonts.cyri.conrod_id)
+            .graphics_for(state.ids.show_quest_givers_box)
+            .color(TEXT_COLOR)
+            .set(state.ids.show_quest_givers_text, ui);
 
         const EXPOSE_VOXEL_MAP_TOGGLE_IN_UI: bool = false;
         if EXPOSE_VOXEL_MAP_TOGGLE_IN_UI {
@@ -976,6 +1016,7 @@ impl Widget for Map<'_> {
             .client
             .markers()
             .chain(self.extra_markers.iter().map(|em| &em.marker))
+            .chain(self.client.quest_givers())
             .map(|m| (m, None))
             .chain(
                 quest_markers
@@ -1064,6 +1105,9 @@ impl Widget for Map<'_> {
                     MarkerKind::Character => i18n.get_msg("hud-map-character"),
                 });
             let (difficulty, desc) = match &marker.kind {
+                _ if marker.flags.contains(MarkerFlags::IS_QUEST_GIVER) => {
+                    (None, i18n.get_msg("hud-map-quest_giver"))
+                },
                 MarkerKind::Unknown => (None, i18n.get_msg("hud-map-unknown")),
                 MarkerKind::Town => (None, i18n.get_msg("hud-map-town")),
                 MarkerKind::Castle => (None, i18n.get_msg("hud-map-tower")),
@@ -1180,6 +1224,7 @@ impl Widget for Map<'_> {
             // Only display sites that are toggled on
             let show_site = match &marker.kind {
                 _ if marker.flags.contains(MarkerFlags::IS_QUEST) => show_quests,
+                _ if marker.flags.contains(MarkerFlags::IS_QUEST_GIVER) => show_quest_givers,
                 MarkerKind::Unknown => true,
                 MarkerKind::Town => show_towns,
                 MarkerKind::Gnarling
