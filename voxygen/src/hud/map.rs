@@ -624,7 +624,7 @@ impl Widget for Map<'_> {
         {
             events.push(Event::SettingsChange(MapShowCastles(!show_castles)));
         }
-        Text::new(&i18n.get_msg("hud-map-castles"))
+        Text::new(&i18n.get_msg("hud-map-castles_towers"))
             .right_from(state.ids.show_castles_box, 10.0)
             .font_size(self.fonts.cyri.scale(14))
             .font_id(self.fonts.cyri.conrod_id)
