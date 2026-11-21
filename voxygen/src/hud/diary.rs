@@ -50,12 +50,13 @@ use std::{borrow::Cow, collections::HashSet};
 use strum::{EnumIter, IntoEnumIterator};
 use vek::*;
 
-mod recipes;
+pub(super) mod recipes;
 
 /// Height of one line of the Recipes book, 18 per page.
 const RECIPE_LINE_HEIGHT: f64 = 39.0;
 /// Left margins: the expand button, then a book's title, then a recipe's title.
 const RECIPE_EXPAND_X: f64 = 20.0;
+const RECIPE_CHECK_X: f64 = 50.0;
 const RECIPE_BOOK_X: f64 = 78.0;
 const RECIPE_TITLE_X: f64 = 106.0;
 /// Opacity of the books the player hasn't found yet (#21).
@@ -189,6 +190,7 @@ widget_ids! {
         recipe_groups[],
         recipe_shadows[],
         recipe_expand[],
+        recipe_checks[],
     }
 }
 
@@ -317,6 +319,8 @@ pub enum Event {
     UnlockSkill(Skill),
     ChangeSection(DiarySection),
     SelectExpBar(Option<SkillGroupKind>),
+    /// Hide (`true`) or show again these recipes in the crafting window (#23).
+    HideRecipes(Vec<String>, bool),
 }
 
 // Possible future sections: Bestiary ("Pokedex" of fought enemies), Weapon and
@@ -1431,6 +1435,7 @@ impl Widget for Diary<'_> {
                     )
                 };
                 let lines = recipes::lines(&books, &state.expanded_books);
+                let hidden = &self.global_state.settings.interface.crafting_hidden_recipes;
 
                 let page_index_max = recipes::last_spread(lines.len());
 
@@ -1488,6 +1493,9 @@ impl Widget for Diary<'_> {
                         .resize(recipes::LINES_PER_SPREAD, generator);
                     s.ids
                         .recipe_expand
+                        .resize(recipes::LINES_PER_SPREAD, generator);
+                    s.ids
+                        .recipe_checks
                         .resize(recipes::LINES_PER_SPREAD, generator);
                 });
 
@@ -1552,6 +1560,18 @@ impl Widget for Diary<'_> {
                                     }
                                 });
                             }
+                            // #23: untick a learned book to hide all its recipes from crafting.
+                            if book.known
+                                && !book.recipes.is_empty()
+                                && self
+                                    .recipe_checkbox(recipes::book_ticked(book, hidden))
+                                    .top_left_with_margins_on(page, top + 8.0, RECIPE_CHECK_X)
+                                    .set(state.ids.recipe_checks[i], ui)
+                                    .was_clicked()
+                            {
+                                let (keys, hide) = recipes::toggle_book(book, hidden);
+                                events.push(Event::HideRecipes(keys, hide));
+                            }
                         },
                         recipes::Line::Recipe(b, r) => {
                             let alpha = if books[b].known {
@@ -1589,6 +1609,24 @@ impl Widget for Diary<'_> {
                 events
             },
         }
+    }
+}
+
+impl Diary<'_> {
+    /// A checkbox of the Recipes section (#23).
+    fn recipe_checkbox(&self, ticked: bool) -> Button<'_, conrod_core::widget::button::Image> {
+        Button::image(if ticked {
+            self.imgs.checkbox_checked
+        } else {
+            self.imgs.checkbox
+        })
+        .w_h(18.0, 18.0)
+        .hover_image(if ticked {
+            self.imgs.checkbox_checked_mo
+        } else {
+            self.imgs.checkbox_mo
+        })
+        .press_image(self.imgs.checkbox_press)
     }
 }
 

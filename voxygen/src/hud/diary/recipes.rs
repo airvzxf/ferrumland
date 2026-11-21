@@ -113,4 +113,32 @@ pub fn last_spread(lines: usize) -> usize { lines.saturating_sub(1) / LINES_PER_
 /// Where line `index` of a spread goes: `(right page, row)`.
 pub fn slot(index: usize) -> (bool, usize) { (index >= LINES_PER_PAGE, index % LINES_PER_PAGE) }
 
+/// A book's checkbox is ticked while none of its recipes is hidden (#23).
+pub fn book_ticked(book: &Book, hidden: &HashSet<String>) -> bool {
+    book.recipes.iter().all(|r| !hidden.contains(&r.key))
+}
+
+/// Clicking a book's checkbox hides all its recipes when it was ticked, or
+/// shows them all when it wasn't: `(keys, hide)`.
+pub fn toggle_book(book: &Book, hidden: &HashSet<String>) -> (Vec<String>, bool) {
+    (
+        book.recipes.iter().map(|r| r.key.clone()).collect(),
+        book_ticked(book, hidden),
+    )
+}
+
+/// Applies a checkbox click to the set of hidden recipes.
+pub fn apply(hidden: &mut HashSet<String>, keys: Vec<String>, hide: bool) {
+    for key in keys {
+        if hide {
+            hidden.insert(key);
+        } else {
+            hidden.remove(&key);
+        }
+    }
+}
+
+/// Whether the crafting window lists the recipe `key` (#23).
+pub fn listed_in_crafting(key: &str, hidden: &HashSet<String>) -> bool { !hidden.contains(key) }
+
 #[cfg(test)] mod tests;

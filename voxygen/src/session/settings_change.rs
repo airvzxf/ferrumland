@@ -201,6 +201,8 @@ pub enum Interface {
     SlotsPrefixSwitchPoint(u32),
     ToggleCompactItemSlots(bool),
 
+    /// Hide (`true`) or show again these recipes in the crafting window (#23).
+    HideRecipes(Vec<String>, bool),
     ResetInterfaceSettings,
 }
 #[derive(Clone)]
@@ -858,11 +860,20 @@ impl SettingsChange {
                     Interface::ToggleCompactItemSlots(toggle_compact_item_slots) => {
                         settings.interface.toggle_compact_item_slots = toggle_compact_item_slots;
                     },
+                    Interface::HideRecipes(keys, hide) => crate::hud::apply_hidden_recipes(
+                        &mut settings.interface.crafting_hidden_recipes,
+                        keys,
+                        hide,
+                    ),
                     Interface::ResetInterfaceSettings => {
                         // Reset Interface Settings
                         let tmp = settings.interface.intro_show;
+                        // The recipes hidden from the diary are a choice, not a layout (#23).
+                        let hidden_recipes =
+                            std::mem::take(&mut settings.interface.crafting_hidden_recipes);
                         settings.interface = InterfaceSettings::default();
                         settings.interface.intro_show = tmp;
+                        settings.interface.crafting_hidden_recipes = hidden_recipes;
                         // Reset Hud Position Settings
                         settings.hud_position = HudPositionSettings::default();
                         // Update Current Scaling Mode

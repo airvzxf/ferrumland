@@ -4,6 +4,7 @@ use crate::{
 };
 use common::comp::skillset::SkillGroupKind;
 use serde::{Deserialize, Serialize};
+use std::collections::HashSet;
 
 /// `InterfaceSettings` contains UI, HUD and Map options.
 #[derive(Clone, Debug, Serialize, Deserialize)]
@@ -51,6 +52,10 @@ pub struct InterfaceSettings {
     pub map_show_voxel_map: bool,
     pub map_show_quests: bool,
     pub minimap_show: bool,
+    /// Learned recipes the player unticked in the diary, hidden from the
+    /// crafting window (#23). Keys of the recipe book manifest; the same
+    /// for every character.
+    pub crafting_hidden_recipes: HashSet<String>,
     pub minimap_face_north: bool,
     pub minimap_zoom: f64,
     pub minimap_scale: f64,
@@ -112,6 +117,7 @@ impl Default for InterfaceSettings {
             map_show_voxel_map: true,
             map_show_quests: true,
             minimap_show: true,
+            crafting_hidden_recipes: HashSet::new(),
             minimap_face_north: true,
             minimap_zoom: 160.0,
             minimap_scale: 1.5,

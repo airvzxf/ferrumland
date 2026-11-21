@@ -93,6 +93,54 @@ fn the_nineteenth_line_starts_the_right_page() {
     assert_eq!(slot(35), (true, 17));
 }
 
+#[test]
+fn every_recipe_is_shown_by_default() {
+    let iron = book("iron", Quality::Common, true, &["iron_ingot", "iron_chest"]);
+    assert!(book_ticked(&iron, &set(&[])));
+    assert!(listed_in_crafting("iron_chest", &set(&[])));
+}
+
+#[test]
+fn unticking_one_recipe_hides_only_that_recipe() {
+    let mut hidden = set(&[]);
+    apply(&mut hidden, vec!["cotton_chest".into()], true);
+    assert!(!listed_in_crafting("cotton_chest", &hidden));
+    assert!(listed_in_crafting("cotton_cloth", &hidden));
+}
+
+#[test]
+fn a_book_with_a_hidden_recipe_is_unticked() {
+    let cotton = book("cotton", Quality::Common, true, &[
+        "cotton_cloth",
+        "cotton_chest",
+    ]);
+    assert!(!book_ticked(&cotton, &set(&["cotton_chest"])));
+}
+
+#[test]
+fn unticking_a_book_hides_all_its_recipes() {
+    let cotton = book("cotton", Quality::Common, true, &[
+        "cotton_cloth",
+        "cotton_chest",
+    ]);
+    let mut hidden = set(&[]);
+    let (keys, hide) = toggle_book(&cotton, &hidden);
+    apply(&mut hidden, keys, hide);
+    assert_eq!(hidden, set(&["cotton_cloth", "cotton_chest"]));
+}
+
+#[test]
+fn ticking_a_partly_hidden_book_shows_all_its_recipes_again() {
+    let cotton = book("cotton", Quality::Common, true, &[
+        "cotton_cloth",
+        "cotton_chest",
+    ]);
+    let mut hidden = set(&["cotton_chest", "iron_chest"]);
+    let (keys, hide) = toggle_book(&cotton, &hidden);
+    apply(&mut hidden, keys, hide);
+    assert_eq!(hidden, set(&["iron_chest"]));
+}
+
 fn real_books(known: &[&str]) -> Vec<Book> {
     let rbm = common::recipe::complete_recipe_book().read();
     books(
