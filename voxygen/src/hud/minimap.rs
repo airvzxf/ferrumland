@@ -709,10 +709,17 @@ impl Widget for MiniMap<'_> {
             }
 
             let quest_markers = self.quest.markers(self.client);
+            let show_quest_givers = self.global_state.settings.interface.map_show_quest_givers;
             let markers = self
                 .client
                 .markers()
                 .chain(self.extra_markers.iter().map(|em| &em.marker))
+                .chain(
+                    self.client
+                        .quest_givers()
+                        .iter()
+                        .filter(|_| show_quest_givers),
+                )
                 .map(|m| (m, None))
                 .chain(quest_markers.iter().map(|(m, icon, _)| (m, Some(*icon))))
                 .collect::<Vec<_>>();
@@ -764,6 +771,7 @@ impl Widget for MiniMap<'_> {
 
             for (i, &(marker, quest_icon)) in markers.iter().enumerate() {
                 let quest_img = quest_icon.map(|icon| self.quest.img(icon, self.imgs));
+                let icon_size = super::quest_log::minimap_icon_size(marker);
                 let rpos =
                     match wpos_to_rpos(marker.wpos, marker.flags.contains(MarkerFlags::IS_QUEST)) {
                         Some(rpos) => rpos,
@@ -808,7 +816,7 @@ impl Widget for MiniMap<'_> {
                     position::Relative::Scalar(rpos.x as f64),
                     position::Relative::Scalar(rpos.y as f64),
                 )
-                .w_h(20.0, 20.0)
+                .w_h(icon_size, icon_size)
                 .color(Some(match difficulty {
                     Some(0) => QUALITY_LOW,
                     Some(1) => QUALITY_COMMON,
@@ -840,7 +848,7 @@ impl Widget for MiniMap<'_> {
                     MarkerKind::Character => self.imgs.mmap_character,
                 }))
                 .middle_of(state.ids.mmap_site_icons_bgs[i])
-                .w_h(20.0, 20.0)
+                .w_h(icon_size, icon_size)
                 .color(Some(
                     super::map::marker_color(marker, self.pulse).unwrap_or(UI_HIGHLIGHT_0),
                 ))
