@@ -1564,6 +1564,7 @@ impl Hud {
             let bodies = ecs.read_storage::<comp::Body>();
             let items = ecs.read_storage::<PickupItem>();
             let inventories = ecs.read_storage::<comp::Inventory>();
+            let alignments = ecs.read_storage::<comp::Alignment>();
             let msm = ecs.read_resource::<MaterialStatManifest>();
             let entities = ecs.entities();
             let me = info.viewpoint_entity;
@@ -2498,7 +2499,27 @@ impl Hud {
                                 .powi(2);
 
                         let info = display_overhead_info.then(|| overhead::Info {
-                            name: Some(i18n.get_content(&stats.name)),
+                            name: Some({
+                                let name = i18n.get_content(&stats.name);
+                                // #38: your pet shows the food it still holds.
+                                if pets::is_my_pet(alignments.get(entity), uids.get(me).copied()) {
+                                    let food = pets::food_lines(
+                                        inventory
+                                            .slots()
+                                            .flatten()
+                                            .filter(|item| pets::is_food(item))
+                                            .map(|item| {
+                                                (
+                                                    util::item_text(item, i18n, &self.item_i18n).0,
+                                                    item.amount(),
+                                                )
+                                            }),
+                                    );
+                                    pets::name_with_food(name, &food)
+                                } else {
+                                    name
+                                }
+                            }),
                             health,
                             buffs: Some(buffs),
                             energy,
