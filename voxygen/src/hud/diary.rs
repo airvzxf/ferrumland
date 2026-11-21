@@ -54,8 +54,10 @@ mod recipes;
 
 /// Height of one line of the Recipes book, 18 per page.
 const RECIPE_LINE_HEIGHT: f64 = 39.0;
-/// Left margin of a book's title.
-const RECIPE_BOOK_X: f64 = 20.0;
+/// Left margins: the expand button, then a book's title, then a recipe's title.
+const RECIPE_EXPAND_X: f64 = 20.0;
+const RECIPE_BOOK_X: f64 = 78.0;
+const RECIPE_TITLE_X: f64 = 106.0;
 /// Opacity of the books the player hasn't found yet (#21).
 const RECIPE_MISSING_ALPHA: f32 = 0.35;
 const ART_SIZE: [f64; 2] = [320.0, 320.0];
@@ -186,6 +188,7 @@ widget_ids! {
         // Recipes
         recipe_groups[],
         recipe_shadows[],
+        recipe_expand[],
     }
 }
 
@@ -386,6 +389,8 @@ pub struct DiaryState {
     /// Every recipe book of the game, loaded the first time the Recipes section
     /// opens.
     recipe_books: Option<Vec<comp::Item>>,
+    /// Books opened to show their recipes (#22), by item definition id.
+    expanded_books: HashSet<String>,
 }
 
 impl Widget for Diary<'_> {
@@ -399,6 +404,7 @@ impl Widget for Diary<'_> {
             ability_page: 0,
             recipe_page: 0,
             recipe_books: None,
+            expanded_books: HashSet::new(),
         }
     }
 
@@ -1424,7 +1430,7 @@ impl Widget for Diary<'_> {
                         |item| util::item_text(item, self.localized_strings, self.item_i18n).0,
                     )
                 };
-                let lines = recipes::lines(&books, &HashSet::new());
+                let lines = recipes::lines(&books, &state.expanded_books);
 
                 let page_index_max = recipes::last_spread(lines.len());
 
@@ -1480,6 +1486,9 @@ impl Widget for Diary<'_> {
                     s.ids
                         .recipe_shadows
                         .resize(recipes::LINES_PER_SPREAD, generator);
+                    s.ids
+                        .recipe_expand
+                        .resize(recipes::LINES_PER_SPREAD, generator);
                 });
 
                 for (i, line) in lines
@@ -1517,8 +1526,63 @@ impl Widget for Diary<'_> {
                                 .color(colour)
                                 .top_left_with_margins_on(page, top, RECIPE_BOOK_X)
                                 .set(state.ids.recipe_groups[i], ui);
+                            // #22: open the book to see what it lets you craft.
+                            let open = state.expanded_books.contains(&book.id);
+                            if Button::image(self.imgs.nothing)
+                                .w_h(26.0, 26.0)
+                                .top_left_with_margins_on(page, top + 4.0, RECIPE_EXPAND_X)
+                                .label(if open { "-" } else { "+" })
+                                .label_font_id(self.fonts.cyri.conrod_id)
+                                .label_font_size(self.fonts.cyri.scale(29))
+                                .label_color(BLACK)
+                                .with_tooltip(
+                                    self.tooltip_manager,
+                                    &self.localized_strings.get_msg("hud-diary-recipes-expand"),
+                                    "",
+                                    &diary_tooltip,
+                                    TEXT_COLOR,
+                                )
+                                .set(state.ids.recipe_expand[i], ui)
+                                .was_clicked()
+                            {
+                                let id = book.id.clone();
+                                state.update(|s| {
+                                    if !s.expanded_books.remove(&id) {
+                                        s.expanded_books.insert(id);
+                                    }
+                                });
+                            }
                         },
-                        recipes::Line::Recipe(..) | recipes::Line::Components(_) => {},
+                        recipes::Line::Recipe(b, r) => {
+                            let alpha = if books[b].known {
+                                1.0
+                            } else {
+                                RECIPE_MISSING_ALPHA
+                            };
+                            Text::new(&books[b].recipes[r].title)
+                                .font_id(self.fonts.cyri.conrod_id)
+                                .font_size(self.fonts.cyri.scale(24))
+                                .color(BLACK.alpha(alpha))
+                                .top_left_with_margins_on(page, top + 4.0, RECIPE_TITLE_X)
+                                .set(state.ids.recipe_groups[i], ui);
+                        },
+                        recipes::Line::Components(b) => {
+                            let alpha = if books[b].known {
+                                1.0
+                            } else {
+                                RECIPE_MISSING_ALPHA
+                            };
+                            Text::new(
+                                &self
+                                    .localized_strings
+                                    .get_msg("hud-diary-recipes-weapon_components"),
+                            )
+                            .font_id(self.fonts.cyri.conrod_id)
+                            .font_size(self.fonts.cyri.scale(24))
+                            .color(BLACK.alpha(alpha))
+                            .top_left_with_margins_on(page, top + 4.0, RECIPE_TITLE_X)
+                            .set(state.ids.recipe_groups[i], ui);
+                        },
                     }
                 }
 
