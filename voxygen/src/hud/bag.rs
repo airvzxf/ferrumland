@@ -717,6 +717,9 @@ pub struct BagManagerState {
 pub enum BagEvent {
     Close,
     MoveBag(Vec2<f64>),
+    // Nothing sends it since the expand arrow is gone (#46); kept so `hud/mod.rs`, which other
+    // lanes edit, stays as upstream has it.
+    #[expect(dead_code, reason = "the expand arrow was removed in #46")]
     BagExpand,
     SetDetailsMode(bool),
     Search(String),
@@ -1481,14 +1484,12 @@ impl Widget for BagWindow<'_> {
                         self.show.bag_details,
                         self.show.crafting_fields.salvage,
                     )
-                    .expanded_window(self.show.bag_menu_split)
                     .trading(self.show.trade)
                     .search(&self.show.bag_search)
                     .set(state.ids.inventory_tab_content, ui)
                     {
                         match event {
                             InventoryMenuEvent::Close => events.push(BagEvent::Close),
-                            InventoryMenuEvent::BagExpand => events.push(BagEvent::BagExpand),
                             InventoryMenuEvent::SetDetailsMode => {
                                 events.push(BagEvent::SetDetailsMode(!self.show.bag_details))
                             },
@@ -1521,7 +1522,6 @@ widget_ids! {
         bag_details_btn,
         inventory_sort,
         inventory_sort_selected,
-        bag_expand_btn,
         space_txt,
         scroll_divider,
         spacing_above,
@@ -1538,7 +1538,6 @@ pub struct InventoryMenuState {
 
 pub enum InventoryMenuEvent {
     Close,
-    BagExpand,
     SetDetailsMode,
     Search(String),
     /// Picked in the sort dropdown: remember the order and sort now (#41).
@@ -1563,7 +1562,6 @@ pub struct InventoryMenu<'a> {
     details_mode: bool,
     show_salvage: bool,
     filter: TabFilters,
-    expanded_window: bool,
     trading: bool,
     search: &'a str,
 }
@@ -1571,7 +1569,6 @@ pub struct InventoryMenu<'a> {
 impl<'a> InventoryMenu<'a> {
     builder_methods! {
         pub filter { filter = TabFilters }
-        pub expanded_window { expanded_window = bool }
         pub trading { trading = bool }
         pub search { search = &'a str }
     }
@@ -1606,7 +1603,6 @@ impl<'a> InventoryMenu<'a> {
             details_mode,
             show_salvage,
             filter: TabFilters::None,
-            expanded_window: false,
             trading: false,
             search: "",
         }
@@ -1772,40 +1768,8 @@ impl Widget for InventoryMenu<'_> {
 
         // Top buttons
         //
-        // Toggle the split screen gear|inventory window
-        if !self.trading {
-            // Don't show button when trading
-            if Button::image(if self.expanded_window {
-                self.tab_package.imgs.expand_btn
-            } else {
-                self.tab_package.imgs.collapse_btn
-            })
-            .w_h(30.0, 17.0)
-            .hover_image(if self.expanded_window {
-                self.tab_package.imgs.expand_btn_hover
-            } else {
-                self.tab_package.imgs.collapse_btn_hover
-            })
-            .press_image(if self.expanded_window {
-                self.tab_package.imgs.expand_btn_press
-            } else {
-                self.tab_package.imgs.collapse_btn_press
-            })
-            .align_left_of(state.ids.scroll_divider)
-            .up_from(state.ids.search_bg, 5.0)
-            .with_tooltip(
-                self.tooltip_manager,
-                &i18n.get_msg("hud-bag-toggle-expanded-window"),
-                "",
-                self.tooltip,
-                color::WHITE,
-            )
-            .set(state.ids.bag_expand_btn, ui)
-            .was_clicked()
-            {
-                events.push(InventoryMenuEvent::BagExpand);
-            }
-        }
+        // No expand arrow: the Equipment tab shows the gear in the bag, as when trading
+        // (#46).
 
         // Sort order dropdown -- middle; picking an order sorts at once (#41)
         let sort_order = self.tab_package.global_state.settings.inventory.sort_order;
