@@ -195,6 +195,7 @@ pub enum Interface {
     MapShowBiomes(bool),
     MapShowVoxelMap(bool),
     MapShowQuests(bool),
+    MapShowQuestGivers(bool),
     AccumExperience(bool),
     //Slots
     SlotsUsePrefixes(bool),
@@ -835,6 +836,9 @@ impl SettingsChange {
                     },
                     Interface::MapShowQuests(map_show_quests) => {
                         settings.interface.map_show_quests = map_show_quests;
+                    },
+                    Interface::MapShowQuestGivers(map_show_quest_givers) => {
+                        settings.interface.map_show_quest_givers = map_show_quest_givers;
                     },
                     Interface::MapShowBiomes(map_show_biomes) => {
                         settings.interface.map_show_biomes = map_show_biomes;

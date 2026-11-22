@@ -668,6 +668,40 @@ fn courier_target_marker_without_quest_flag_is_capped_too() {
     assert_eq!(map_icon_size(&marker, 16.0), MARKER_MAX);
 }
 
+fn quest_giver() -> Marker {
+    let mut marker = Marker::at(Vec2::zero());
+    marker
+        .flags
+        .insert(common::map::MarkerFlags::IS_QUEST_GIVER);
+    marker
+}
+
+#[test]
+fn quest_giver_marker_stops_growing_at_the_maximum() {
+    assert_eq!(map_icon_size(&quest_giver(), 16.0), MARKER_MAX);
+}
+
+#[test]
+fn quest_giver_marker_never_shrinks_below_the_minimum() {
+    assert_eq!(map_icon_size(&quest_giver(), 0.1), MARKER_MIN);
+}
+
+#[test]
+fn quest_givers_are_smaller_than_other_minimap_icons() {
+    assert_eq!(minimap_icon_size(&quest_giver()), MINIMAP_GIVER_SIZE);
+    const { assert!(MINIMAP_GIVER_SIZE < MINIMAP_ICON_SIZE) };
+}
+
+#[test]
+fn other_minimap_icons_keep_their_size() {
+    let town = Marker::at(Vec2::zero()).with_kind(common::map::MarkerKind::Town);
+    assert_eq!(minimap_icon_size(&town), MINIMAP_ICON_SIZE);
+    assert_eq!(
+        minimap_icon_size(&Marker::at(Vec2::zero()).with_quest_flag(true)),
+        MINIMAP_ICON_SIZE
+    );
+}
+
 #[test]
 fn site_icons_keep_growing_with_the_zoom() {
     let town = Marker::at(Vec2::zero()).with_kind(common::map::MarkerKind::Town);

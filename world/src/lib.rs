@@ -18,6 +18,7 @@ pub mod config;
 pub mod index;
 pub mod land;
 pub mod layer;
+mod mage_towers;
 pub mod pathfinding;
 pub mod sim;
 pub mod sim2;
@@ -201,6 +202,18 @@ impl World {
                         .with_label(site.site_tmp.map(|id| {
                             Content::Plain(index.sites[id].name().unwrap_or("").to_string())
                         }))
+                    })
+                    .chain({
+                        let size = self.sim().get_size().as_::<i32>();
+                        (0..size.x)
+                            .flat_map(move |x| (0..size.y).map(move |y| Vec2::new(x, y)))
+                            .filter(|cpos| {
+                                self.sim()
+                                    .get(*cpos)
+                                    .and_then(|chunk| chunk.spot.as_ref())
+                                    .is_some_and(mage_towers::is_mage_tower)
+                            })
+                            .map(mage_towers::marker)
                     })
                     .chain(
                         layer::cave::surface_entrances(&Land::from_sim(self.sim()), index)

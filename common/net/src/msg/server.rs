@@ -233,6 +233,8 @@ pub enum ServerGeneral {
     SetPlayerRole(Option<AdminRole>),
     Gizmos(Vec<Gizmos>),
     QuestLog(Vec<common::quest_log::QuestSummary>),
+    /// NPCs near the player that would offer a quest (nemesis #9).
+    QuestGivers(Vec<common::map::Marker>),
 }
 
 impl ServerGeneral {
@@ -382,7 +384,8 @@ impl ServerMsg {
                         | ServerGeneral::SpectatePosition(_)
                         | ServerGeneral::UpdateRecipes
                         | ServerGeneral::Gizmos(_)
-                        | ServerGeneral::QuestLog(_) => {
+                        | ServerGeneral::QuestLog(_)
+                        | ServerGeneral::QuestGivers(_) => {
                             c_type == ClientType::Game && presence.is_some()
                         },
                         // Always possible
