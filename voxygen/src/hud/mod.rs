@@ -4076,6 +4076,10 @@ impl Hud {
                         self.map_drag = new_drag;
                     },
                     map::Event::QuestPanel(change) => {
+                        if let quest_view::Change::Abandon(id) = change {
+                            let (name, args) = quest_view::abandon_command(id);
+                            events.push(Event::SendCommand(name, args));
+                        }
                         let state = &mut *persisted_state;
                         quest_view::apply(change, &mut state.quest_view, &mut state.quest_tracking);
                     },

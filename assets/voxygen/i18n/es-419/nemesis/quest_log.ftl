@@ -62,3 +62,8 @@ hud-quest_log-sort-kind = Por tipo
 hud-quest_log-sort-status = Por estado
 hud-quest_log-search = Buscar misiones...
 hud-quest_log-no_match = Ninguna misión coincide.
+
+## Abandoning a quest (#11)
+hud-quest_log-abandon = Abandonar misión
+command-quest_abandon-desc = Abandona una de tus misiones
+command-quest_abandon-done = Abandonaste la misión #{ $id }.

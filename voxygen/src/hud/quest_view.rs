@@ -1,5 +1,6 @@
 use super::quest_log::QuestTracking;
 use common::{
+    cmd::ServerChatCommand,
     quest_log::{CourierTask, QuestItem, QuestStatus, QuestSummary, QuestSummaryKind},
     resources::Time,
     rtsim::QuestId,
@@ -67,6 +68,8 @@ pub enum Change {
     /// and asks the panel to scroll to it. The `f64` is the client time.
     Focus(QuestId, f64),
     FocusScrolled,
+    /// The player gave up the quest (#11); the server is told separately.
+    Abandon(QuestId),
 }
 
 impl QuestView {
@@ -110,7 +113,22 @@ pub fn apply(change: Change, view: &mut QuestView, tracking: &mut QuestTracking)
                 focus.scrolled = true;
             }
         },
+        Change::Abandon(id) => {
+            if view.selected == Some(id) {
+                view.selected = None;
+            }
+            if view.focus.is_some_and(|f| f.id == id) {
+                view.focus = None;
+            }
+        },
     }
+}
+
+/// Chat command that gives up the quest `id` on the server (#11).
+pub fn abandon_command(id: QuestId) -> (String, Vec<String>) {
+    (ServerChatCommand::QuestAbandon.keyword().to_string(), vec![
+        id.0.to_string(),
+    ])
 }
 
 /// Value a quest is sorted by; `None` when the quest lacks it.
