@@ -54,7 +54,7 @@ fn food_is_counted_per_kind_even_across_stacks() {
         ("Cheese".to_string(), 1),
         ("Apple Stick".to_string(), 1),
     ]);
-    assert_eq!(lines, ["3 × Apple Stick", "1 × Cheese"]);
+    assert_eq!(lines, ["3 x Apple Stick", "1 x Cheese"]);
 }
 
 #[test]
@@ -65,15 +65,15 @@ fn a_pet_without_food_has_no_food_lines() {
 #[test]
 fn the_food_goes_next_to_the_name() {
     assert_eq!(
-        name_with_food("Wolf".into(), &["3 × Apple Stick".into()]),
-        "Wolf · 3 × Apple Stick"
+        name_with_food("Wolf".into(), &["3 x Apple Stick".into()]),
+        "Wolf · 3 x Apple Stick"
     );
     assert_eq!(
         name_with_food("Wolf".into(), &[
-            "3 × Apple Stick".into(),
-            "1 × Cheese".into()
+            "3 x Apple Stick".into(),
+            "1 x Cheese".into()
         ]),
-        "Wolf · 3 × Apple Stick, 1 × Cheese"
+        "Wolf · 3 x Apple Stick, 1 x Cheese"
     );
 }
 
