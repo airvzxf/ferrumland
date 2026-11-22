@@ -158,31 +158,3 @@ fn bag_keeps_its_empty_slots() {
 fn default_order_is_still_offered() {
     assert_eq!(TRADE_SORTS[0], TradeSort::Default);
 }
-
-#[test]
-fn the_equipment_tab_opens_the_side_panel_outside_a_trade() {
-    assert_eq!(gear_tab_click(false), GearTabClick::ToggleSidePanel);
-}
-
-#[test]
-fn while_trading_the_equipment_tab_still_shows_in_the_bag() {
-    // The side panel is hidden while trading, so the tab keeps its old behaviour.
-    assert_eq!(gear_tab_click(true), GearTabClick::ShowInBag);
-}
-
-#[test]
-fn outside_a_trade_the_bag_always_shows_items() {
-    assert!(!bag_shows_gear(true, false));
-    assert!(!bag_shows_gear(false, false));
-    assert!(bag_shows_gear(true, true));
-    assert!(!bag_shows_gear(false, true));
-}
-
-#[test]
-fn the_equipment_tab_is_lit_while_its_side_panel_is_open() {
-    assert!(gear_tab_lit(false, true, false));
-    assert!(!gear_tab_lit(false, false, false));
-    // While trading it is lit when the bag shows the equipment.
-    assert!(gear_tab_lit(true, true, true));
-    assert!(!gear_tab_lit(false, true, true));
-}

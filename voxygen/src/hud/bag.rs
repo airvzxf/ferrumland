@@ -1126,10 +1126,9 @@ impl Widget for BagWindow<'_> {
 
         // If no primary bag ids were passed in, assume it is secondary bag
         let is_primary = self.primary_bg_ids.is_none();
-        // #46: outside a trade the Equipment tab opens the equipment panel to the left
-        // of the bag instead of replacing its items; while trading that panel
-        // is hidden.
-        let gear_click = inventory_view::gear_tab_click(self.show.trade);
+        // The gear tab should not be opened in the primary window if using split screen
+        // When trading, split screen is temporarily minimized
+        let block_gear_tab = self.show.bag_menu_split && !self.show.trade;
 
         // MENU INPUTS: change bag tabs
         // PageDown: try to go left a tab (wrap)
@@ -1145,11 +1144,6 @@ impl Widget for BagWindow<'_> {
             // Changes tabs on primary window
             for event in self.menu_events {
                 match *event {
-                    MenuInput::PageDown | MenuInput::PageUp
-                        if gear_click == inventory_view::GearTabClick::ToggleSidePanel =>
-                    {
-                        events.push(BagEvent::BagExpand);
-                    },
                     MenuInput::PageDown => {
                         state.update(|s| {
                             if s.active_tab == BagTab::Inventory {
@@ -1176,11 +1170,9 @@ impl Widget for BagWindow<'_> {
             }
         }
 
-        // Outside a trade the bag always shows its items (#46)
-        if is_primary
-            && state.active_tab == BagTab::Gear
-            && !inventory_view::bag_shows_gear(true, self.show.trade)
-        {
+        // Block any attempts to open the gear screen when it shouldn't be open (i.e.,
+        // split screen is being used)
+        if block_gear_tab && state.active_tab == BagTab::Gear && is_primary {
             state.update(|s| {
                 s.active_tab = BagTab::Inventory;
             })
@@ -1295,11 +1287,7 @@ impl Widget for BagWindow<'_> {
             }
 
             // Gear tab
-            let tab_img = if inventory_view::gear_tab_lit(
-                state.active_tab == BagTab::Gear,
-                self.show.bag_menu_split,
-                self.show.trade,
-            ) {
+            let tab_img = if state.active_tab == BagTab::Gear || block_gear_tab {
                 self.imgs.gear_tab_press
             } else {
                 self.imgs.gear_tab
@@ -1310,14 +1298,11 @@ impl Widget for BagWindow<'_> {
                 .set(state.ids.gear_tab, ui)
                 .was_clicked()
             {
-                match gear_click {
-                    inventory_view::GearTabClick::ToggleSidePanel => {
-                        events.push(BagEvent::BagExpand)
-                    },
-                    inventory_view::GearTabClick::ShowInBag if is_primary => state.update(|s| {
+                // Can't open gear tab when using split screen
+                if is_primary && !block_gear_tab {
+                    state.update(|s| {
                         s.active_tab = BagTab::Gear;
-                    }),
-                    inventory_view::GearTabClick::ShowInBag => {},
+                    })
                 }
             }
 
@@ -1496,12 +1481,14 @@ impl Widget for BagWindow<'_> {
                         self.show.bag_details,
                         self.show.crafting_fields.salvage,
                     )
+                    .expanded_window(self.show.bag_menu_split)
                     .trading(self.show.trade)
                     .search(&self.show.bag_search)
                     .set(state.ids.inventory_tab_content, ui)
                     {
                         match event {
                             InventoryMenuEvent::Close => events.push(BagEvent::Close),
+                            InventoryMenuEvent::BagExpand => events.push(BagEvent::BagExpand),
                             InventoryMenuEvent::SetDetailsMode => {
                                 events.push(BagEvent::SetDetailsMode(!self.show.bag_details))
                             },
@@ -1534,6 +1521,7 @@ widget_ids! {
         bag_details_btn,
         inventory_sort,
         inventory_sort_selected,
+        bag_expand_btn,
         space_txt,
         scroll_divider,
         spacing_above,
@@ -1550,6 +1538,7 @@ pub struct InventoryMenuState {
 
 pub enum InventoryMenuEvent {
     Close,
+    BagExpand,
     SetDetailsMode,
     Search(String),
     /// Picked in the sort dropdown: remember the order and sort now (#41).
@@ -1574,6 +1563,7 @@ pub struct InventoryMenu<'a> {
     details_mode: bool,
     show_salvage: bool,
     filter: TabFilters,
+    expanded_window: bool,
     trading: bool,
     search: &'a str,
 }
@@ -1581,6 +1571,7 @@ pub struct InventoryMenu<'a> {
 impl<'a> InventoryMenu<'a> {
     builder_methods! {
         pub filter { filter = TabFilters }
+        pub expanded_window { expanded_window = bool }
         pub trading { trading = bool }
         pub search { search = &'a str }
     }
@@ -1615,6 +1606,7 @@ impl<'a> InventoryMenu<'a> {
             details_mode,
             show_salvage,
             filter: TabFilters::None,
+            expanded_window: false,
             trading: false,
             search: "",
         }
@@ -1780,7 +1772,40 @@ impl Widget for InventoryMenu<'_> {
 
         // Top buttons
         //
-        // The expand arrow is gone: the Equipment tab opens the side panel (#46).
+        // Toggle the split screen gear|inventory window
+        if !self.trading {
+            // Don't show button when trading
+            if Button::image(if self.expanded_window {
+                self.tab_package.imgs.expand_btn
+            } else {
+                self.tab_package.imgs.collapse_btn
+            })
+            .w_h(30.0, 17.0)
+            .hover_image(if self.expanded_window {
+                self.tab_package.imgs.expand_btn_hover
+            } else {
+                self.tab_package.imgs.collapse_btn_hover
+            })
+            .press_image(if self.expanded_window {
+                self.tab_package.imgs.expand_btn_press
+            } else {
+                self.tab_package.imgs.collapse_btn_press
+            })
+            .align_left_of(state.ids.scroll_divider)
+            .up_from(state.ids.search_bg, 5.0)
+            .with_tooltip(
+                self.tooltip_manager,
+                &i18n.get_msg("hud-bag-toggle-expanded-window"),
+                "",
+                self.tooltip,
+                color::WHITE,
+            )
+            .set(state.ids.bag_expand_btn, ui)
+            .was_clicked()
+            {
+                events.push(InventoryMenuEvent::BagExpand);
+            }
+        }
 
         // Sort order dropdown -- middle; picking an order sorts at once (#41)
         let sort_order = self.tab_package.global_state.settings.inventory.sort_order;

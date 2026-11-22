@@ -185,37 +185,4 @@ impl TradeView {
     pub fn on_open(&mut self) { self.search.clear(); }
 }
 
-/// What clicking the bag's Equipment tab (or paging to it) does (#46).
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub enum GearTabClick {
-    /// Open or close the equipment panel to the left of the bag.
-    ToggleSidePanel,
-    /// Show the equipment in the bag instead of the items.
-    ShowInBag,
-}
-
-/// Outside a trade the Equipment tab toggles the side panel. While trading that
-/// panel is hidden, so the tab shows the equipment in the bag as before.
-pub fn gear_tab_click(trading: bool) -> GearTabClick {
-    if trading {
-        GearTabClick::ShowInBag
-    } else {
-        GearTabClick::ToggleSidePanel
-    }
-}
-
-/// Whether the bag shows the equipment instead of its items: only while
-/// trading.
-pub fn bag_shows_gear(gear_tab_active: bool, trading: bool) -> bool { gear_tab_active && trading }
-
-/// Whether the Equipment tab is drawn pressed: while its side panel is open, or
-/// while trading when the bag shows the equipment.
-pub fn gear_tab_lit(gear_tab_active: bool, side_panel_open: bool, trading: bool) -> bool {
-    if trading {
-        gear_tab_active
-    } else {
-        side_panel_open
-    }
-}
-
 #[cfg(test)] mod tests;
