@@ -37,6 +37,9 @@ pub mod item_imgs;
 pub mod tutorial;
 pub mod util;
 
+/// Applies a click on a diary recipe checkbox to the hidden recipes (#23).
+pub use diary::recipes::apply as apply_hidden_recipes;
+
 pub use chat::MessageBacklog;
 pub use crafting::CraftingTab;
 pub use hotbar::{SlotContents as HotbarSlotContents, State as HotbarState};
@@ -4047,6 +4050,9 @@ impl Hud {
                         diary::Event::SelectExpBar(xp_bar) => {
                             events.push(Event::SelectExpBar(xp_bar))
                         },
+                        diary::Event::HideRecipes(keys, hide) => events.push(
+                            Event::SettingsChange(InterfaceChange::HideRecipes(keys, hide).into()),
+                        ),
                     }
                 }
             }

@@ -817,6 +817,10 @@ impl Widget for Crafting<'_> {
             )
             .collect();
         let at_station = self.show.crafting_fields.craft_sprite.map(|(_, s)| s);
+        // #23: recipes unticked in the diary stay out of the list.
+        let hidden = &self.settings.interface.crafting_hidden_recipes;
+        ordered_recipes
+            .retain(|(name, _, _, _, _)| super::diary::recipes::listed_in_crafting(name, hidden));
         ordered_recipes.retain(|(_, recipe, _, _, _)| {
             station::listed(
                 recipe.craft_sprite,

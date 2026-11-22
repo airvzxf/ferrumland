@@ -34,6 +34,7 @@ use common::{
         },
         skillset::{SkillGroupKind, SkillSet},
     },
+    recipe::RecipeBookManifest,
     resources::BattleMode,
     uid::Uid,
 };
@@ -45,9 +46,21 @@ use conrod_core::{
     widget_ids,
 };
 use i18n::Localization;
-use std::borrow::Cow;
+use std::{borrow::Cow, collections::HashSet};
 use strum::{EnumIter, IntoEnumIterator};
 use vek::*;
+
+pub(super) mod recipes;
+
+/// Height of one line of the Recipes book, 18 per page.
+const RECIPE_LINE_HEIGHT: f64 = 39.0;
+/// Left margins: the expand button, then a book's title, then a recipe's title.
+const RECIPE_EXPAND_X: f64 = 20.0;
+const RECIPE_CHECK_X: f64 = 50.0;
+const RECIPE_BOOK_X: f64 = 78.0;
+const RECIPE_TITLE_X: f64 = 106.0;
+/// Opacity of the books the player hasn't found yet (#21).
+const RECIPE_MISSING_ALPHA: f32 = 0.35;
 const ART_SIZE: [f64; 2] = [320.0, 320.0];
 
 widget_ids! {
@@ -175,6 +188,9 @@ widget_ids! {
         stat_values[],
         // Recipes
         recipe_groups[],
+        recipe_shadows[],
+        recipe_expand[],
+        recipe_checks[],
     }
 }
 
@@ -303,6 +319,8 @@ pub enum Event {
     UnlockSkill(Skill),
     ChangeSection(DiarySection),
     SelectExpBar(Option<SkillGroupKind>),
+    /// Hide (`true`) or show again these recipes in the crafting window (#23).
+    HideRecipes(Vec<String>, bool),
 }
 
 // Possible future sections: Bestiary ("Pokedex" of fought enemies), Weapon and
@@ -372,6 +390,11 @@ pub struct DiaryState {
     ids: Ids,
     ability_page: usize,
     recipe_page: usize,
+    /// Every recipe book of the game, loaded the first time the Recipes section
+    /// opens.
+    recipe_books: Option<Vec<comp::Item>>,
+    /// Books opened to show their recipes (#22), by item definition id.
+    expanded_books: HashSet<String>,
 }
 
 impl Widget for Diary<'_> {
@@ -384,6 +407,8 @@ impl Widget for Diary<'_> {
             ids: Ids::new(id_gen),
             ability_page: 0,
             recipe_page: 0,
+            recipe_books: None,
+            expanded_books: HashSet::new(),
         }
     }
 
@@ -1381,14 +1406,38 @@ impl Widget for Diary<'_> {
                     .top_right_with_margins_on(state.ids.spellbook_art, 0.0, 0.0)
                     .set(state.ids.sb_page_right_align, ui);
 
-                const RECIPES_PER_PAGE: usize = 36;
-
-                let page_index_max =
-                    self.inventory.recipe_groups_iter().len().saturating_sub(1) / RECIPES_PER_PAGE;
-
-                if state.recipe_page > page_index_max {
-                    state.update(|s| s.recipe_page = 0);
+                if state.recipe_books.is_none() {
+                    state.update(|s| s.recipe_books = Some(recipes::all_book_items()));
                 }
+                let known: HashSet<String> = self
+                    .inventory
+                    .recipe_groups_iter()
+                    .filter_map(|rg| rg.item_definition_id().itemdef_id().map(String::from))
+                    .collect();
+                let books = {
+                    let rbm = specs::WorldExt::read_resource::<RecipeBookManifest>(
+                        self.client.state().ecs(),
+                    );
+                    recipes::books(
+                        state.recipe_books.as_deref().unwrap_or_default(),
+                        &known,
+                        |key| {
+                            rbm.get(key).map(|recipe| {
+                                util::item_text(
+                                    &*recipe.output.0,
+                                    self.localized_strings,
+                                    self.item_i18n,
+                                )
+                                .0
+                            })
+                        },
+                        |item| util::item_text(item, self.localized_strings, self.item_i18n).0,
+                    )
+                };
+                let lines = recipes::lines(&books, &state.expanded_books);
+                let hidden = &self.global_state.settings.interface.crafting_hidden_recipes;
+
+                let page_index_max = recipes::last_spread(lines.len());
 
                 // Page button
                 // Left Arrow
@@ -1435,44 +1484,149 @@ impl Widget for Diary<'_> {
                 }
 
                 state.update(|s| {
+                    let generator = &mut ui.widget_id_generator();
                     s.ids
                         .recipe_groups
-                        .resize(RECIPES_PER_PAGE, &mut ui.widget_id_generator())
+                        .resize(recipes::LINES_PER_SPREAD, generator);
+                    s.ids
+                        .recipe_shadows
+                        .resize(recipes::LINES_PER_SPREAD, generator);
+                    s.ids
+                        .recipe_expand
+                        .resize(recipes::LINES_PER_SPREAD, generator);
+                    s.ids
+                        .recipe_checks
+                        .resize(recipes::LINES_PER_SPREAD, generator);
                 });
 
-                for (i, rg) in self
-                    .inventory
-                    .recipe_groups_iter()
-                    .skip(state.recipe_page * RECIPES_PER_PAGE)
-                    .take(RECIPES_PER_PAGE)
+                for (i, line) in lines
+                    .iter()
+                    .skip(state.recipe_page * recipes::LINES_PER_SPREAD)
+                    .take(recipes::LINES_PER_SPREAD)
                     .enumerate()
                 {
-                    let (title, _desc) =
-                        util::item_text(rg, self.localized_strings, self.item_i18n);
-
-                    let mut text = Text::new(&title)
-                        .font_id(self.fonts.cyri.conrod_id)
-                        .font_size(self.fonts.cyri.scale(29))
-                        .color(BLACK);
-
-                    if i == 0 {
-                        text =
-                            text.top_left_with_margins_on(state.ids.sb_page_left_align, 20.0, 20.0);
-                    } else if i == 18 {
-                        text = text.top_left_with_margins_on(
-                            state.ids.sb_page_right_align,
-                            20.0,
-                            20.0,
-                        );
+                    let (right, row) = recipes::slot(i);
+                    let page = if right {
+                        state.ids.sb_page_right_align
                     } else {
-                        text = text.down_from(state.ids.recipe_groups[i - 1], 10.0);
+                        state.ids.sb_page_left_align
+                    };
+                    let top = 20.0 + row as f64 * RECIPE_LINE_HEIGHT;
+                    match *line {
+                        recipes::Line::Book(b) => {
+                            let book = &books[b];
+                            // #21: the tier colour; books still to find are dimmed.
+                            let alpha = if book.known {
+                                1.0
+                            } else {
+                                RECIPE_MISSING_ALPHA
+                            };
+                            let colour = hud::get_quality_col(book.quality).alpha(alpha);
+                            Text::new(&book.title)
+                                .font_id(self.fonts.cyri.conrod_id)
+                                .font_size(self.fonts.cyri.scale(29))
+                                .color(BLACK.alpha(alpha))
+                                .top_left_with_margins_on(page, top + 2.0, RECIPE_BOOK_X + 2.0)
+                                .set(state.ids.recipe_shadows[i], ui);
+                            Text::new(&book.title)
+                                .font_id(self.fonts.cyri.conrod_id)
+                                .font_size(self.fonts.cyri.scale(29))
+                                .color(colour)
+                                .top_left_with_margins_on(page, top, RECIPE_BOOK_X)
+                                .set(state.ids.recipe_groups[i], ui);
+                            // #22: open the book to see what it lets you craft.
+                            let open = state.expanded_books.contains(&book.id);
+                            if Button::image(self.imgs.nothing)
+                                .w_h(26.0, 26.0)
+                                .top_left_with_margins_on(page, top + 4.0, RECIPE_EXPAND_X)
+                                .label(if open { "-" } else { "+" })
+                                .label_font_id(self.fonts.cyri.conrod_id)
+                                .label_font_size(self.fonts.cyri.scale(29))
+                                .label_color(BLACK)
+                                .with_tooltip(
+                                    self.tooltip_manager,
+                                    &self.localized_strings.get_msg("hud-diary-recipes-expand"),
+                                    "",
+                                    &diary_tooltip,
+                                    TEXT_COLOR,
+                                )
+                                .set(state.ids.recipe_expand[i], ui)
+                                .was_clicked()
+                            {
+                                let id = book.id.clone();
+                                state.update(|s| {
+                                    if !s.expanded_books.remove(&id) {
+                                        s.expanded_books.insert(id);
+                                    }
+                                });
+                            }
+                            // #23: untick a learned book to hide all its recipes from crafting.
+                            if book.known
+                                && !book.recipes.is_empty()
+                                && self
+                                    .recipe_checkbox(recipes::book_ticked(book, hidden))
+                                    .top_left_with_margins_on(page, top + 8.0, RECIPE_CHECK_X)
+                                    .set(state.ids.recipe_checks[i], ui)
+                                    .was_clicked()
+                            {
+                                let (keys, hide) = recipes::toggle_book(book, hidden);
+                                events.push(Event::HideRecipes(keys, hide));
+                            }
+                        },
+                        recipes::Line::Recipe(b, r) => {
+                            let alpha = if books[b].known {
+                                1.0
+                            } else {
+                                RECIPE_MISSING_ALPHA
+                            };
+                            Text::new(&books[b].recipes[r].title)
+                                .font_id(self.fonts.cyri.conrod_id)
+                                .font_size(self.fonts.cyri.scale(24))
+                                .color(BLACK.alpha(alpha))
+                                .top_left_with_margins_on(page, top + 4.0, RECIPE_TITLE_X)
+                                .set(state.ids.recipe_groups[i], ui);
+                        },
+                        recipes::Line::Components(b) => {
+                            let alpha = if books[b].known {
+                                1.0
+                            } else {
+                                RECIPE_MISSING_ALPHA
+                            };
+                            Text::new(
+                                &self
+                                    .localized_strings
+                                    .get_msg("hud-diary-recipes-weapon_components"),
+                            )
+                            .font_id(self.fonts.cyri.conrod_id)
+                            .font_size(self.fonts.cyri.scale(24))
+                            .color(BLACK.alpha(alpha))
+                            .top_left_with_margins_on(page, top + 4.0, RECIPE_TITLE_X)
+                            .set(state.ids.recipe_groups[i], ui);
+                        },
                     }
-                    text.set(state.ids.recipe_groups[i], ui);
                 }
 
                 events
             },
         }
+    }
+}
+
+impl Diary<'_> {
+    /// A checkbox of the Recipes section (#23).
+    fn recipe_checkbox(&self, ticked: bool) -> Button<'_, conrod_core::widget::button::Image> {
+        Button::image(if ticked {
+            self.imgs.checkbox_checked
+        } else {
+            self.imgs.checkbox
+        })
+        .w_h(18.0, 18.0)
+        .hover_image(if ticked {
+            self.imgs.checkbox_checked_mo
+        } else {
+            self.imgs.checkbox_mo
+        })
+        .press_image(self.imgs.checkbox_press)
     }
 }
 
