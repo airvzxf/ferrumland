@@ -34,6 +34,42 @@ fn empty_text_has_no_words() {
 }
 
 #[test]
+fn the_toggle_shows_ingredient_while_the_prefix_is_typed() {
+    assert_eq!(
+        effective_mode("input:iron", SearchMode::Result),
+        SearchMode::Ingredient
+    );
+    assert_eq!(
+        effective_mode("iron", SearchMode::Result),
+        SearchMode::Result
+    );
+    assert_eq!(
+        effective_mode("iron", SearchMode::Ingredient),
+        SearchMode::Ingredient
+    );
+}
+
+#[test]
+fn clicking_the_toggle_flips_the_mode() {
+    assert_eq!(
+        toggle("iron", SearchMode::Result),
+        ("iron".to_string(), SearchMode::Ingredient)
+    );
+    assert_eq!(
+        toggle("iron", SearchMode::Ingredient),
+        ("iron".to_string(), SearchMode::Result)
+    );
+}
+
+#[test]
+fn clicking_the_toggle_drops_the_typed_prefix() {
+    assert_eq!(
+        toggle("input:iron", SearchMode::Result),
+        ("iron".to_string(), SearchMode::Result)
+    );
+}
+
+#[test]
 fn dropping_an_item_searches_recipes_that_use_it() {
     assert_eq!(
         dropped("Iron Ingot"),
@@ -52,4 +88,11 @@ fn only_an_inventory_item_released_over_the_window_searches() {
     assert!(!drop_searches(true, true, true, true));
     // An ability, a hotbar slot, ...
     assert!(!drop_searches(false, true, true, false));
+}
+
+#[test]
+fn the_mode_toggles_back_and_forth() {
+    assert_eq!(SearchMode::Result.toggled(), SearchMode::Ingredient);
+    assert_eq!(SearchMode::Ingredient.toggled(), SearchMode::Result);
+    assert_eq!(SearchMode::default(), SearchMode::Result);
 }

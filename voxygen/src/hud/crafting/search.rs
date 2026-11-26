@@ -1,5 +1,6 @@
 //! What the crafting search matches: the crafted item or the recipes that use
-//! it as an ingredient, and searching by dropping an item on the window (#19).
+//! it as an ingredient (#20), and searching by dropping an item on the window
+//! (#19).
 
 /// What the search words are compared with.
 #[derive(Copy, Clone, Debug, Default, PartialEq, Eq)]
@@ -9,6 +10,23 @@ pub enum SearchMode {
     Result,
     /// The items the recipe uses.
     Ingredient,
+}
+
+impl SearchMode {
+    pub fn toggled(self) -> Self {
+        match self {
+            Self::Result => Self::Ingredient,
+            Self::Ingredient => Self::Result,
+        }
+    }
+
+    /// Text of the toggle button next to the search box.
+    pub fn label_key(self) -> &'static str {
+        match self {
+            Self::Result => "hud-crafting-search_mode-result",
+            Self::Ingredient => "hud-crafting-search_mode-ingredient",
+        }
+    }
 }
 
 /// The hidden prefix upstream uses for ingredient searches; it still works.
@@ -43,6 +61,22 @@ pub fn parse(text: &str, mode: SearchMode) -> Query<'_> {
             unknown_filter: false,
         },
     }
+}
+
+/// The mode the toggle shows for `text`.
+pub fn effective_mode(text: &str, mode: SearchMode) -> SearchMode {
+    parse(&text.to_lowercase(), mode).mode
+}
+
+/// Clicking the toggle: the new search text, without an `input:` prefix, and
+/// the new mode.
+pub fn toggle(text: &str, mode: SearchMode) -> (String, SearchMode) {
+    let shown = effective_mode(text, mode);
+    let text = match text.split_once(':') {
+        Some((filter, rest)) if filter.eq_ignore_ascii_case(INPUT_FILTER) => rest,
+        _ => text,
+    };
+    (text.to_string(), shown.toggled())
 }
 
 /// Dropping the item called `name` on the window: search the recipes that

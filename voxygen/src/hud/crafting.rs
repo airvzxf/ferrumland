@@ -108,8 +108,12 @@ widget_ids! {
         modular_wep_ing_1_bg,
         modular_wep_ing_2_bg,
         draggable_area,
+        btn_search_mode,
     }
 }
+
+/// Width of the result / ingredient toggle in the search box (#20).
+const SEARCH_MODE_W: f64 = 68.0;
 
 pub enum Event {
     CraftRecipe {
@@ -2400,9 +2404,35 @@ impl Widget for Crafting<'_> {
                 .depth(1.0)
                 .parent(state.ids.window)
                 .set(state.ids.input_bg_search, ui);
+            // Result / ingredient toggle at the box's right end (#20)
+            let mode = search::effective_mode(key, self.show.crafting_fields.search_mode);
+            if Button::image(self.imgs.nothing)
+                .w_h(SEARCH_MODE_W, 20.0)
+                .top_right_with_margins_on(state.ids.input_bg_search, 0.0, 0.0)
+                .label(&self.localized_strings.get_msg(mode.label_key()))
+                .label_font_id(self.fonts.cyri.conrod_id)
+                .label_font_size(self.fonts.cyri.scale(11))
+                .label_color(TEXT_COLOR)
+                .hover_image(self.imgs.selection_hover)
+                .press_image(self.imgs.selection_press)
+                .parent(state.ids.window)
+                .with_tooltip(
+                    self.tooltip_manager,
+                    &self.localized_strings.get_msg("hud-crafting-search_mode"),
+                    "",
+                    &tabs_tooltip,
+                    TEXT_COLOR,
+                )
+                .set(state.ids.btn_search_mode, ui)
+                .was_clicked()
+            {
+                let (text, mode) = search::toggle(key, self.show.crafting_fields.search_mode);
+                events.push(Event::SearchRecipe(Some(text)));
+                events.push(Event::SearchMode(mode));
+            }
             if let Some(string) = TextEdit::new(key.as_str())
                 .top_left_with_margins_on(state.ids.btn_close_search, -2.0, 18.0)
-                .w_h(138.0, 20.0)
+                .w_h(158.0 - SEARCH_MODE_W, 20.0)
                 .font_id(self.fonts.cyri.conrod_id)
                 .font_size(self.fonts.cyri.scale(14))
                 .color(TEXT_COLOR)
