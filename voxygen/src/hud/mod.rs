@@ -3457,6 +3457,9 @@ impl Hud {
                     crafting::Event::SearchRecipe(search_key) => {
                         self.show.search_crafting_recipe(search_key);
                     },
+                    crafting::Event::SearchMode(mode) => {
+                        self.show.crafting_fields.search_mode = mode;
+                    },
                     crafting::Event::ClearRecipeInputs => {
                         self.show.crafting_fields.recipe_inputs.clear();
                     },

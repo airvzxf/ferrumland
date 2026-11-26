@@ -3,7 +3,7 @@ use super::{
     get_quality_col,
     img_ids::{Imgs, ImgsRot},
     item_imgs::{ItemImgs, animate_by_pulse},
-    slots::{CraftSlot, CraftSlotInfo, SlotManager},
+    slots::{CraftSlot, CraftSlotInfo, SlotKind, SlotManager},
     util,
 };
 use crate::{
@@ -36,6 +36,7 @@ use common::{
 };
 use conrod_core::{
     Color, Colorable, Labelable, Positionable, Sizeable, Widget, WidgetCommon, color, image,
+    input::state::mouse,
     position::{Dimension, Place},
     widget::{self, Button, Image, Line, Rectangle, Scrollbar, Text, TextEdit},
     widget_ids,
@@ -48,6 +49,8 @@ use strum::{EnumIter, IntoEnumIterator};
 use tracing::{error, warn};
 use vek::{approx::AbsDiffEq, *};
 
+mod search;
+pub use search::SearchMode;
 mod selection;
 mod station;
 
@@ -126,6 +129,8 @@ pub enum Event {
     Close,
     Focus(widget::Id),
     SearchRecipe(Option<String>),
+    /// What the search matches (#20).
+    SearchMode(SearchMode),
     ShowAllRecipes(bool),
     ClearRecipeInputs,
     RepairItem {
@@ -137,6 +142,9 @@ pub enum Event {
 pub struct CraftingShow {
     pub crafting_tab: CraftingTab,
     pub crafting_search_key: Option<String>,
+    /// What the search matches; back to the result when the search closes
+    /// (#20).
+    pub search_mode: SearchMode,
     pub craft_sprite: Option<(VolumePos, SpriteKind)>,
     pub salvage: bool,
     pub initialize_repair: bool,
@@ -155,6 +163,7 @@ impl Default for CraftingShow {
         Self {
             crafting_tab: CraftingTab::All,
             crafting_search_key: None,
+            search_mode: SearchMode::Result,
             craft_sprite: None,
             salvage: false,
             initialize_repair: false,
@@ -334,21 +343,6 @@ pub struct State {
     scroll_pad_frames: u8,
     /// Station of the last frame, to notice a walk to another one.
     last_station: Option<SpriteKind>,
-}
-
-enum SearchFilter {
-    None,
-    Input,
-    Nonexistent,
-}
-
-impl SearchFilter {
-    fn parse_from_str(string: &str) -> Self {
-        match string {
-            "input" => Self::Input,
-            _ => Self::Nonexistent,
-        }
-    }
 }
 
 impl Widget for Crafting<'_> {
@@ -589,28 +583,34 @@ impl Widget for Crafting<'_> {
                 .set(state.ids.category_imgs[i], ui);
         }
 
-        // TODO: Consider UX for filtering searches, maybe a checkbox or a dropdown if
-        // more filters gets added
-        let mut _lower_case_search = String::new();
-        let (search_filter, search_keys) = {
-            if let Some(key) = &self.show.crafting_fields.crafting_search_key {
-                _lower_case_search = key.as_str().to_lowercase();
-                _lower_case_search
-                    .split_once(':')
-                    .map(|(filter, key)| {
-                        (
-                            SearchFilter::parse_from_str(filter),
-                            key.split_whitespace().collect(),
-                        )
-                    })
-                    .unwrap_or((
-                        SearchFilter::None,
-                        _lower_case_search.split_whitespace().collect(),
-                    ))
-            } else {
-                (SearchFilter::None, vec![])
-            }
-        };
+        // Search a dropped inventory item: the recipes that use it (#19)
+        let input = &ui.global_input().current;
+        if let Some(SlotKind::Inventory(dragged)) = self.slot_manager.dragging()
+            && search::drop_searches(
+                dragged.ours,
+                matches!(input.mouse.buttons.left(), mouse::ButtonPosition::Up),
+                ui.rect_of(state.ids.window)
+                    .is_some_and(|r| r.is_over(input.mouse.xy)),
+                self.slot_manager.mouse_over_slot.is_some(),
+            )
+            && let Slot::Inventory(inv_slot) = dragged.slot
+            && let Some(item) = self.inventory.get(inv_slot)
+        {
+            let (name, _) = util::item_text(item, self.localized_strings, self.item_i18n);
+            let (key, mode) = search::dropped(&name);
+            events.push(Event::SearchRecipe(Some(key)));
+            events.push(Event::SearchMode(mode));
+        }
+
+        let lower_case_search = self
+            .show
+            .crafting_fields
+            .crafting_search_key
+            .as_deref()
+            .unwrap_or_default()
+            .to_lowercase();
+        let query = search::parse(&lower_case_search, self.show.crafting_fields.search_mode);
+        let search_keys = &query.words;
 
         let make_pseudo_recipe = |craft_sprite| Recipe {
             output: (
@@ -751,11 +751,12 @@ impl Widget for Crafting<'_> {
             )
         };
         let mut ordered_recipes: Vec<_> = recipe_source
-            .filter(|((_, recipe), _)| match search_filter {
-                SearchFilter::None => {
+            .filter(|((_, recipe), _)| match query.mode {
+                _ if query.unknown_filter => false,
+                SearchMode::Result => {
                     search(&recipe.output.0)
                 },
-                SearchFilter::Input => recipe.inputs().any(|(input, _, _)| {
+                SearchMode::Ingredient => recipe.inputs().any(|(input, _, _)| {
                     let search_tag = |name: &str| {
                         search_keys
                             .iter()
@@ -770,7 +771,6 @@ impl Widget for Crafting<'_> {
                         },
                     }
                 }),
-                SearchFilter::Nonexistent => false,
             })
             .map(|((name, recipe), known)| {
                 let has_materials = self.client.available_recipes().get(name.as_str()).is_some();
@@ -791,8 +791,9 @@ impl Widget for Crafting<'_> {
                     .filter(|(_, (_, _, tab))| *sel_crafting_tab == CraftingTab::All || sel_crafting_tab == tab)
                     // Filter by search filter
                     .filter(|(_, (_, output_name, _))| {
-                        match search_filter {
-                            SearchFilter::None => {
+                        match query.mode {
+                            _ if query.unknown_filter => false,
+                            SearchMode::Result => {
                                 let output_name = output_name.to_lowercase();
                                 search_keys
                                     .iter()
@@ -800,8 +801,7 @@ impl Widget for Crafting<'_> {
                             },
                             // TODO: Get input filtering to work here, probably requires
                             // checking component recipe book?
-                            SearchFilter::Input => false,
-                            SearchFilter::Nonexistent => false,
+                            SearchMode::Ingredient => false,
                         }
                     })
                     .map(|(recipe_name, (recipe, _, _))| {
@@ -2392,6 +2392,7 @@ impl Widget for Crafting<'_> {
                 .was_clicked()
             {
                 events.push(Event::SearchRecipe(None));
+                events.push(Event::SearchMode(SearchMode::Result));
             }
             Rectangle::fill([162.0, 20.0])
                 .top_left_with_margins_on(state.ids.btn_close_search, -2.0, 16.0)
