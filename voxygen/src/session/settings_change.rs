@@ -159,6 +159,7 @@ pub enum Interface {
     ToggleHotkeyHints(bool),
     ToggleQuestTracker(bool),
     QuestTrackerRows(u32),
+    ToggleGliderHint(bool),
 
     CrosshairTransp(f32),
     CrosshairType(CrosshairType),
@@ -745,6 +746,9 @@ impl SettingsChange {
                     },
                     Interface::QuestTrackerRows(rows) => {
                         settings.interface.quest_tracker_rows = rows;
+                    },
+                    Interface::ToggleGliderHint(show) => {
+                        settings.interface.glider_hint = show;
                     },
                     Interface::ToggleTips(loading_tips) => {
                         settings.interface.loading_tips = loading_tips;

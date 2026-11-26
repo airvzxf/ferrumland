@@ -7,6 +7,7 @@ mod chat;
 mod crafting;
 mod diary;
 mod esc_menu;
+mod glider_hint;
 mod group;
 mod hotbar;
 mod inventory_view;
@@ -254,6 +255,7 @@ widget_ids! {
     struct Ids {
         // Crosshair
         crosshair_inner,
+        glider_hint,
         crosshair_outer,
         crosshair_charge,
 
@@ -1711,6 +1713,28 @@ impl Hud {
                         self.crosshair_opacity * global_state.settings.interface.crosshair_opacity,
                     )))
                     .set(self.ids.crosshair_charge, ui_widgets);
+                }
+
+                // Arrows to keep the glider level (#39)
+                if global_state.settings.interface.glider_hint
+                    && let Some(hint) = char_states
+                        .get(me)
+                        .and_then(|cs| {
+                            glider_hint::angle_of_attack(
+                                cs,
+                                ecs.read_storage::<comp::PhysicsState>()
+                                    .get(me)
+                                    .and_then(|p| p.in_fluid),
+                                ecs.read_storage::<comp::Vel>().get(me).copied(),
+                            )
+                        })
+                        .and_then(glider_hint::hint)
+                {
+                    glider_hint::GliderHint::new(hint, &self.fonts, i18n, self.pulse)
+                        .wh_of(ui_widgets.window)
+                        .middle_of(ui_widgets.window)
+                        .graphics_for(ui_widgets.window)
+                        .set(self.ids.glider_hint, ui_widgets);
                 }
             }
 
