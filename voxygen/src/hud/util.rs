@@ -430,7 +430,7 @@ fn armor_kind<'a>(armor: &Armor, i18n: &'a Localization) -> Cow<'a, str> {
 }
 
 // Tool
-fn tool_kind<'a>(tool: &Tool, i18n: &'a Localization) -> Cow<'a, str> {
+pub fn tool_kind<'a>(tool: &Tool, i18n: &'a Localization) -> Cow<'a, str> {
     match tool.kind {
         ToolKind::Sword => i18n.get_msg("common-weapons-sword"),
         ToolKind::Axe => i18n.get_msg("common-weapons-axe"),

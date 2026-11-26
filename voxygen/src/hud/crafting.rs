@@ -50,6 +50,7 @@ use tracing::{error, warn};
 use vek::{approx::AbsDiffEq, *};
 
 mod search;
+mod sections;
 pub use search::SearchMode;
 mod selection;
 mod station;
@@ -80,6 +81,8 @@ widget_ids! {
         btn_craft,
         btn_craft_all,
         recipe_list_btns[],
+        section_headers[],
+        section_labels[],
         recipe_list_labels[],
         recipe_list_quality_indicators[],
         recipe_list_materials_indicators[],
@@ -111,6 +114,9 @@ widget_ids! {
         btn_search_mode,
     }
 }
+
+/// Colour of the recipe list's section headers (#16).
+const SECTION_COLOR: Color = Color::Rgba(1.0, 0.82, 0.27, 1.0);
 
 /// Width of the result / ingredient toggle in the search box (#20).
 const SEARCH_MODE_W: f64 = 68.0;
@@ -347,6 +353,8 @@ pub struct State {
     scroll_pad_frames: u8,
     /// Station of the last frame, to notice a walk to another one.
     last_station: Option<SpriteKind>,
+    /// Sections of the recipe list folded under their header (#16).
+    collapsed_sections: HashSet<sections::Section>,
 }
 
 impl Widget for Crafting<'_> {
@@ -361,6 +369,7 @@ impl Widget for Crafting<'_> {
             pending_tab: None,
             scroll_pad_frames: 0,
             last_station: None,
+            collapsed_sections: HashSet::new(),
         }
     }
 
@@ -886,11 +895,41 @@ impl Widget for Crafting<'_> {
             });
         }
         let tab = self.show.crafting_fields.crafting_tab;
+        // Sub-sections by item type, except in the All tab (#16)
+        let rows = sections::rows(
+            ordered_recipes
+                .into_iter()
+                .filter(|(_, recipe, _, _, _)| tab.satisfies(recipe))
+                .map(|row| {
+                    let kind = row.1.output.0.kind();
+                    let section = if pseudo_entries.contains_key(row.0) {
+                        sections::Section::ModularWeapon
+                    } else {
+                        sections::section_of(&kind)
+                    };
+                    let label = sections::label(&kind, section, self.localized_strings);
+                    (section, label, row)
+                })
+                .collect(),
+            &state.collapsed_sections,
+            tab == CraftingTab::All,
+        );
+        let headers = rows
+            .iter()
+            .filter(|row| matches!(row, sections::Row::Header { .. }))
+            .count();
+        if state.ids.section_headers.len() < headers {
+            state.update(|state| {
+                let generator = &mut ui.widget_id_generator();
+                state.ids.section_headers.resize(headers, generator);
+                state.ids.section_labels.resize(headers, generator);
+            });
+        }
         if !tab.is_adhoc() && !repair_init {
-            let first = ordered_recipes
-                .iter()
-                .find(|(_, recipe, _, _, _)| tab.satisfies(recipe))
-                .map(|(name, _, _, _, _)| name.as_str());
+            let first = rows.iter().find_map(|row| match row {
+                sections::Row::Item((name, ..)) => Some(name.as_str()),
+                sections::Row::Header { .. } => None,
+            });
             let selected =
                 selection::keep_or_first(state.selected_recipe.as_deref(), reset_view, first);
             if selected != state.selected_recipe {
@@ -910,22 +949,56 @@ impl Widget for Crafting<'_> {
             ui.scroll_widget(state.ids.align_rec, [0.0, -f64::MAX]);
             state.update(|s| s.scroll_pad_frames -= 1);
         }
-        for (i, (name, recipe, is_craftable, _, knows_recipe)) in ordered_recipes
-            .into_iter()
-            .filter(|(_, recipe, _, _, _)| self.show.crafting_fields.crafting_tab.satisfies(recipe))
-            .enumerate()
-        {
+        let mut prev: Option<widget::Id> = None;
+        let (mut i, mut h) = (0, 0);
+        for row in rows {
+            let (name, recipe, is_craftable, _, knows_recipe) = match row {
+                sections::Row::Header {
+                    section,
+                    label,
+                    count,
+                    open,
+                } => {
+                    let header = Button::image(self.imgs.nothing)
+                        .w_h(171.0, 18.0)
+                        .hover_image(self.imgs.selection_hover)
+                        .press_image(self.imgs.selection_press);
+                    let header = match prev {
+                        None => header.top_left_with_margins_on(state.ids.align_rec, 2.0, 7.0),
+                        Some(prev) => header.down_from(prev, 5.0),
+                    };
+                    if header.set(state.ids.section_headers[h], ui).was_clicked() {
+                        state.update(|s| sections::toggle(&mut s.collapsed_sections, section));
+                        if open {
+                            // The list gets shorter: back to the top first, or
+                            // conrod keeps an offset past its end
+                            state.update(|s| s.scroll_pad_frames = 2);
+                        }
+                    }
+                    Text::new(&format!(
+                        "{} {label} ({count})",
+                        if open { "-" } else { "+" }
+                    ))
+                    .mid_left_with_margin_on(state.ids.section_headers[h], 4.0)
+                    .font_size(self.fonts.cyri.scale(12))
+                    .font_id(self.fonts.cyri.conrod_id)
+                    .color(SECTION_COLOR)
+                    .graphics_for(state.ids.section_headers[h])
+                    .set(state.ids.section_labels[h], ui);
+                    prev = Some(state.ids.section_headers[h]);
+                    h += 1;
+                    continue;
+                },
+                sections::Row::Item(item) => item,
+            };
             let button = Button::image(if state.selected_recipe.as_ref() == Some(name) {
                 self.imgs.selection
             } else {
                 self.imgs.nothing
             })
-            .and(|button| {
-                if i == 0 {
-                    button.top_left_with_margins_on(state.ids.align_rec, 2.0, 7.0)
-                } else {
-                    button.down_from(state.ids.recipe_list_btns[i - 1], 5.0)
-                }
+            .and(|button| match prev {
+                None => button.top_left_with_margins_on(state.ids.align_rec, 2.0, 7.0),
+                Some(prev) => button.down_from(prev, 5.0),
             })
             .w(171.0)
             .hover_image(self.imgs.selection_hover)
@@ -1050,6 +1123,8 @@ impl Widget for Crafting<'_> {
                     .set(state.ids.recipe_list_materials_indicators[i], ui);
                 }
             }
+            prev = Some(state.ids.recipe_list_btns[i]);
+            i += 1;
         }
 
         // Deselect recipe if current tab is an adhoc tab, elsewhere if recipe selected
