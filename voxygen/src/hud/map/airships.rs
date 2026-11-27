@@ -26,6 +26,22 @@ pub const ROUTE_COLORS: [[f32; 3]; 8] = [
 
 pub fn route_color(route: usize) -> [f32; 3] { ROUTE_COLORS[route % ROUTE_COLORS.len()] }
 
+/// A docked airship has no arrival time to show.
+#[derive(Debug, PartialEq, Eq)]
+pub enum Label {
+    Docked,
+    /// Minutes until it docks, at least 1.
+    Minutes(u32),
+}
+
+pub fn label(docked: bool, eta_secs: Option<u32>) -> Option<Label> {
+    if docked {
+        Some(Label::Docked)
+    } else {
+        eta_secs.map(|secs| Label::Minutes(secs.div_ceil(60).max(1)))
+    }
+}
+
 /// The part of `a`-`b` inside the rectangle of half size `half` centred on
 /// the origin, as the fractions of the segment where it enters and leaves.
 fn clip(a: Vec2<f32>, b: Vec2<f32>, half: Vec2<f32>) -> Option<(f32, f32)> {

@@ -63,6 +63,20 @@ fn routes_get_different_colours() {
 }
 
 #[test]
+fn the_label_rounds_up_to_whole_minutes() {
+    assert_eq!(label(false, Some(61)), Some(Label::Minutes(2)));
+    assert_eq!(label(false, Some(120)), Some(Label::Minutes(2)));
+    assert_eq!(label(false, Some(5)), Some(Label::Minutes(1)));
+    assert_eq!(label(false, Some(0)), Some(Label::Minutes(1)));
+}
+
+#[test]
+fn a_docked_airship_says_so_and_an_unknown_one_says_nothing() {
+    assert_eq!(label(true, None), Some(Label::Docked));
+    assert_eq!(label(false, None), None);
+}
+
+#[test]
 fn a_dock_takes_the_name_of_the_closest_town() {
     let town = |x: f32, name: &str| {
         Marker::at(v(x, 0.0))

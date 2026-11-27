@@ -13,3 +13,12 @@ hud-map-quest_giver = Ofrece misiones
 hud-map-airships = Dirigibles
 hud-map-airship = Dirigible
 hud-map-airship-to = Rumbo a { $town }
+
+# Cuándo atraca cada dirigible y en qué rampa (#6).
+hud-map-airship-eta = { $minutes } min
+hud-map-airship-docked = En el muelle
+hud-map-airship-ramp = Rampa: { $ramp }
+hud-map-ramp-north = Norte
+hud-map-ramp-east = Este
+hud-map-ramp-south = Sur
+hud-map-ramp-west = Oeste

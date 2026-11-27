@@ -13,3 +13,12 @@ hud-map-quest_giver = Offers quests
 hud-map-airships = Airships
 hud-map-airship = Airship
 hud-map-airship-to = Bound for { $town }
+
+# When each airship docks and at which ramp (#6).
+hud-map-airship-eta = { $minutes } min
+hud-map-airship-docked = At the dock
+hud-map-airship-ramp = Ramp: { $ramp }
+hud-map-ramp-north = North
+hud-map-ramp-east = East
+hud-map-ramp-south = South
+hud-map-ramp-west = West

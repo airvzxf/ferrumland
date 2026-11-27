@@ -17,6 +17,7 @@ use common::{
     comp,
     comp::group::Role,
     map::{Marker, MarkerFlags, MarkerKind},
+    map_airships::DockRamp,
     terrain::{CoordinateConversions, TerrainChunkSize},
     trade::Good,
     vol::RectVolSize,
@@ -100,6 +101,8 @@ widget_ids! {
         show_airships_text,
         airship_legs[],
         airship_icons[],
+        airship_etas[],
+        airship_eta_bgs[],
         show_voxel_map_img,
         show_voxel_map_box,
         show_voxel_map_text,
@@ -1464,10 +1467,13 @@ impl Widget for Map<'_> {
         if show_airships {
             let airship_map = self.client.airships();
             if state.ids.airship_icons.len() < airship_map.ships.len() {
+                let n = airship_map.ships.len();
                 state.update(|s| {
+                    s.ids.airship_icons.resize(n, &mut ui.widget_id_generator());
+                    s.ids.airship_etas.resize(n, &mut ui.widget_id_generator());
                     s.ids
-                        .airship_icons
-                        .resize(airship_map.ships.len(), &mut ui.widget_id_generator())
+                        .airship_eta_bgs
+                        .resize(n, &mut ui.widget_id_generator());
                 });
             }
             let rside = quest_log::marker_size(zoom);
@@ -1483,6 +1489,21 @@ impl Widget for Map<'_> {
                     .and_then(|dock| airships::dock_town(*dock, self.client.markers()))
                     .and_then(|town| town.label.as_ref())
                     .map(|name| i18n.get_content(name));
+                // Arrival time under the icon, ramp in the tooltip (#6)
+                let eta = airships::label(ship.docked, ship.eta_secs).map(|label| match label {
+                    airships::Label::Docked => i18n.get_msg("hud-map-airship-docked"),
+                    airships::Label::Minutes(minutes) => {
+                        i18n.get_msg_ctx("hud-map-airship-eta", &i18n::fluent_args! {
+                            "minutes" => minutes
+                        })
+                    },
+                });
+                let ramp = i18n.get_msg(match ship.ramp {
+                    DockRamp::North => "hud-map-ramp-north",
+                    DockRamp::East => "hud-map-ramp-east",
+                    DockRamp::South => "hud-map-ramp-south",
+                    DockRamp::West => "hud-map-ramp-west",
+                });
                 let desc = town
                     .map(|town| {
                         i18n.get_msg_ctx("hud-map-airship-to", &i18n::fluent_args! {
@@ -1490,7 +1511,16 @@ impl Widget for Map<'_> {
                         })
                         .into_owned()
                     })
-                    .unwrap_or_default();
+                    .into_iter()
+                    .chain(eta.as_ref().map(|eta| eta.to_string()))
+                    .chain(std::iter::once(
+                        i18n.get_msg_ctx("hud-map-airship-ramp", &i18n::fluent_args! {
+                            "ramp" => ramp
+                        })
+                        .into_owned(),
+                    ))
+                    .collect::<Vec<_>>()
+                    .join("\n");
                 let [r, g, b] = airships::route_color(ship.route as usize);
                 Button::image(self.imgs.mmap_airship)
                     .x_y_position_relative_to(
@@ -1515,6 +1545,22 @@ impl Widget for Map<'_> {
                     &mut events,
                     state.ids.map_layers[0],
                 );
+                if let Some(eta) = eta {
+                    Text::new(&eta)
+                        .mid_bottom_with_margin_on(state.ids.airship_icons[i], -13.0)
+                        .font_size(self.fonts.cyri.scale(12))
+                        .font_id(self.fonts.cyri.conrod_id)
+                        .graphics_for(state.ids.map_layers[0])
+                        .color(TEXT_BG.alpha(fade))
+                        .set(state.ids.airship_eta_bgs[i], ui);
+                    Text::new(&eta)
+                        .bottom_left_with_margins_on(state.ids.airship_eta_bgs[i], 1.0, 1.0)
+                        .font_size(self.fonts.cyri.scale(12))
+                        .font_id(self.fonts.cyri.conrod_id)
+                        .graphics_for(state.ids.map_layers[0])
+                        .color(TEXT_COLOR.alpha(fade))
+                        .set(state.ids.airship_etas[i], ui);
+                }
             }
         }
 
