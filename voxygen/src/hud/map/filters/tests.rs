@@ -174,3 +174,33 @@ fn long_names_are_cut() {
     assert_eq!(fit("Brook", 8), "Brook");
     assert_eq!(fit("Gnarling Fortress", 8), "Gnarl...");
 }
+
+#[test]
+fn a_search_keeps_the_matching_places_under_their_branches() {
+    let places = world();
+    let nodes = search_rows(&places, "  GNARL ")
+        .into_iter()
+        .map(|r| (r.depth, r.node, r.open))
+        .collect::<Vec<_>>();
+    assert_eq!(nodes, [
+        (0, Node::Group(Group::Dungeons), None),
+        (1, Node::Kind(GNARLING), None),
+        (2, Node::Site(10), None),
+        (2, Node::Site(11), None),
+    ]);
+}
+
+#[test]
+fn a_search_finds_towns_and_dungeons_alike() {
+    let places = world();
+    let sites = search_rows(&places, "b")
+        .into_iter()
+        .filter_map(|r| match r.node {
+            Node::Site(s) => Some(s),
+            _ => None,
+        })
+        .collect::<Vec<_>>();
+    // Ashby, Brook and Clay Tomb
+    assert_eq!(sites, [1, 2, 20]);
+    assert!(search_rows(&places, "zzz").is_empty());
+}

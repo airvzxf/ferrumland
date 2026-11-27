@@ -196,6 +196,10 @@ pub struct State {
     ids: Ids,
     /// Open branches of the map filter tree (nemesis #7).
     filter_open: HashSet<Node>,
+    /// The search over the towns and dungeons, and the place picked from it,
+    /// shown even if filtered out (#8).
+    filter_query: String,
+    focus_site: Option<SiteId>,
     /// Where the left button went down on a quest icon.
     quest_press: Option<[f64; 2]>,
 }
@@ -268,6 +272,8 @@ impl Widget for Map<'_> {
             ids: Ids::new(id_gen),
             quest_press: None,
             filter_open: HashSet::new(),
+            filter_query: String::new(),
+            focus_site: None,
         }
     }
 
@@ -1084,6 +1090,7 @@ impl Widget for Map<'_> {
             &places,
             &filters,
             &state.filter_open,
+            &state.filter_query,
         )
         .w_h(150.0, 390.0)
         .top_left_with_margins_on(state.ids.map_settings_align, 395.0, 0.0)
@@ -1093,6 +1100,22 @@ impl Widget for Map<'_> {
                 filters_panel::Event::Toggle(node) => events.push(filter_toggle(node, &places)),
                 filters_panel::Event::Open(node) => {
                     state.update(|s| filters_panel::flip_open(&mut s.filter_open, node))
+                },
+                filters_panel::Event::Search(query) => state.update(|s| {
+                    // Clearing the search gives the filters back
+                    if query.trim().is_empty() {
+                        s.focus_site = None;
+                    }
+                    s.filter_query = query;
+                }),
+                filters_panel::Event::Focus(site) => {
+                    if let Some(marker) = self.client.markers().find(|m| m.site == Some(site)) {
+                        events.push(Event::MapDrag(quest_log::drag_to_center(
+                            player_pos.xy(),
+                            marker.wpos.as_(),
+                        )));
+                    }
+                    state.update(|s| s.focus_site = Some(site));
                 },
             }
         }
@@ -1257,6 +1280,7 @@ impl Widget for Map<'_> {
             }
         }
 
+        let focus_site = state.focus_site;
         for (i, &(marker, quest)) in markers.iter().enumerate() {
             let quest_icon = quest.map(|(icon, _)| icon);
             let quest_img = quest_icon.map(|icon| self.quest.img(icon, self.imgs));
@@ -1425,7 +1449,10 @@ impl Widget for Map<'_> {
                 | MarkerKind::Myrmidon
                 | MarkerKind::Terracotta
                 | MarkerKind::Adlet
-                | MarkerKind::VampireCastle => filters.marker(marker).unwrap_or(true),
+                | MarkerKind::VampireCastle => {
+                    filters.marker(marker).unwrap_or(true)
+                        || (marker.site.is_some() && marker.site == focus_site)
+                },
                 MarkerKind::Castle => show_castles,
                 MarkerKind::Cave => show_caves,
                 MarkerKind::Tree => show_trees,
@@ -1504,7 +1531,9 @@ impl Widget for Map<'_> {
                         dif_img.set(state.ids.site_difs[i], ui)
                     },
                     MarkerKind::Town => {
-                        if filters.marker(marker).unwrap_or(true) {
+                        if filters.marker(marker).unwrap_or(true)
+                            || (marker.site.is_some() && marker.site == focus_site)
+                        {
                             dif_img.set(state.ids.site_difs[i], ui)
                         }
                     },
@@ -1517,12 +1546,16 @@ impl Widget for Map<'_> {
                     | MarkerKind::Terracotta
                     | MarkerKind::Adlet
                     | MarkerKind::VampireCastle => {
-                        if filters.marker(marker).unwrap_or(true) {
+                        if filters.marker(marker).unwrap_or(true)
+                            || (marker.site.is_some() && marker.site == focus_site)
+                        {
                             dif_img.set(state.ids.site_difs[i], ui)
                         }
                     },
                     MarkerKind::DwarvenMine => {
-                        if filters.marker(marker).unwrap_or(true) {
+                        if filters.marker(marker).unwrap_or(true)
+                            || (marker.site.is_some() && marker.site == focus_site)
+                        {
                             dif_img.set(state.ids.site_difs[i], ui)
                         }
                     },

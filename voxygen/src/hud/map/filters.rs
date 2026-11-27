@@ -291,6 +291,46 @@ pub fn rows(places: &[Place], open: &HashSet<Node>) -> Vec<Row> {
     rows
 }
 
+/// The lines of the panel while searching (#8): the places whose name holds
+/// `query`, under their group and dungeon type. Nothing folds.
+pub fn search_rows(places: &[Place], query: &str) -> Vec<Row> {
+    let query = query.trim().to_lowercase();
+    let found = places
+        .iter()
+        .filter(|p| p.name.to_lowercase().contains(&query))
+        .collect::<Vec<_>>();
+    let row = |depth, node| Row {
+        depth,
+        node,
+        open: None,
+    };
+    let mut rows = Vec::new();
+    let towns = found
+        .iter()
+        .filter(|p| p.kind.is_none())
+        .collect::<Vec<_>>();
+    if !towns.is_empty() {
+        rows.push(row(0, Node::Group(Group::Towns)));
+        rows.extend(towns.iter().map(|p| row(1, Node::Site(p.site))));
+    }
+    let dungeons = found
+        .iter()
+        .filter(|p| p.kind.is_some())
+        .collect::<Vec<_>>();
+    if !dungeons.is_empty() {
+        rows.push(row(0, Node::Group(Group::Dungeons)));
+        for kind in 0..DUNGEON_KINDS.len() {
+            let of_kind = dungeons.iter().filter(|p| p.kind == Some(kind));
+            let mut of_kind = of_kind.peekable();
+            if of_kind.peek().is_some() {
+                rows.push(row(1, Node::Kind(kind)));
+                rows.extend(of_kind.map(|p| row(2, Node::Site(p.site))));
+            }
+        }
+    }
+    rows
+}
+
 /// Cuts a name to `max` characters, ending in "..." when cut.
 pub fn fit(name: &str, max: usize) -> String {
     if name.chars().count() <= max {

@@ -25,3 +25,6 @@ hud-map-ramp-west = West
 
 # Dungeon type in the map filter tree, with its level (#7).
 hud-map-filter-kind = Lv { $level } { $kind }
+
+# Search over the towns and dungeons of the map (#8).
+hud-map-search = Search places

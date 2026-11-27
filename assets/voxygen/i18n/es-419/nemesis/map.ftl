@@ -25,3 +25,6 @@ hud-map-ramp-west = Oeste
 
 # Tipo de mazmorra en el árbol de filtros del mapa, con su nivel (#7).
 hud-map-filter-kind = Nv { $level } { $kind }
+
+# Buscador de pueblos y mazmorras del mapa (#8).
+hud-map-search = Buscar lugares

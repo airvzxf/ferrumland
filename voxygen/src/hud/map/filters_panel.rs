@@ -1,14 +1,14 @@
 //! The panel under the map filters with the open branches of the tree
 //! (nemesis #7).
 
-use super::filters::{self, Check, DUNGEON_KINDS, Filters, Group, Node, Place};
+use super::filters::{self, Check, DUNGEON_KINDS, Filters, Group, Node, Place, SiteId};
 use crate::{
-    hud::{TEXT_COLOR, img_ids::Imgs},
+    hud::{TEXT_COLOR, TEXT_GRAY_COLOR, img_ids::Imgs},
     ui::fonts::Fonts,
 };
 use conrod_core::{
     Color, Colorable, Labelable, Positionable, Sizeable, Widget, WidgetCommon, color,
-    widget::{self, Button, Rectangle, Scrollbar, Text},
+    widget::{self, Button, Rectangle, Scrollbar, Text, TextEdit},
     widget_ids,
 };
 use i18n::Localization;
@@ -16,6 +16,10 @@ use std::collections::HashSet;
 
 widget_ids! {
     pub struct Ids {
+        search_bg,
+        search_hint,
+        search,
+        search_clear,
         bg,
         scrollbar,
         bottom_pad,
@@ -33,9 +37,16 @@ pub enum Event {
     Toggle(Node),
     /// Open or close a branch.
     Open(Node),
+    Search(String),
+    /// Centre the map on a place and show it, even if it is filtered out
+    /// (#8).
+    Focus(SiteId),
 }
 
 const ROW_H: f64 = 20.0;
+const SEARCH_H: f64 = 22.0;
+/// `TextEdit` draws from its top edge: one line high keeps it centred.
+const SEARCH_LINE_H: f64 = 16.0;
 
 /// A box whose children differ is ticked but dimmed.
 pub fn check_color(check: Check) -> Color {
@@ -67,6 +78,7 @@ pub struct FiltersPanel<'a> {
     places: &'a [Place],
     filters: &'a Filters,
     open: &'a HashSet<Node>,
+    query: &'a str,
     #[conrod(common_builder)]
     common: widget::CommonBuilder,
 }
@@ -79,6 +91,7 @@ impl<'a> FiltersPanel<'a> {
         places: &'a [Place],
         filters: &'a Filters,
         open: &'a HashSet<Node>,
+        query: &'a str,
     ) -> Self {
         Self {
             imgs,
@@ -87,6 +100,7 @@ impl<'a> FiltersPanel<'a> {
             places,
             filters,
             open,
+            query,
             common: widget::CommonBuilder::default(),
         }
     }
@@ -136,10 +150,50 @@ impl Widget for FiltersPanel<'_> {
             ..
         } = args;
         let mut events = Vec::new();
-        let rows = filters::rows(self.places, self.open);
+        let searching = !self.query.trim().is_empty();
+        let rows = if searching {
+            filters::search_rows(self.places, self.query)
+        } else {
+            filters::rows(self.places, self.open)
+        };
 
-        Rectangle::fill_with([rect.w(), rect.h()], color::TRANSPARENT)
+        // Search over the towns and dungeons (#8)
+        Rectangle::fill([rect.w(), SEARCH_H])
+            .hsla(0.0, 0.0, 0.0, 0.5)
             .top_left_of(id)
+            .set(state.ids.search_bg, ui);
+        if self.query.is_empty() {
+            Text::new(&self.i18n.get_msg("hud-map-search"))
+                .mid_left_with_margin_on(state.ids.search_bg, 5.0)
+                .font_id(self.fonts.cyri.conrod_id)
+                .font_size(self.fonts.cyri.scale(12))
+                .color(TEXT_GRAY_COLOR)
+                .graphics_for(state.ids.search)
+                .set(state.ids.search_hint, ui);
+        }
+        if let Some(text) = TextEdit::new(self.query)
+            .w_h(rect.w() - 24.0, SEARCH_LINE_H)
+            .mid_left_with_margin_on(state.ids.search_bg, 5.0)
+            .font_id(self.fonts.cyri.conrod_id)
+            .font_size(self.fonts.cyri.scale(12))
+            .color(TEXT_COLOR)
+            .set(state.ids.search, ui)
+        {
+            events.push(Event::Search(text.replace('\n', "")));
+        }
+        if !self.query.is_empty()
+            && Button::image(self.imgs.close_btn)
+                .hover_image(self.imgs.close_btn_hover)
+                .w_h(12.0, 12.0)
+                .mid_right_with_margin_on(state.ids.search_bg, 4.0)
+                .set(state.ids.search_clear, ui)
+                .was_clicked()
+        {
+            events.push(Event::Search(String::new()));
+        }
+
+        Rectangle::fill_with([rect.w(), rect.h() - SEARCH_H - 4.0], color::TRANSPARENT)
+            .top_left_with_margins_on(id, SEARCH_H + 4.0, 0.0)
             .scroll_kids_vertically()
             .set(state.ids.bg, ui);
         Scrollbar::y_axis(state.ids.bg)
@@ -200,13 +254,29 @@ impl Widget for FiltersPanel<'_> {
             }
             x += BOX_W + 4.0;
             let chars = ((rect.w() - x - RIGHT) / CHAR_W).max(4.0) as usize;
-            Text::new(&filters::fit(&self.name(row.node), chars))
+            let label = filters::fit(&self.name(row.node), chars);
+            let name = Text::new(&label)
                 .top_left_with_margins_on(state.ids.bg, y + 3.0, x)
                 .font_id(self.fonts.cyri.conrod_id)
                 .font_size(self.fonts.cyri.scale(12))
-                .color(TEXT_COLOR)
-                .graphics_for(state.ids.boxes[i])
-                .set(state.ids.names[i], ui);
+                .color(TEXT_COLOR);
+            // A place's name centres the map on it (#8); other names tick
+            // their box.
+            if let Node::Site(site) = row.node {
+                name.set(state.ids.names[i], ui);
+                if ui
+                    .widget_input(state.ids.names[i])
+                    .clicks()
+                    .left()
+                    .next()
+                    .is_some()
+                {
+                    events.push(Event::Focus(site));
+                }
+            } else {
+                name.graphics_for(state.ids.boxes[i])
+                    .set(state.ids.names[i], ui);
+            }
         }
         // Space under the last row, so it is not hidden under the edge.
         Rectangle::fill_with([1.0, ROW_H], color::TRANSPARENT)
