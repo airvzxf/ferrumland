@@ -48,12 +48,11 @@ fn missing_matches_the_rule_the_merchant_accepts_with() {
 
 #[test]
 fn a_favour_bigger_than_the_merchants_coins_is_capped() {
-    assert_eq!(coin_cap(Line::Favor(2000), 1538, 1.0), Some(1538));
-    assert_eq!(coin_cap(Line::Favor(800), 1538, 1.0), None);
-    // Coins worth 2 each: 1538 coins cover 3076
-    assert_eq!(coin_cap(Line::Favor(2000), 1538, 2.0), None);
-    assert_eq!(coin_cap(Line::Short(50), 0, 1.0), None);
-    assert_eq!(coin_cap(Line::Even, 0, 1.0), None);
+    assert_eq!(coin_cap(Line::Favor(2000), 1538), Some(1538));
+    assert_eq!(coin_cap(Line::Favor(800), 1538), None);
+    assert_eq!(coin_cap(Line::Favor(1538), 1538), None);
+    assert_eq!(coin_cap(Line::Short(50), 0), None);
+    assert_eq!(coin_cap(Line::Even, 0), None);
 }
 
 fn coins(amount: u32) -> ReducedInventoryItem {
@@ -65,11 +64,13 @@ fn coins(amount: u32) -> ReducedInventoryItem {
 
 fn slot(i: u16) -> InvSlotId { InvSlotId::new(0, i) }
 
-fn prices() -> SitePrices {
+fn prices_with_coin_at(value: f32) -> SitePrices {
     SitePrices {
-        values: [(Good::Coin, 1.0)].into_iter().collect(),
+        values: [(Good::Coin, value)].into_iter().collect(),
     }
 }
+
+fn prices() -> SitePrices { prices_with_coin_at(1.0) }
 
 #[test]
 fn the_coins_left_are_those_not_in_the_offer() {
@@ -131,4 +132,29 @@ fn selling_past_the_merchants_coins_says_how_many_it_has() {
     assert_eq!(shown.line, Line::Favor(2000));
     assert_eq!(shown.coins, Some(1500));
     assert_eq!(summary(None, &offers, &inventories, 1), None);
+}
+
+#[test]
+fn the_balance_is_in_coins_like_the_tooltips() {
+    // Each coin is worth 2 here: 300 coins are worth 600
+    let prices = prices_with_coin_at(2.0);
+    assert_eq!(coin_value(&prices), 2.0);
+    let offers = [[(slot(0), 300)].into_iter().collect(), HashMap::new()];
+    let inventories = [
+        Some(ReducedInventory {
+            inventory: [(slot(0), coins(500))].into_iter().collect(),
+        }),
+        Some(ReducedInventory {
+            inventory: [(slot(0), coins(200))].into_iter().collect(),
+        }),
+    ];
+    assert_eq!(
+        values(Some(&prices), &offers, &inventories, 0),
+        Some(v(600.0, 0.0))
+    );
+    let shown = summary(Some(&prices), &offers, &inventories, 0).unwrap();
+    assert_eq!(shown.values, v(300.0, 0.0));
+    assert_eq!(shown.line, Line::Favor(300));
+    // 300 coins in my favour, 200 left to the merchant
+    assert_eq!(shown.coins, Some(200));
 }

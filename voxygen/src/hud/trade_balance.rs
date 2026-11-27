@@ -1,5 +1,6 @@
 //! The running balance of a trade with a merchant (nemesis #49): the value
-//! of each offer and how much is missing or left over on the player's side.
+//! of each offer and how much is missing or left over on the player's side,
+//! in coins like the item tooltips.
 //!
 //! The merchant accepts when the player's offer, with the sell discount, is
 //! worth at least its own (`server/src/sys/agent/behavior_tree/
@@ -87,25 +88,27 @@ pub fn coins_left(inventory: &ReducedInventory, offer: &HashMap<InvSlotId, u32>)
         .sum()
 }
 
-/// What one coin is worth at these prices.
+/// What one coin is worth at these prices, 1 when they have no coin price.
 pub fn coin_value(prices: &SitePrices) -> f32 {
     // As `SitePrices::balance` prices any item
-    TradePricing::get_materials(&ItemDefinitionIdOwned::Simple(COIN_ITEM.into()).as_ref()).map_or(
-        0.0,
-        |materials| {
-            materials
-                .iter()
-                .map(|(amount, good)| prices.values.get(good).copied().unwrap_or_default() * amount)
-                .sum()
-        },
-    )
+    let value =
+        TradePricing::get_materials(&ItemDefinitionIdOwned::Simple(COIN_ITEM.into()).as_ref())
+            .map_or(0.0, |materials| {
+                materials
+                    .iter()
+                    .map(|(amount, good)| {
+                        prices.values.get(good).copied().unwrap_or_default() * amount
+                    })
+                    .sum()
+            });
+    if value > 0.0 { value } else { 1.0 }
 }
 
-/// `Some(coins)` when the value in the player's favour is more than the
-/// `coins` the merchant has left, each worth `coin_value`.
-pub fn coin_cap(line: Line, coins: u32, coin_value: f32) -> Option<u32> {
+/// `Some(coins)` when the coins in the player's favour are more than the
+/// `coins` the merchant has left.
+pub fn coin_cap(line: Line, coins: u32) -> Option<u32> {
     match line {
-        Line::Favor(favor) if favor as f32 > coins as f32 * coin_value => Some(coins),
+        Line::Favor(favor) if favor > coins => Some(coins),
         _ => None,
     }
 }
@@ -126,17 +129,17 @@ pub fn summary(
     inventories: &[Option<ReducedInventory>; 2],
     me: usize,
 ) -> Option<Summary> {
-    let values = values(prices, offers, inventories, me)?;
+    let worth = values(prices, offers, inventories, me)?;
+    // In coins, as the item tooltips show prices
+    let coin = prices.map_or(1.0, coin_value);
+    let values = Values {
+        mine: worth.mine / coin,
+        theirs: worth.theirs / coin,
+    };
     let line = line(values);
-    let coins = prices
-        .zip(inventories[1 - me].as_ref())
-        .and_then(|(prices, merchant)| {
-            coin_cap(
-                line,
-                coins_left(merchant, &offers[1 - me]),
-                coin_value(prices),
-            )
-        });
+    let coins = inventories[1 - me]
+        .as_ref()
+        .and_then(|merchant| coin_cap(line, coins_left(merchant, &offers[1 - me])));
     Some(Summary {
         values,
         line,
