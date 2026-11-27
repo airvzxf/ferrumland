@@ -8,3 +8,8 @@ hud-map-mage_tower = Mage Tower
 # NPCs near the player that would offer a quest (#9).
 hud-map-quest_givers = Quest givers
 hud-map-quest_giver = Offers quests
+
+# Airship routes and airships on the world map (#5).
+hud-map-airships = Airships
+hud-map-airship = Airship
+hud-map-airship-to = Bound for { $town }

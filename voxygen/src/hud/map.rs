@@ -26,7 +26,7 @@ use conrod_core::{
     Color, Colorable, Labelable, Positionable, Sizeable, UiCell, Widget, WidgetCommon, color,
     input::MouseButton as ConrodMouseButton,
     position,
-    widget::{self, Button, Image, Rectangle, Text},
+    widget::{self, Button, Image, Line, Rectangle, Text},
     widget_ids,
 };
 use i18n::Localization;
@@ -34,6 +34,8 @@ use specs::WorldExt;
 use std::borrow::Cow;
 use vek::*;
 use winit::event::MouseButton;
+
+mod airships;
 
 widget_ids! {
     struct Ids {
@@ -93,6 +95,11 @@ widget_ids! {
         show_quest_givers_img,
         show_quest_givers_box,
         show_quest_givers_text,
+        show_airships_img,
+        show_airships_box,
+        show_airships_text,
+        airship_legs[],
+        airship_icons[],
         show_voxel_map_img,
         show_voxel_map_box,
         show_voxel_map_text,
@@ -274,6 +281,7 @@ impl Widget for Map<'_> {
         let show_glider_courses = self.global_state.settings.interface.map_show_glider_courses;
         let show_quests = self.global_state.settings.interface.map_show_quests;
         let show_quest_givers = self.global_state.settings.interface.map_show_quest_givers;
+        let show_airships = self.global_state.settings.interface.map_show_airships;
         let show_voxel_map = self.global_state.settings.interface.map_show_voxel_map;
         let show_topo_map = self.global_state.settings.interface.map_show_topo_map;
         let location_marker_binding = self
@@ -952,6 +960,40 @@ impl Widget for Map<'_> {
             .graphics_for(state.ids.show_quest_givers_box)
             .color(TEXT_COLOR)
             .set(state.ids.show_quest_givers_text, ui);
+        // Airships (nemesis #5)
+        Image::new(self.imgs.mmap_airship)
+            .down_from(state.ids.show_quest_givers_img, 10.0)
+            .w_h(20.0, 20.0)
+            .set(state.ids.show_airships_img, ui);
+        if Button::image(if show_airships {
+            self.imgs.checkbox_checked
+        } else {
+            self.imgs.checkbox
+        })
+        .w_h(18.0, 18.0)
+        .hover_image(if show_airships {
+            self.imgs.checkbox_checked_mo
+        } else {
+            self.imgs.checkbox_mo
+        })
+        .press_image(if show_airships {
+            self.imgs.checkbox_checked
+        } else {
+            self.imgs.checkbox_press
+        })
+        .right_from(state.ids.show_airships_img, 10.0)
+        .set(state.ids.show_airships_box, ui)
+        .was_clicked()
+        {
+            events.push(Event::SettingsChange(MapShowAirships(!show_airships)));
+        }
+        Text::new(&i18n.get_msg("hud-map-airships"))
+            .right_from(state.ids.show_airships_box, 10.0)
+            .font_size(self.fonts.cyri.scale(14))
+            .font_id(self.fonts.cyri.conrod_id)
+            .graphics_for(state.ids.show_airships_box)
+            .color(TEXT_COLOR)
+            .set(state.ids.show_airships_text, ui);
 
         const EXPOSE_VOXEL_MAP_TOGGLE_IN_UI: bool = false;
         if EXPOSE_VOXEL_MAP_TOGGLE_IN_UI {
@@ -1067,6 +1109,51 @@ impl Widget for Map<'_> {
                     _ => Some((rpos, 1.0)),
                 }
             };
+
+        // Airship routes, under the site icons (nemesis #5)
+        if show_airships {
+            let to_rpos = |wpos: Vec2<f32>| {
+                ((wpos - player_pos.xy()).wpos_to_cpos() + drag.map(|e| e as f32)) * zoom as f32
+            };
+            // The icons come later; the mouse is read from the last frame.
+            let airship_map = self.client.airships();
+            let hovered = airship_map
+                .ships
+                .iter()
+                .zip(state.ids.airship_icons.iter())
+                .find(|(_, id)| ui.widget_input(**id).mouse().is_some_and(|m| m.is_over()))
+                .map(|(ship, _)| ship);
+            let pieces = airships::route_pieces(
+                airship_map,
+                to_rpos,
+                map_size.map(|e| e as f32 / 2.0),
+                hovered,
+            );
+            if state.ids.airship_legs.len() < pieces.len() {
+                state.update(|s| {
+                    s.ids
+                        .airship_legs
+                        .resize(pieces.len(), &mut ui.widget_id_generator())
+                });
+            }
+            for (piece, id) in pieces.iter().zip(state.ids.airship_legs.iter()) {
+                let mid = (piece.from + piece.to) / 2.0;
+                let [r, g, b] = airships::route_color(piece.route);
+                Line::centred(
+                    [(piece.from.x - mid.x) as f64, (piece.from.y - mid.y) as f64],
+                    [(piece.to.x - mid.x) as f64, (piece.to.y - mid.y) as f64],
+                )
+                .thickness(if piece.solid { 3.0 } else { 2.0 })
+                .color(Color::Rgba(r, g, b, if piece.solid { 1.0 } else { 0.8 }))
+                .x_y_position_relative_to(
+                    state.ids.map_layers[0],
+                    position::Relative::Scalar(mid.x as f64),
+                    position::Relative::Scalar(mid.y as f64),
+                )
+                .graphics_for(state.ids.map_layers[0])
+                .set(*id, ui);
+            }
+        }
 
         for (i, &(marker, quest)) in markers.iter().enumerate() {
             let quest_icon = quest.map(|(icon, _)| icon);
@@ -1373,6 +1460,64 @@ impl Widget for Map<'_> {
                 );
             }
         }
+        // Airships, over the site icons (nemesis #5)
+        if show_airships {
+            let airship_map = self.client.airships();
+            if state.ids.airship_icons.len() < airship_map.ships.len() {
+                state.update(|s| {
+                    s.ids
+                        .airship_icons
+                        .resize(airship_map.ships.len(), &mut ui.widget_id_generator())
+                });
+            }
+            let rside = quest_log::marker_size(zoom);
+            for (i, ship) in airship_map.ships.iter().enumerate() {
+                let Some((rpos, fade)) =
+                    wpos_to_rpos_fade(ship.wpos, Vec2::from(rside / 2.0), rside / 2.0)
+                else {
+                    continue;
+                };
+                let route = airship_map.routes.get(ship.route as usize);
+                let town = route
+                    .and_then(|route| route.docks.get(ship.leg as usize))
+                    .and_then(|dock| airships::dock_town(*dock, self.client.markers()))
+                    .and_then(|town| town.label.as_ref())
+                    .map(|name| i18n.get_content(name));
+                let desc = town
+                    .map(|town| {
+                        i18n.get_msg_ctx("hud-map-airship-to", &i18n::fluent_args! {
+                            "town" => town
+                        })
+                        .into_owned()
+                    })
+                    .unwrap_or_default();
+                let [r, g, b] = airships::route_color(ship.route as usize);
+                Button::image(self.imgs.mmap_airship)
+                    .x_y_position_relative_to(
+                        state.ids.map_layers[0],
+                        position::Relative::Scalar(rpos.x as f64),
+                        position::Relative::Scalar(rpos.y as f64),
+                    )
+                    .w_h(rside as f64, rside as f64)
+                    .image_color(Color::Rgba(1.0, 1.0, 1.0, fade))
+                    .with_tooltip(
+                        self.tooltip_manager,
+                        &i18n.get_msg("hud-map-airship"),
+                        &desc,
+                        &site_tooltip,
+                        Color::Rgba(r, g, b, 1.0),
+                    )
+                    .set(state.ids.airship_icons[i], ui);
+                handle_widget_mouse_events(
+                    state.ids.airship_icons[i],
+                    MarkerChange::Pos(ship.wpos),
+                    ui,
+                    &mut events,
+                    state.ids.map_layers[0],
+                );
+            }
+        }
+
         for (i, poi) in self.client.pois().iter().enumerate() {
             // TODO: computation of text size to pass to wpos_to_rpos_fade, so it can
             // determine when it's going past the edge of the map screen

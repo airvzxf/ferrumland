@@ -293,6 +293,7 @@ pub struct Client {
     quest_log: Vec<common::quest_log::QuestSummary>,
     /// NPCs near the player that would offer a quest (nemesis #9).
     quest_givers: Vec<Marker>,
+    airships: common::map_airships::AirshipMap,
     possible_starting_sites: Vec<SiteId>,
     pois: Vec<PoiInfo>,
     pub chat_mode: ChatMode,
@@ -985,6 +986,7 @@ impl Client {
             extra_markers: sites.iter().filter(|m| m.site.is_none()).cloned().collect(),
             quest_log: Vec::new(),
             quest_givers: Vec::new(),
+            airships: Default::default(),
             possible_starting_sites,
             pois,
             component_recipe_book,
@@ -1686,6 +1688,9 @@ impl Client {
     pub fn quest_log(&self) -> &[common::quest_log::QuestSummary] { &self.quest_log }
 
     pub fn quest_givers(&self) -> &[Marker] { &self.quest_givers }
+
+    /// Airship routes and positions for the world map (nemesis #5).
+    pub fn airships(&self) -> &common::map_airships::AirshipMap { &self.airships }
 
     pub fn possible_starting_sites(&self) -> &[SiteId] { &self.possible_starting_sites }
 
@@ -3011,6 +3016,7 @@ impl Client {
             },
             ServerGeneral::Gizmos(gizmos) => frontend_events.push(Event::Gizmos(gizmos)),
             ServerGeneral::QuestGivers(givers) => self.quest_givers = givers,
+            ServerGeneral::Airships(airships) => self.airships = airships,
             ServerGeneral::QuestLog(mut log) => {
                 common::quest_log::keep_known_targets(&self.quest_log, &mut log);
                 let diff = common::quest_log::diff(&self.quest_log, &log);

@@ -235,6 +235,8 @@ pub enum ServerGeneral {
     QuestLog(Vec<common::quest_log::QuestSummary>),
     /// NPCs near the player that would offer a quest (nemesis #9).
     QuestGivers(Vec<common::map::Marker>),
+    /// Airship routes and positions for the world map (nemesis #5, #6).
+    Airships(common::map_airships::AirshipMap),
 }
 
 impl ServerGeneral {
@@ -385,7 +387,8 @@ impl ServerMsg {
                         | ServerGeneral::UpdateRecipes
                         | ServerGeneral::Gizmos(_)
                         | ServerGeneral::QuestLog(_)
-                        | ServerGeneral::QuestGivers(_) => {
+                        | ServerGeneral::QuestGivers(_)
+                        | ServerGeneral::Airships(_) => {
                             c_type == ClientType::Game && presence.is_some()
                         },
                         // Always possible

@@ -1,0 +1,143 @@
+//! Airship routes and airships on the world map (nemesis #5, #6): which
+//! pieces of each route to draw, in which colour, and what the label under
+//! each airship says.
+
+use common::{
+    map::{Marker, MarkerKind},
+    map_airships::{AirshipMap, AirshipPos},
+};
+use vek::*;
+
+/// Length of a dash and of the gap after it, in pixels.
+pub const DASH: f32 = 6.0;
+pub const GAP: f32 = 5.0;
+
+/// One colour per route, repeated when there are more routes.
+pub const ROUTE_COLORS: [[f32; 3]; 8] = [
+    [0.95, 0.75, 0.25],
+    [0.35, 0.75, 0.95],
+    [0.90, 0.40, 0.40],
+    [0.45, 0.85, 0.45],
+    [0.80, 0.50, 0.90],
+    [0.95, 0.55, 0.20],
+    [0.30, 0.85, 0.75],
+    [0.90, 0.90, 0.90],
+];
+
+pub fn route_color(route: usize) -> [f32; 3] { ROUTE_COLORS[route % ROUTE_COLORS.len()] }
+
+/// The part of `a`-`b` inside the rectangle of half size `half` centred on
+/// the origin, as the fractions of the segment where it enters and leaves.
+fn clip(a: Vec2<f32>, b: Vec2<f32>, half: Vec2<f32>) -> Option<(f32, f32)> {
+    let d = b - a;
+    let (mut t0, mut t1) = (0.0f32, 1.0f32);
+    for (p, q) in [
+        (-d.x, a.x + half.x),
+        (d.x, half.x - a.x),
+        (-d.y, a.y + half.y),
+        (d.y, half.y - a.y),
+    ] {
+        if p == 0.0 {
+            if q < 0.0 {
+                return None;
+            }
+        } else {
+            let t = q / p;
+            if p < 0.0 {
+                t0 = t0.max(t);
+            } else {
+                t1 = t1.min(t);
+            }
+        }
+    }
+    (t0 < t1).then_some((t0, t1))
+}
+
+/// The piece of `a`-`b` inside the map, drawn whole.
+pub fn solid(a: Vec2<f32>, b: Vec2<f32>, half: Vec2<f32>) -> Option<(Vec2<f32>, Vec2<f32>)> {
+    clip(a, b, half).map(|(t0, t1)| (a + (b - a) * t0, a + (b - a) * t1))
+}
+
+/// The dashes of `a`-`b` inside the map. Dashes start at `a`, so they keep
+/// their place while the map is dragged.
+pub fn dashed(a: Vec2<f32>, b: Vec2<f32>, half: Vec2<f32>) -> Vec<(Vec2<f32>, Vec2<f32>)> {
+    let Some((t0, t1)) = clip(a, b, half) else {
+        return Vec::new();
+    };
+    let len = a.distance(b);
+    if len <= f32::EPSILON {
+        return Vec::new();
+    }
+    let dir = (b - a) / len;
+    let (from, to) = (t0 * len, t1 * len);
+    let period = DASH + GAP;
+    let mut start = (from / period).floor() * period;
+    let mut dashes = Vec::new();
+    while start < to {
+        let (s, e) = (start.max(from), (start + DASH).min(to));
+        if e > s {
+            dashes.push((a + dir * s, a + dir * e));
+        }
+        start += period;
+    }
+    dashes
+}
+
+/// A straight piece of a route to draw, in map pixels.
+#[derive(Debug, PartialEq)]
+pub struct Piece {
+    pub route: usize,
+    pub from: Vec2<f32>,
+    pub to: Vec2<f32>,
+    /// The leg of the airship under the mouse; the rest is dashed.
+    pub solid: bool,
+}
+
+/// Every piece of every route inside the map. `to_rpos` turns a world
+/// position into map pixels from the centre of the map. Every leg has an
+/// airship on a real world, so only the leg of the airship under the mouse,
+/// `hovered`, is solid.
+pub fn route_pieces(
+    map: &AirshipMap,
+    to_rpos: impl Fn(Vec2<f32>) -> Vec2<f32>,
+    half: Vec2<f32>,
+    hovered: Option<&AirshipPos>,
+) -> Vec<Piece> {
+    let mut pieces = Vec::new();
+    for (route, docks) in map.routes.iter().enumerate().map(|(i, r)| (i, &r.docks)) {
+        let n = docks.len();
+        for leg in 0..n {
+            let (a, b) = (to_rpos(docks[(leg + n - 1) % n]), to_rpos(docks[leg]));
+            let solid = hovered
+                .is_some_and(|s| s.route as usize == route && s.leg as usize == leg && !s.docked);
+            let piece = |(from, to)| Piece {
+                route,
+                from,
+                to,
+                solid,
+            };
+            if solid {
+                pieces.extend(self::solid(a, b, half).map(piece));
+            } else {
+                pieces.extend(dashed(a, b, half).into_iter().map(piece));
+            }
+        }
+    }
+    pieces
+}
+
+/// Docks have no name: name them after the closest town, if one is near.
+pub fn dock_town<'a>(
+    dock: Vec2<f32>,
+    markers: impl Iterator<Item = &'a Marker>,
+) -> Option<&'a Marker> {
+    const MAX_DIST: f32 = 400.0;
+    markers
+        .filter(|m| m.kind == MarkerKind::Town && m.label.is_some())
+        .map(|m| (m.wpos.distance_squared(dock), m))
+        .filter(|(d, _)| *d <= MAX_DIST * MAX_DIST)
+        .min_by(|a, b| a.0.total_cmp(&b.0))
+        .map(|(_, m)| m)
+}
+
+#[cfg(test)] mod tests;
