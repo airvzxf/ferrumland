@@ -14,7 +14,7 @@ use common::{
         inventory::item::{ItemDesc, ItemI18n, MaterialStatManifest, Quality},
     },
     recipe::RecipeBookManifest,
-    trade::{PendingTrade, SitePrices, TradeAction, TradePhase},
+    trade::{PendingTrade, ReducedInventory, SitePrices, TradeAction, TradePhase},
 };
 use common_net::sync::WorldSyncExt;
 use i18n::Localization;
@@ -39,7 +39,7 @@ use super::{
     img_ids::{Imgs, ImgsRot},
     item_imgs::ItemImgs,
     slots::{SlotKind, SlotManager, TradeSlot},
-    util,
+    trade_balance, util,
 };
 use std::borrow::Cow;
 
@@ -89,6 +89,7 @@ widget_ids! {
         amount_input,
         amount_btn,
         trade_details_btn,
+        balance,
     }
 }
 
@@ -951,6 +952,31 @@ impl Widget for Trade<'_> {
         if let Some(event_list) = self.item_pane(state, ui, trade, prices, true) {
             for event in event_list {
                 events.push(event);
+            }
+        }
+
+        // Running balance with a merchant (nemesis #49)
+        if let Some(me) = self.client.uid().and_then(|uid| trade.which_party(uid)) {
+            let inventories = self.client.inventories();
+            let ecs = self.client.state().ecs();
+            let reduced = trade.parties.map(|uid| {
+                ecs.entity_from_uid(uid)
+                    .and_then(|entity| inventories.get(entity))
+                    .map(ReducedInventory::from)
+            });
+            if let Some(summary) =
+                trade_balance::summary(prices.as_ref(), &trade.offers, &reduced, me)
+            {
+                trade_balance::TradeBalance::new(
+                    summary,
+                    [state.ids.inv_alignment[me], state.ids.inv_alignment[1 - me]],
+                    state.ids.bg,
+                    self.fonts,
+                    self.localized_strings,
+                )
+                .w_h(0.0, 0.0)
+                .top_left_of(state.ids.bg)
+                .set(state.ids.balance, ui);
             }
         }
 

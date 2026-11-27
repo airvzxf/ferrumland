@@ -30,6 +30,7 @@ mod slots;
 mod social;
 mod subtitles;
 mod trade;
+mod trade_balance;
 
 pub mod controller_icons;
 pub mod img_ids;
