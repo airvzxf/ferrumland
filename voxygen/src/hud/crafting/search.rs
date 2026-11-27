@@ -95,4 +95,22 @@ pub fn drop_searches(
     from_inventory && released && over_window && !over_slot
 }
 
+/// conrod's text box always wraps a line too long for it. Where the part of
+/// `text` shown in the box starts: its end, as much as `fits` the box, so
+/// the text scrolls inside the box as the player types.
+pub fn visible_from(text: &str, fits: impl Fn(&str) -> bool) -> usize {
+    text.char_indices()
+        .map(|(i, _)| i)
+        .find(|i| fits(&text[*i..]))
+        .unwrap_or(text.len())
+}
+
+/// The whole search once the player edits the part shown from `from`, on a
+/// single line.
+pub fn edited(text: &str, from: usize, visible: &str) -> String {
+    let mut whole = text.get(..from).unwrap_or(text).to_string();
+    whole.extend(visible.chars().filter(|c| *c != '\n'));
+    whole
+}
+
 #[cfg(test)] mod tests;

@@ -96,3 +96,40 @@ fn the_mode_toggles_back_and_forth() {
     assert_eq!(SearchMode::Ingredient.toggled(), SearchMode::Result);
     assert_eq!(SearchMode::default(), SearchMode::Result);
 }
+
+/// A box 10 characters wide.
+fn ten(text: &str) -> bool { text.chars().count() <= 10 }
+
+#[test]
+fn a_search_that_fits_shows_whole() {
+    assert_eq!(visible_from("Iron Ingot", ten), 0);
+    assert_eq!(visible_from("", ten), 0);
+}
+
+#[test]
+fn a_long_search_shows_its_end_as_long_as_it_fits() {
+    let text = "Velorite Frag Sword";
+    let from = visible_from(text, ten);
+    assert_eq!(&text[from..], "Frag Sword");
+}
+
+#[test]
+fn the_visible_part_starts_on_a_character() {
+    let text = "Épée de cristal élégante";
+    let from = visible_from(text, ten);
+    assert!(text.is_char_boundary(from));
+    assert_eq!(text[from..].chars().count(), 10);
+}
+
+#[test]
+fn typing_in_the_visible_part_keeps_the_hidden_start() {
+    let text = "Velorite Frag Sword";
+    let from = visible_from(text, ten);
+    assert_eq!(edited(text, from, "Frag Swords"), "Velorite Frag Swords");
+    assert_eq!(edited(text, from, "Frag Swor"), "Velorite Frag Swor");
+}
+
+#[test]
+fn the_search_stays_on_one_line() {
+    assert_eq!(edited("Iron", 0, "Iron\n"), "Iron");
+}

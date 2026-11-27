@@ -38,6 +38,7 @@ use conrod_core::{
     Color, Colorable, Labelable, Positionable, Sizeable, Widget, WidgetCommon, color, image,
     input::state::mouse,
     position::{Dimension, Place},
+    text,
     widget::{self, Button, Image, Line, Rectangle, Scrollbar, Text, TextEdit},
     widget_ids,
 };
@@ -355,6 +356,9 @@ pub struct State {
     last_station: Option<SpriteKind>,
     /// Sections of the recipe list folded under their header (#16).
     collapsed_sections: HashSet<sections::Section>,
+    /// Where the part of a long search shown in its box started last frame
+    /// (#19).
+    search_from: usize,
 }
 
 impl Widget for Crafting<'_> {
@@ -370,6 +374,7 @@ impl Widget for Crafting<'_> {
             scroll_pad_frames: 0,
             last_station: None,
             collapsed_sections: HashSet::new(),
+            search_from: 0,
         }
     }
 
@@ -2505,16 +2510,35 @@ impl Widget for Crafting<'_> {
                 events.push(Event::SearchRecipe(Some(text)));
                 events.push(Event::SearchMode(mode));
             }
-            if let Some(string) = TextEdit::new(key.as_str())
+            // One line: a long name shows its end and scrolls in the box
+            let search_w = 158.0 - SEARCH_MODE_W;
+            let font_size = self.fonts.cyri.scale(14);
+            let from = match ui.fonts.get(self.fonts.cyri.conrod_id) {
+                Some(font) => search::visible_from(key, |shown| {
+                    text::line::width(shown, font, font_size) <= search_w - 4.0
+                }),
+                None => 0,
+            };
+            let visible = &key[from..];
+            let mut search_box = TextEdit::new(visible)
                 .top_left_with_margins_on(state.ids.btn_close_search, -2.0, 18.0)
-                .w_h(158.0 - SEARCH_MODE_W, 20.0)
+                .w_h(search_w, 20.0)
                 .font_id(self.fonts.cyri.conrod_id)
-                .font_size(self.fonts.cyri.scale(14))
+                .font_size(font_size)
                 .color(TEXT_COLOR)
-                .parent(state.ids.window)
-                .set(state.ids.input_search, ui)
-            {
-                events.push(Event::SearchRecipe(Some(string)));
+                .parent(state.ids.window);
+            if from != state.search_from {
+                // The text moved under the cursor: put it back at the end
+                search_box = search_box.cursor_pos(text::cursor::Index {
+                    line: 0,
+                    char: visible.chars().count(),
+                });
+                state.update(|s| s.search_from = from);
+            }
+            if let Some(string) = search_box.set(state.ids.input_search, ui) {
+                events.push(Event::SearchRecipe(Some(search::edited(
+                    key, from, &string,
+                ))));
             }
         } else {
             Text::new(&self.localized_strings.get_msg("hud-crafting-recipes"))
