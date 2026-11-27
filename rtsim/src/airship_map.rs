@@ -41,10 +41,11 @@ pub fn eta_secs(leg: &AirshipRouteLeg, phase: AirshipFlightPhase, pos: Vec2<f32>
     )
 }
 
-/// Where the airship of route `route_index` is for the map. While it climbs
-/// away from a dock it already heads to the next one.
+/// Where the airship `id` of route `route_index` is for the map. While it
+/// climbs away from a dock it already heads to the next one.
 pub fn ship_pos(
     legs: &[AirshipRouteLeg],
+    id: u64,
     route_index: usize,
     leg_index: usize,
     phase: AirshipFlightPhase,
@@ -72,6 +73,7 @@ pub fn ship_pos(
         ),
     };
     AirshipPos {
+        id,
         route: route_index as u16,
         leg: leg as u16,
         wpos: pos,

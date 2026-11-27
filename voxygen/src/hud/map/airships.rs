@@ -99,33 +99,77 @@ pub fn dashed(a: Vec2<f32>, b: Vec2<f32>, half: Vec2<f32>) -> Vec<(Vec2<f32>, Ve
     dashes
 }
 
+/// The leg an airship flies or, docked, the one it leaves by: docked at
+/// `docks[leg]`, it leaves along leg `leg + 1`, looping at the end.
+pub fn heading_leg(ship: &AirshipPos, legs: usize) -> u16 {
+    if ship.docked && legs > 0 {
+        ((ship.leg as usize + 1) % legs) as u16
+    } else {
+        ship.leg
+    }
+}
+
+/// A click on airship `clicked` picks it like a radio button: picked again,
+/// it is dropped.
+pub fn click(selected: Option<u64>, clicked: u64) -> Option<u64> {
+    (selected != Some(clicked)).then_some(clicked)
+}
+
+/// The pick is dropped once its airship is no longer sent.
+pub fn keep(selected: Option<u64>, map: &AirshipMap) -> Option<u64> {
+    selected.filter(|id| map.ships.iter().any(|ship| ship.id == *id))
+}
+
+/// The `(route, leg)` drawn solid: the heading leg of the picked airship,
+/// then that of the one under the mouse, each once.
+pub fn solid_legs(
+    map: &AirshipMap,
+    selected: Option<u64>,
+    hovered: Option<u64>,
+) -> Vec<(u16, u16)> {
+    let mut legs = Vec::new();
+    for id in [selected, hovered].into_iter().flatten() {
+        let Some(ship) = map.ships.iter().find(|ship| ship.id == id) else {
+            continue;
+        };
+        let docks = map
+            .routes
+            .get(ship.route as usize)
+            .map_or(0, |route| route.docks.len());
+        let leg = (ship.route, heading_leg(ship, docks));
+        if !legs.contains(&leg) {
+            legs.push(leg);
+        }
+    }
+    legs
+}
+
 /// A straight piece of a route to draw, in map pixels.
 #[derive(Debug, PartialEq)]
 pub struct Piece {
     pub route: usize,
     pub from: Vec2<f32>,
     pub to: Vec2<f32>,
-    /// The leg of the airship under the mouse; the rest is dashed.
+    /// One of the `solid` legs; the rest is dashed.
     pub solid: bool,
 }
 
 /// Every piece of every route inside the map. `to_rpos` turns a world
 /// position into map pixels from the centre of the map. Every leg has an
-/// airship on a real world, so only the leg of the airship under the mouse,
-/// `hovered`, is solid.
+/// airship on a real world, so only the `solid` legs (see [`solid_legs`])
+/// are drawn whole.
 pub fn route_pieces(
     map: &AirshipMap,
     to_rpos: impl Fn(Vec2<f32>) -> Vec2<f32>,
     half: Vec2<f32>,
-    hovered: Option<&AirshipPos>,
+    solid: &[(u16, u16)],
 ) -> Vec<Piece> {
     let mut pieces = Vec::new();
     for (route, docks) in map.routes.iter().enumerate().map(|(i, r)| (i, &r.docks)) {
         let n = docks.len();
         for leg in 0..n {
             let (a, b) = (to_rpos(docks[(leg + n - 1) % n]), to_rpos(docks[leg]));
-            let solid = hovered
-                .is_some_and(|s| s.route as usize == route && s.leg as usize == leg && !s.docked);
+            let solid = solid.contains(&(route as u16, leg as u16));
             let piece = |(from, to)| Piece {
                 route,
                 from,

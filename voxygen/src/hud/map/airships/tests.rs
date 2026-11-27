@@ -94,8 +94,9 @@ fn a_dock_takes_the_name_of_the_closest_town() {
     assert!(dock_town(v(5000.0, 0.0), markers.iter()).is_none());
 }
 
-fn ship(route: u16, leg: u16, docked: bool) -> AirshipPos {
+fn ship(id: u64, route: u16, leg: u16, docked: bool) -> AirshipPos {
     AirshipPos {
+        id,
         route,
         leg,
         wpos: Vec2::zero(),
@@ -105,45 +106,104 @@ fn ship(route: u16, leg: u16, docked: bool) -> AirshipPos {
     }
 }
 
-#[test]
-fn the_leg_of_the_hovered_airship_is_solid_and_the_rest_dashed() {
-    // A triangle; leg 1 flies from dock 0 to dock 1
-    let map = AirshipMap {
+/// A triangle: leg `i` flies from dock `i - 1` to dock `i`.
+fn triangle(ships: Vec<AirshipPos>) -> AirshipMap {
+    AirshipMap {
         routes: vec![AirshipRoute {
             docks: vec![v(0.0, 0.0), v(50.0, 0.0), v(0.0, 50.0)],
         }],
-        ships: vec![ship(0, 1, false), ship(0, 2, false)],
-    };
-    let pieces = route_pieces(&map, |p| p, HALF, Some(&map.ships[0]));
-    let solid = pieces.iter().filter(|p| p.solid).collect::<Vec<_>>();
-    assert_eq!(solid.len(), 1);
-    assert_eq!((solid[0].from, solid[0].to), (v(0.0, 0.0), v(50.0, 0.0)));
+        ships,
+    }
+}
+
+fn solid_ends(pieces: &[Piece]) -> Vec<(Vec2<f32>, Vec2<f32>)> {
+    pieces
+        .iter()
+        .filter(|p| p.solid)
+        .map(|p| (p.from, p.to))
+        .collect()
+}
+
+#[test]
+fn a_flying_airship_heads_along_its_leg() {
+    assert_eq!(heading_leg(&ship(1, 0, 1, false), 3), 1);
+}
+
+#[test]
+fn a_docked_airship_heads_along_the_leg_it_leaves_by() {
+    // Docked at dock 1, it leaves by leg 2 (dock 1 to dock 2)
+    assert_eq!(heading_leg(&ship(1, 0, 1, true), 3), 2);
+    // At the last dock it leaves by the first leg
+    assert_eq!(heading_leg(&ship(1, 0, 2, true), 3), 0);
+}
+
+#[test]
+fn a_click_picks_an_airship_like_a_radio_button() {
+    assert_eq!(click(None, 5), Some(5));
+    // Again on the same one: dropped
+    assert_eq!(click(Some(5), 5), None);
+    // On another one: the pick moves to it
+    assert_eq!(click(Some(5), 9), Some(9));
+}
+
+#[test]
+fn the_pick_stays_while_its_airship_is_sent_and_goes_when_it_is_not() {
+    let map = triangle(vec![ship(5, 0, 1, false), ship(9, 0, 2, false)]);
+    assert_eq!(keep(Some(9), &map), Some(9));
+    assert_eq!(keep(Some(7), &map), None);
+    assert_eq!(keep(None, &map), None);
+}
+
+#[test]
+fn the_leg_of_the_hovered_airship_is_solid_and_the_rest_dashed() {
+    let map = triangle(vec![ship(5, 0, 1, false), ship(9, 0, 2, false)]);
+    let legs = solid_legs(&map, None, Some(5));
+    let pieces = route_pieces(&map, |p| p, HALF, &legs);
+    assert_eq!(solid_ends(&pieces), vec![(v(0.0, 0.0), v(50.0, 0.0))]);
     // The two other legs are dashed
     assert!(pieces.iter().filter(|p| !p.solid).count() > 2);
 }
 
 #[test]
-fn a_docked_airship_leaves_its_whole_route_dashed() {
-    let map = AirshipMap {
-        routes: vec![AirshipRoute {
-            docks: vec![v(0.0, 0.0), v(50.0, 0.0)],
-        }],
-        ships: vec![ship(0, 1, true)],
-    };
-    let pieces = route_pieces(&map, |p| p, HALF, Some(&map.ships[0]));
-    assert!(pieces.iter().all(|p| !p.solid && p.route == 0));
+fn a_docked_airship_shows_the_leg_it_leaves_by() {
+    // Docked at dock 1: the solid leg goes from dock 1 to dock 2
+    let map = triangle(vec![ship(5, 0, 1, true)]);
+    let legs = solid_legs(&map, None, Some(5));
+    assert_eq!(legs, vec![(0, 2)]);
+    let pieces = route_pieces(&map, |p| p, HALF, &legs);
+    assert_eq!(solid_ends(&pieces), vec![(v(50.0, 0.0), v(0.0, 50.0))]);
 }
 
 #[test]
-fn without_the_mouse_on_an_airship_every_route_is_dashed() {
-    let map = AirshipMap {
-        routes: vec![AirshipRoute {
-            docks: vec![v(0.0, 0.0), v(50.0, 0.0)],
-        }],
-        ships: vec![ship(0, 1, false), ship(0, 0, false)],
-    };
+fn the_picked_airship_keeps_its_leg_solid_without_the_mouse() {
+    let map = triangle(vec![ship(5, 0, 1, false), ship(9, 0, 2, false)]);
+    assert_eq!(solid_legs(&map, Some(9), None), vec![(0, 2)]);
+}
+
+#[test]
+fn the_pick_follows_its_airship_to_the_next_leg() {
+    let before = triangle(vec![ship(5, 0, 1, false), ship(9, 0, 2, false)]);
+    let after = triangle(vec![ship(9, 0, 0, false), ship(5, 0, 1, false)]);
+    assert_eq!(solid_legs(&before, Some(9), None), vec![(0, 2)]);
+    // Airship 9 is now first in the list and flies leg 0
+    assert_eq!(solid_legs(&after, Some(9), None), vec![(0, 0)]);
+}
+
+#[test]
+fn hovering_another_airship_while_one_is_picked_shows_both_legs() {
+    let map = triangle(vec![ship(5, 0, 1, false), ship(9, 0, 2, false)]);
+    assert_eq!(solid_legs(&map, Some(9), Some(5)), vec![(0, 2), (0, 1)]);
+    // Hovering the picked one shows its leg once
+    assert_eq!(solid_legs(&map, Some(9), Some(9)), vec![(0, 2)]);
+}
+
+#[test]
+fn without_a_pick_or_the_mouse_on_an_airship_every_route_is_dashed() {
+    let map = triangle(vec![ship(5, 0, 1, false), ship(9, 0, 0, false)]);
+    let legs = solid_legs(&map, None, None);
+    assert!(legs.is_empty());
     assert!(
-        route_pieces(&map, |p| p, HALF, None)
+        route_pieces(&map, |p| p, HALF, &legs)
             .iter()
             .all(|p| !p.solid)
     );

@@ -28,6 +28,8 @@ pub enum DockRamp {
 
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 pub struct AirshipPos {
+    /// Stable while the airship flies: its captain's id.
+    pub id: u64,
     /// Index in [`AirshipMap::routes`].
     pub route: u16,
     /// The leg it flies, or the leg whose dock it is docked at.

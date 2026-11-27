@@ -7,6 +7,7 @@ use common::{comp::Presence, map_airships::AirshipMap, resources::Time};
 use common_ecs::{Job, Origin, Phase, System};
 use common_net::msg::ServerGeneral;
 use rtsim::airship_map::{route_docks, ship_pos};
+use slotmap::Key;
 use specs::{Join, Read, ReadExpect, ReadStorage};
 use std::sync::Arc;
 use world::World;
@@ -64,6 +65,7 @@ impl<'a> System<'a> for Sys {
                 let route = airships.routes.get(*route_index)?;
                 Some(ship_pos(
                     &route.legs,
+                    captain.data().as_ffi(),
                     *route_index,
                     leg,
                     phase,
@@ -72,11 +74,7 @@ impl<'a> System<'a> for Sys {
             })
             .collect::<Vec<_>>();
         // Same order every time, whatever the hash map's
-        ships.sort_by(|a, b| {
-            (a.route, a.leg)
-                .cmp(&(b.route, b.leg))
-                .then(a.wpos.x.total_cmp(&b.wpos.x))
-        });
+        ships.sort_by_key(|ship| (ship.route, ship.leg, ship.id));
         let map = AirshipMap { routes, ships };
         tracing::debug!(
             routes = map.routes.len(),

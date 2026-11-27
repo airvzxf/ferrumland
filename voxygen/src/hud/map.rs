@@ -109,6 +109,7 @@ widget_ids! {
         filters_panel,
         airship_legs[],
         airship_icons[],
+        airship_pick_halo,
         airship_etas[],
         airship_eta_bgs[],
         show_voxel_map_img,
@@ -202,6 +203,10 @@ pub struct State {
     focus_site: Option<SiteId>,
     /// Where the left button went down on a quest icon.
     quest_press: Option<[f64; 2]>,
+    /// The airship picked with a click, and where the left button went
+    /// down on an airship (nemesis #5).
+    airship_pick: Option<u64>,
+    airship_press: Option<[f64; 2]>,
 }
 
 pub enum Event {
@@ -271,6 +276,8 @@ impl Widget for Map<'_> {
         State {
             ids: Ids::new(id_gen),
             quest_press: None,
+            airship_pick: None,
+            airship_press: None,
             filter_open: HashSet::new(),
             filter_query: String::new(),
             focus_site: None,
@@ -1242,17 +1249,21 @@ impl Widget for Map<'_> {
             };
             // The icons come later; the mouse is read from the last frame.
             let airship_map = self.client.airships();
+            let picked = airships::keep(state.airship_pick, airship_map);
+            if picked != state.airship_pick {
+                state.update(|s| s.airship_pick = picked);
+            }
             let hovered = airship_map
                 .ships
                 .iter()
                 .zip(state.ids.airship_icons.iter())
                 .find(|(_, id)| ui.widget_input(**id).mouse().is_some_and(|m| m.is_over()))
-                .map(|(ship, _)| ship);
+                .map(|(ship, _)| ship.id);
             let pieces = airships::route_pieces(
                 airship_map,
                 to_rpos,
                 map_size.map(|e| e as f32 / 2.0),
-                hovered,
+                &airships::solid_legs(airship_map, picked, hovered),
             );
             if state.ids.airship_legs.len() < pieces.len() {
                 state.update(|s| {
@@ -1616,8 +1627,13 @@ impl Widget for Map<'_> {
                     continue;
                 };
                 let route = airship_map.routes.get(ship.route as usize);
+                // Docked, it already says where it goes next
                 let town = route
-                    .and_then(|route| route.docks.get(ship.leg as usize))
+                    .and_then(|route| {
+                        route
+                            .docks
+                            .get(airships::heading_leg(ship, route.docks.len()) as usize)
+                    })
                     .and_then(|dock| airships::dock_town(*dock, self.client.markers()))
                     .and_then(|town| town.label.as_ref())
                     .map(|name| i18n.get_content(name));
@@ -1654,6 +1670,20 @@ impl Widget for Map<'_> {
                     .collect::<Vec<_>>()
                     .join("\n");
                 let [r, g, b] = airships::route_color(ship.route as usize);
+                // The picked airship sits on a halo of its route colour
+                if state.airship_pick == Some(ship.id) {
+                    let halo = rside * 1.4;
+                    Image::new(self.imgs.mmap_airship)
+                        .x_y_position_relative_to(
+                            state.ids.map_layers[0],
+                            position::Relative::Scalar(rpos.x as f64),
+                            position::Relative::Scalar(rpos.y as f64),
+                        )
+                        .w_h(halo as f64, halo as f64)
+                        .color(Some(Color::Rgba(r, g, b, fade)))
+                        .graphics_for(state.ids.map_layers[0])
+                        .set(state.ids.airship_pick_halo, ui);
+                }
                 Button::image(self.imgs.mmap_airship)
                     .x_y_position_relative_to(
                         state.ids.map_layers[0],
@@ -1670,6 +1700,20 @@ impl Widget for Map<'_> {
                         Color::Rgba(r, g, b, 1.0),
                     )
                     .set(state.ids.airship_icons[i], ui);
+                // A click, not a drag of the map, picks it
+                let input = ui.widget_input(state.ids.airship_icons[i]);
+                let mouse = ui.global_input().current.mouse.xy;
+                if input.presses().mouse().left().next().is_some() {
+                    state.update(|s| s.airship_press = Some(mouse));
+                }
+                if input.clicks().left().next().is_some()
+                    && state
+                        .airship_press
+                        .is_some_and(|press| quest_log::is_click(press, mouse))
+                {
+                    let pick = airships::click(state.airship_pick, ship.id);
+                    state.update(|s| s.airship_pick = pick);
+                }
                 handle_widget_mouse_events(
                     state.ids.airship_icons[i],
                     MarkerChange::Pos(ship.wpos),

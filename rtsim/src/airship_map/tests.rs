@@ -89,6 +89,7 @@ fn a_ship_past_its_segment_end_is_not_counted_as_late() {
 fn a_docked_ship_points_at_its_dock() {
     let ship = ship_pos(
         &route(),
+        7,
         0,
         1,
         AirshipFlightPhase::Docked,
@@ -104,6 +105,7 @@ fn a_docked_ship_points_at_its_dock() {
 fn a_ship_leaving_the_dock_already_heads_to_the_next_one() {
     let ship = ship_pos(
         &route(),
+        7,
         0,
         2,
         AirshipFlightPhase::Ascent,
@@ -120,6 +122,7 @@ fn a_ship_leaving_the_dock_already_heads_to_the_next_one() {
 fn a_cruising_ship_keeps_its_leg() {
     let ship = ship_pos(
         &route(),
+        7,
         3,
         1,
         AirshipFlightPhase::ApproachCruise,
@@ -127,4 +130,15 @@ fn a_cruising_ship_keeps_its_leg() {
     );
     assert_eq!((ship.route, ship.leg, ship.docked), (3, 1, false));
     assert_eq!(ship.eta_secs, Some(70));
+}
+
+#[test]
+fn each_ship_keeps_the_id_of_its_captain_on_every_leg() {
+    let ids = [
+        AirshipFlightPhase::DepartureCruise,
+        AirshipFlightPhase::Docked,
+        AirshipFlightPhase::Ascent,
+    ]
+    .map(|phase| ship_pos(&route(), 42, 0, 1, phase, Vec2::zero()).id);
+    assert_eq!(ids, [42, 42, 42]);
 }
