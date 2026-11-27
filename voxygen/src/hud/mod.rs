@@ -1717,20 +1717,18 @@ impl Hud {
 
                 // Arrows to keep the glider level (#39)
                 if global_state.settings.interface.glider_hint
-                    && let Some(hint) = char_states
+                    && let Some(cs) = char_states.get(me)
+                    && let fluid = ecs
+                        .read_storage::<comp::PhysicsState>()
                         .get(me)
-                        .and_then(|cs| {
-                            glider_hint::angle_of_attack(
-                                cs,
-                                ecs.read_storage::<comp::PhysicsState>()
-                                    .get(me)
-                                    .and_then(|p| p.in_fluid),
-                                ecs.read_storage::<comp::Vel>().get(me).copied(),
-                            )
-                        })
-                        .and_then(glider_hint::hint)
+                        .and_then(|p| p.in_fluid)
+                    && let vel = ecs.read_storage::<comp::Vel>().get(me).copied()
+                    && let hint =
+                        glider_hint::angle_of_attack(cs, fluid, vel).and_then(glider_hint::hint)
+                    && let turn = glider_hint::sideslip(cs, fluid, vel).and_then(glider_hint::turn)
+                    && (hint.is_some() || turn.is_some())
                 {
-                    glider_hint::GliderHint::new(hint, &self.fonts, i18n, self.pulse)
+                    glider_hint::GliderHint::new(hint, turn, &self.fonts, i18n, self.pulse)
                         .wh_of(ui_widgets.window)
                         .middle_of(ui_widgets.window)
                         .graphics_for(ui_widgets.window)

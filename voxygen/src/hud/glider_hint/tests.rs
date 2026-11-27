@@ -109,3 +109,90 @@ fn diving_nose_first_is_a_zero_angle() {
     let aoa = angle_of_attack(&state, Some(air()), Some(vel)).unwrap();
     assert!(aoa.abs() < 0.01, "aoa {aoa}");
 }
+
+/// The glider faces +y (the default orientation), so +x is its right.
+fn slip_of(vel: Vec3<f32>) -> Option<f32> {
+    sideslip(
+        &CharacterState::Glide(glider()),
+        Some(air()),
+        Some(Vel(vel)),
+    )
+}
+
+#[test]
+fn a_small_slip_shows_no_side_arrow() {
+    assert_eq!(turn(deg(15.0)), None);
+    assert_eq!(turn(deg(-15.0)), None);
+    assert_eq!(turn(0.0), None);
+}
+
+#[test]
+fn past_the_turn_angle_it_asks_to_turn_towards_the_air() {
+    assert_eq!(turn(deg(25.0)), Some(Turn::Right));
+    assert_eq!(turn(deg(-25.0)), Some(Turn::Left));
+    assert_eq!(turn(deg(120.0)), Some(Turn::Right));
+}
+
+#[test]
+fn flying_where_the_nose_points_is_no_slip() {
+    let slip = slip_of(Vec3::new(0.0, 20.0, -3.0)).unwrap();
+    assert!(slip.abs() < 0.01, "slip {slip}");
+}
+
+#[test]
+fn drifting_right_of_the_nose_is_a_positive_slip() {
+    let slip = slip_of(Vec3::new(10.0, 10.0, -2.0)).unwrap();
+    assert!((slip - deg(45.0)).abs() < 0.01, "slip {slip}");
+    let slip = slip_of(Vec3::new(-10.0, 10.0, -2.0)).unwrap();
+    assert!((slip + deg(45.0)).abs() < 0.01, "slip {slip}");
+}
+
+#[test]
+fn with_the_air_from_behind_it_points_the_shortest_turn() {
+    // Falling backwards, a little to the right of the tail
+    let slip = slip_of(Vec3::new(1.0, -10.0, -15.0)).unwrap();
+    assert!(slip > deg(170.0), "slip {slip}");
+    assert_eq!(turn(slip), Some(Turn::Right));
+    let slip = slip_of(Vec3::new(-1.0, -10.0, -15.0)).unwrap();
+    assert_eq!(turn(slip), Some(Turn::Left));
+}
+
+#[test]
+fn falling_straight_down_or_not_gliding_has_no_slip() {
+    assert_eq!(slip_of(Vec3::new(0.3, 0.3, -20.0)), None);
+    let idle = CharacterState::Idle(Default::default());
+    let vel = Vel(Vec3::new(10.0, 10.0, 0.0));
+    assert_eq!(sideslip(&idle, Some(air()), Some(vel)), None);
+    let state = CharacterState::Glide(glider());
+    assert_eq!(sideslip(&state, None, Some(vel)), None);
+}
+
+/// The wing ignores the air along its span (`fluid_dynamics::angle_of_attack`),
+/// so a slip `slip` raises the angle of attack of a glide at `aoa`.
+fn slipped_aoa(aoa: f32, slip: f32) -> f32 {
+    let speed = 20.0;
+    let vel = Vel(Vec3::new(
+        speed * slip.sin(),
+        speed * slip.cos(),
+        -speed * aoa.tan(),
+    ));
+    angle_of_attack(&CharacterState::Glide(glider()), Some(air()), Some(vel)).unwrap()
+}
+
+#[test]
+fn below_the_turn_angle_the_best_glide_stays_in_its_band() {
+    let aoa = slipped_aoa(deg(8.0), SIDE_ANGLE);
+    assert!(
+        aoa > LOW_ANGLE && aoa < HIGH_ANGLE,
+        "aoa {}",
+        aoa.to_degrees()
+    );
+    // Less than a degree off
+    assert!(aoa - deg(8.0) < deg(1.0), "aoa {}", aoa.to_degrees());
+}
+
+#[test]
+fn a_slip_well_past_the_turn_angle_pushes_the_best_glide_out_of_its_band() {
+    let aoa = slipped_aoa(deg(8.0), deg(60.0));
+    assert!(aoa > HIGH_ANGLE, "aoa {}", aoa.to_degrees());
+}
