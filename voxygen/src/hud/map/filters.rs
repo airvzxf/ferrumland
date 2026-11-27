@@ -231,6 +231,14 @@ impl Filters {
         }
     }
 
+    /// Picking a place from the search ticks its box if it is hidden, as a
+    /// click on the box would; a shown place stays as it is.
+    pub fn reveal(&mut self, site: SiteId, places: &[Place]) {
+        if places.iter().any(|p| p.site == site && !self.place(p)) {
+            self.toggle(Node::Site(site), places);
+        }
+    }
+
     fn forget<'a>(&mut self, places: impl Iterator<Item = &'a Place>) {
         for place in places {
             self.sites.remove(&place.site);

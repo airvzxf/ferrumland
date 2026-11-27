@@ -204,3 +204,56 @@ fn a_search_finds_towns_and_dungeons_alike() {
     assert_eq!(sites, [1, 2, 20]);
     assert!(search_rows(&places, "zzz").is_empty());
 }
+
+fn gnarl_den() -> Marker {
+    Marker::at(Vec2::zero())
+        .with_kind(MarkerKind::Gnarling)
+        .with_site_id(10)
+}
+
+#[test]
+fn focusing_a_hidden_place_ticks_its_box() {
+    let places = world();
+    let mut f = all_on();
+    f.dungeons = false;
+    assert_eq!(f.marker(&gnarl_den()), Some(false));
+    f.reveal(10, &places);
+    assert_eq!(f.marker(&gnarl_den()), Some(true));
+    assert_eq!(f.check(Node::Site(10), &places), Check::On);
+    // Only that place: the other dungeons stay hidden
+    assert_eq!(shown(&f, &places), vec![1, 2, 10]);
+}
+
+#[test]
+fn focusing_a_shown_place_changes_nothing() {
+    let places = world();
+    let mut f = all_on();
+    f.reveal(10, &places);
+    assert_eq!(f, all_on());
+}
+
+#[test]
+fn a_focused_place_hides_again_when_its_box_is_unticked() {
+    let places = world();
+    let mut f = all_on();
+    f.dungeons = false;
+    f.reveal(10, &places);
+    f.toggle(Node::Site(10), &places);
+    assert_eq!(f.marker(&gnarl_den()), Some(false));
+}
+
+#[test]
+fn unticking_and_ticking_the_group_puts_a_focused_place_with_the_rest() {
+    let places = world();
+    let mut f = all_on();
+    f.dungeons = false;
+    f.reveal(10, &places);
+    // The group is mixed: the first click ticks everything, the second
+    // unticks everything
+    f.toggle(Node::Group(Group::Dungeons), &places);
+    f.toggle(Node::Group(Group::Dungeons), &places);
+    assert_eq!(f.marker(&gnarl_den()), Some(false));
+    assert!(f.sites.is_empty());
+    f.toggle(Node::Group(Group::Dungeons), &places);
+    assert_eq!(f.marker(&gnarl_den()), Some(true));
+}

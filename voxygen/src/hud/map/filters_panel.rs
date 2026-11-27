@@ -38,7 +38,7 @@ pub enum Event {
     /// Open or close a branch.
     Open(Node),
     Search(String),
-    /// Centre the map on a place and show it, even if it is filtered out
+    /// Centre the map on a place and tick its box if it is hidden
     /// (#8).
     Focus(SiteId),
 }
