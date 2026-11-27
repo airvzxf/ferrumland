@@ -1,0 +1,176 @@
+use super::*;
+use vek::Vec2;
+
+const GNARLING: usize = 0;
+const TERRACOTTA: usize = 9;
+
+fn town(site: SiteId, name: &str) -> Place {
+    Place {
+        site,
+        name: name.into(),
+        kind: None,
+    }
+}
+
+fn dungeon(site: SiteId, name: &str, kind: usize) -> Place {
+    Place {
+        site,
+        name: name.into(),
+        kind: Some(kind),
+    }
+}
+
+fn world() -> Vec<Place> {
+    vec![
+        town(1, "Ashby"),
+        town(2, "Brook"),
+        dungeon(10, "Gnarl Den", GNARLING),
+        dungeon(11, "Gnarl Hold", GNARLING),
+        dungeon(20, "Clay Tomb", TERRACOTTA),
+    ]
+}
+
+fn all_on() -> Filters {
+    Filters {
+        towns: true,
+        dungeons: true,
+        ..Default::default()
+    }
+}
+
+fn shown(filters: &Filters, places: &[Place]) -> Vec<SiteId> {
+    places
+        .iter()
+        .filter(|p| filters.place(p))
+        .map(|p| p.site)
+        .collect()
+}
+
+#[test]
+fn dungeon_types_go_by_level() {
+    let levels = DUNGEON_KINDS
+        .iter()
+        .map(|(_, l, ..)| *l)
+        .collect::<Vec<_>>();
+    let mut sorted = levels.clone();
+    sorted.sort();
+    assert_eq!(levels, sorted);
+    assert_eq!(DUNGEON_KINDS[GNARLING].0, MarkerKind::Gnarling);
+    assert_eq!(DUNGEON_KINDS[TERRACOTTA].0, MarkerKind::Terracotta);
+}
+
+#[test]
+fn only_level_1_dungeons() {
+    let places = world();
+    let mut f = all_on();
+    f.toggle(Node::Group(Group::Dungeons), &places);
+    f.toggle(Node::Kind(GNARLING), &places);
+    assert_eq!(shown(&f, &places), [1, 2, 10, 11]);
+    assert_eq!(f.check(Node::Group(Group::Dungeons), &places), Check::Mixed);
+    assert_eq!(f.check(Node::Kind(GNARLING), &places), Check::On);
+    assert_eq!(f.check(Node::Kind(TERRACOTTA), &places), Check::Off);
+}
+
+#[test]
+fn level_1_dungeons_and_one_of_level_6() {
+    let places = world();
+    let mut f = all_on();
+    f.toggle(Node::Group(Group::Dungeons), &places);
+    f.toggle(Node::Kind(GNARLING), &places);
+    f.toggle(Node::Site(20), &places);
+    assert_eq!(shown(&f, &places), [1, 2, 10, 11, 20]);
+    assert_eq!(f.check(Node::Kind(TERRACOTTA), &places), Check::Mixed);
+}
+
+#[test]
+fn a_parent_box_sets_every_box_below_it() {
+    let places = world();
+    let mut f = all_on();
+    f.toggle(Node::Site(10), &places);
+    f.toggle(Node::Kind(TERRACOTTA), &places);
+    // Mixed: one click ticks everything again and forgets the exceptions
+    f.toggle(Node::Group(Group::Dungeons), &places);
+    assert_eq!(f, all_on());
+    // Fully ticked: one click unticks everything
+    f.toggle(Node::Group(Group::Dungeons), &places);
+    assert_eq!(shown(&f, &places), [1, 2]);
+    assert!(f.kinds.is_empty() && f.sites.is_empty());
+}
+
+#[test]
+fn a_town_can_be_hidden_alone() {
+    let places = world();
+    let mut f = all_on();
+    f.toggle(Node::Site(2), &places);
+    assert_eq!(shown(&f, &places), [1, 10, 11, 20]);
+    assert_eq!(f.check(Node::Group(Group::Towns), &places), Check::Mixed);
+    // Ticking it again forgets the exception
+    f.toggle(Node::Site(2), &places);
+    assert_eq!(f, all_on());
+}
+
+#[test]
+fn map_markers_follow_the_tree() {
+    let places = world();
+    let mut f = all_on();
+    f.toggle(Node::Kind(GNARLING), &places);
+    let marker = |kind, site| Marker::at(Vec2::zero()).with_kind(kind).with_site_id(site);
+    assert_eq!(f.marker(&marker(MarkerKind::Gnarling, 10)), Some(false));
+    assert_eq!(f.marker(&marker(MarkerKind::Terracotta, 20)), Some(true));
+    assert_eq!(f.marker(&marker(MarkerKind::Town, 1)), Some(true));
+    assert_eq!(f.marker(&marker(MarkerKind::Cave, 30)), None);
+}
+
+#[test]
+fn places_are_towns_and_dungeons_with_a_site_by_name() {
+    let markers = [
+        Marker::at(Vec2::zero())
+            .with_kind(MarkerKind::Town)
+            .with_site_id(2),
+        Marker::at(Vec2::zero())
+            .with_kind(MarkerKind::Cave)
+            .with_site_id(3),
+        Marker::at(Vec2::zero())
+            .with_kind(MarkerKind::Terracotta)
+            .with_site_id(1),
+        Marker::at(Vec2::zero()).with_kind(MarkerKind::Town),
+    ];
+    let places = places(markers.iter(), |m| format!("site {:?}", m.site));
+    assert_eq!(places, [
+        dungeon(1, "site Some(1)", TERRACOTTA),
+        town(2, "site Some(2)"),
+    ]);
+}
+
+#[test]
+fn closed_groups_stay_out_of_the_panel() {
+    let places = world();
+    assert!(rows(&places, &HashSet::new()).is_empty());
+    let open = HashSet::from([Node::Group(Group::Towns)]);
+    let nodes = rows(&places, &open)
+        .into_iter()
+        .map(|r| (r.depth, r.node))
+        .collect::<Vec<_>>();
+    assert_eq!(nodes, [
+        (0, Node::Group(Group::Towns)),
+        (1, Node::Site(1)),
+        (1, Node::Site(2)),
+    ]);
+}
+
+#[test]
+fn an_open_dungeon_type_lists_its_dungeons() {
+    let places = world();
+    let open = HashSet::from([Node::Group(Group::Dungeons), Node::Kind(GNARLING)]);
+    let rows = rows(&places, &open);
+    assert_eq!(rows.len(), 1 + DUNGEON_KINDS.len() + 2);
+    assert_eq!(rows[1].open, Some(true));
+    assert_eq!((rows[2].depth, rows[2].node), (2, Node::Site(10)));
+    assert_eq!(rows[4].open, Some(false));
+}
+
+#[test]
+fn long_names_are_cut() {
+    assert_eq!(fit("Brook", 8), "Brook");
+    assert_eq!(fit("Gnarling Fortress", 8), "Gnarl...");
+}

@@ -22,3 +22,6 @@ hud-map-ramp-north = Norte
 hud-map-ramp-east = Este
 hud-map-ramp-south = Sur
 hud-map-ramp-west = Oeste
+
+# Tipo de mazmorra en el árbol de filtros del mapa, con su nivel (#7).
+hud-map-filter-kind = Nv { $level } { $kind }

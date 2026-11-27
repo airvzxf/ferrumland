@@ -22,3 +22,6 @@ hud-map-ramp-north = North
 hud-map-ramp-east = East
 hud-map-ramp-south = South
 hud-map-ramp-west = West
+
+# Dungeon type in the map filter tree, with its level (#7).
+hud-map-filter-kind = Lv { $level } { $kind }

@@ -197,6 +197,13 @@ pub enum Interface {
     MapShowQuests(bool),
     MapShowQuestGivers(bool),
     MapShowAirships(bool),
+    /// The towns and dungeons boxes of the map filter tree (nemesis #7).
+    MapFilterTree {
+        towns: bool,
+        dungeons: bool,
+        kinds: std::collections::HashSet<String>,
+        sites: std::collections::HashSet<u64>,
+    },
     AccumExperience(bool),
     //Slots
     SlotsUsePrefixes(bool),
@@ -845,6 +852,17 @@ impl SettingsChange {
                     },
                     Interface::MapShowAirships(map_show_airships) => {
                         settings.interface.map_show_airships = map_show_airships;
+                    },
+                    Interface::MapFilterTree {
+                        towns,
+                        dungeons,
+                        kinds,
+                        sites,
+                    } => {
+                        settings.interface.map_show_towns = towns;
+                        settings.interface.map_show_dungeons = dungeons;
+                        settings.interface.map_flipped_dungeon_kinds = kinds;
+                        settings.interface.map_flipped_sites = sites;
                     },
                     Interface::MapShowBiomes(map_show_biomes) => {
                         settings.interface.map_show_biomes = map_show_biomes;

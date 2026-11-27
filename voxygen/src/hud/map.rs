@@ -37,6 +37,11 @@ use vek::*;
 use winit::event::MouseButton;
 
 mod airships;
+mod filters;
+mod filters_panel;
+
+use filters::{Check, Group, Node};
+use std::collections::HashSet;
 
 widget_ids! {
     struct Ids {
@@ -99,6 +104,9 @@ widget_ids! {
         show_airships_img,
         show_airships_box,
         show_airships_text,
+        towns_fold,
+        dungeons_fold,
+        filters_panel,
         airship_legs[],
         airship_icons[],
         airship_etas[],
@@ -186,6 +194,8 @@ impl<'a> Map<'a> {
 
 pub struct State {
     ids: Ids,
+    /// Open branches of the map filter tree (nemesis #7).
+    filter_open: HashSet<Node>,
     /// Where the left button went down on a quest icon.
     quest_press: Option<[f64; 2]>,
 }
@@ -257,6 +267,7 @@ impl Widget for Map<'_> {
         State {
             ids: Ids::new(id_gen),
             quest_press: None,
+            filter_open: HashSet::new(),
         }
     }
 
@@ -285,6 +296,30 @@ impl Widget for Map<'_> {
         let show_quests = self.global_state.settings.interface.map_show_quests;
         let show_quest_givers = self.global_state.settings.interface.map_show_quest_givers;
         let show_airships = self.global_state.settings.interface.map_show_airships;
+        // The towns and dungeons boxes are a tree (nemesis #7)
+        let filters = filters::Filters {
+            towns: show_towns,
+            dungeons: show_dungeons,
+            kinds: (self.global_state.settings.interface)
+                .map_flipped_dungeon_kinds
+                .clone(),
+            sites: self
+                .global_state
+                .settings
+                .interface
+                .map_flipped_sites
+                .clone(),
+        };
+        let filter_toggle = |node: Node, places: &[filters::Place]| {
+            let mut f = filters.clone();
+            f.toggle(node, places);
+            Event::SettingsChange(MapFilterTree {
+                towns: f.towns,
+                dungeons: f.dungeons,
+                kinds: f.kinds,
+                sites: f.sites,
+            })
+        };
         let show_voxel_map = self.global_state.settings.interface.map_show_voxel_map;
         let show_topo_map = self.global_state.settings.interface.map_show_topo_map;
         let location_marker_binding = self
@@ -298,6 +333,12 @@ impl Widget for Map<'_> {
             .unwrap_or(KeyMouse::Mouse(MouseButton::Middle));
         let mut events = Vec::new();
         let i18n = &self.localized_strings;
+        let places = filters::places(self.client.markers(), |m| {
+            m.label
+                .as_ref()
+                .map(|l| i18n.get_content(l))
+                .unwrap_or_default()
+        });
         // Tooltips
         let site_tooltip = Tooltip::new({
             // Edge images [t, b, r, l]
@@ -583,27 +624,31 @@ impl Widget for Map<'_> {
             .down_from(state.ids.show_difficulty_img, 10.0)
             .w_h(20.0, 20.0)
             .set(state.ids.show_towns_img, ui);
-        if Button::image(if show_towns {
+        let towns_check = filters.check(Node::Group(Group::Towns), &places);
+        let towns_on = towns_check != Check::Off;
+        let towns_color = filters_panel::check_color(towns_check);
+        if Button::image(if towns_on {
             self.imgs.checkbox_checked
         } else {
             self.imgs.checkbox
         })
         .w_h(18.0, 18.0)
-        .hover_image(if show_towns {
+        .hover_image(if towns_on {
             self.imgs.checkbox_checked_mo
         } else {
             self.imgs.checkbox_mo
         })
-        .press_image(if show_towns {
+        .press_image(if towns_on {
             self.imgs.checkbox_checked
         } else {
             self.imgs.checkbox_press
         })
+        .image_color(towns_color)
         .right_from(state.ids.show_towns_img, 10.0)
         .set(state.ids.show_towns_box, ui)
         .was_clicked()
         {
-            events.push(Event::SettingsChange(MapShowTowns(!show_towns)));
+            events.push(filter_toggle(Node::Group(Group::Towns), &places));
         }
         Text::new(&i18n.get_msg("hud-map-towns"))
             .right_from(state.ids.show_towns_box, 10.0)
@@ -612,6 +657,21 @@ impl Widget for Map<'_> {
             .graphics_for(state.ids.show_towns_box)
             .color(TEXT_COLOR)
             .set(state.ids.show_towns_text, ui);
+        let towns_open = state.filter_open.contains(&Node::Group(Group::Towns));
+        if Button::image(self.imgs.nothing)
+            .w_h(14.0, 14.0)
+            .right_from(state.ids.show_towns_img, 115.0)
+            .label(if towns_open { "-" } else { "+" })
+            .label_font_id(self.fonts.cyri.conrod_id)
+            .label_font_size(self.fonts.cyri.scale(14))
+            .label_color(TEXT_COLOR)
+            .set(state.ids.towns_fold, ui)
+            .was_clicked()
+        {
+            state.update(|s| {
+                filters_panel::flip_open(&mut s.filter_open, Node::Group(Group::Towns))
+            });
+        }
         // Castles
         Image::new(self.imgs.mmap_site_castle)
             .down_from(state.ids.show_towns_img, 10.0)
@@ -685,27 +745,31 @@ impl Widget for Map<'_> {
             .down_from(state.ids.show_bridges_img, 10.0)
             .w_h(20.0, 20.0)
             .set(state.ids.show_dungeons_img, ui);
-        if Button::image(if show_dungeons {
+        let dungeons_check = filters.check(Node::Group(Group::Dungeons), &places);
+        let dungeons_on = dungeons_check != Check::Off;
+        let dungeons_color = filters_panel::check_color(dungeons_check);
+        if Button::image(if dungeons_on {
             self.imgs.checkbox_checked
         } else {
             self.imgs.checkbox
         })
         .w_h(18.0, 18.0)
-        .hover_image(if show_dungeons {
+        .hover_image(if dungeons_on {
             self.imgs.checkbox_checked_mo
         } else {
             self.imgs.checkbox_mo
         })
-        .press_image(if show_dungeons {
+        .press_image(if dungeons_on {
             self.imgs.checkbox_checked
         } else {
             self.imgs.checkbox_press
         })
+        .image_color(dungeons_color)
         .right_from(state.ids.show_dungeons_img, 10.0)
         .set(state.ids.show_dungeons_box, ui)
         .was_clicked()
         {
-            events.push(Event::SettingsChange(MapShowDungeons(!show_dungeons)));
+            events.push(filter_toggle(Node::Group(Group::Dungeons), &places));
         }
         Text::new(&i18n.get_msg("hud-map-dungeons"))
             .right_from(state.ids.show_dungeons_box, 10.0)
@@ -714,6 +778,21 @@ impl Widget for Map<'_> {
             .graphics_for(state.ids.show_dungeons_box)
             .color(TEXT_COLOR)
             .set(state.ids.show_dungeons_text, ui);
+        let dungeons_open = state.filter_open.contains(&Node::Group(Group::Dungeons));
+        if Button::image(self.imgs.nothing)
+            .w_h(14.0, 14.0)
+            .right_from(state.ids.show_dungeons_img, 115.0)
+            .label(if dungeons_open { "-" } else { "+" })
+            .label_font_id(self.fonts.cyri.conrod_id)
+            .label_font_size(self.fonts.cyri.scale(14))
+            .label_color(TEXT_COLOR)
+            .set(state.ids.dungeons_fold, ui)
+            .was_clicked()
+        {
+            state.update(|s| {
+                filters_panel::flip_open(&mut s.filter_open, Node::Group(Group::Dungeons))
+            });
+        }
         // Caves
         Image::new(self.imgs.mmap_site_cave)
             .down_from(state.ids.show_dungeons_img, 10.0)
@@ -997,6 +1076,26 @@ impl Widget for Map<'_> {
             .graphics_for(state.ids.show_airships_box)
             .color(TEXT_COLOR)
             .set(state.ids.show_airships_text, ui);
+        // Open branches of the filter tree (nemesis #7)
+        for event in filters_panel::FiltersPanel::new(
+            self.imgs,
+            self.fonts,
+            i18n,
+            &places,
+            &filters,
+            &state.filter_open,
+        )
+        .w_h(150.0, 390.0)
+        .top_left_with_margins_on(state.ids.map_settings_align, 395.0, 0.0)
+        .set(state.ids.filters_panel, ui)
+        {
+            match event {
+                filters_panel::Event::Toggle(node) => events.push(filter_toggle(node, &places)),
+                filters_panel::Event::Open(node) => {
+                    state.update(|s| filters_panel::flip_open(&mut s.filter_open, node))
+                },
+            }
+        }
 
         const EXPOSE_VOXEL_MAP_TOGGLE_IN_UI: bool = false;
         if EXPOSE_VOXEL_MAP_TOGGLE_IN_UI {
@@ -1316,8 +1415,8 @@ impl Widget for Map<'_> {
                 _ if marker.flags.contains(MarkerFlags::IS_QUEST) => show_quests,
                 _ if marker.flags.contains(MarkerFlags::IS_QUEST_GIVER) => show_quest_givers,
                 MarkerKind::Unknown => true,
-                MarkerKind::Town => show_towns,
-                MarkerKind::Gnarling
+                MarkerKind::Town
+                | MarkerKind::Gnarling
                 | MarkerKind::ChapelSite
                 | MarkerKind::DwarvenMine
                 | MarkerKind::Haniwa
@@ -1326,7 +1425,7 @@ impl Widget for Map<'_> {
                 | MarkerKind::Myrmidon
                 | MarkerKind::Terracotta
                 | MarkerKind::Adlet
-                | MarkerKind::VampireCastle => show_dungeons,
+                | MarkerKind::VampireCastle => filters.marker(marker).unwrap_or(true),
                 MarkerKind::Castle => show_castles,
                 MarkerKind::Cave => show_caves,
                 MarkerKind::Tree => show_trees,
@@ -1405,7 +1504,7 @@ impl Widget for Map<'_> {
                         dif_img.set(state.ids.site_difs[i], ui)
                     },
                     MarkerKind::Town => {
-                        if show_towns {
+                        if filters.marker(marker).unwrap_or(true) {
                             dif_img.set(state.ids.site_difs[i], ui)
                         }
                     },
@@ -1418,12 +1517,12 @@ impl Widget for Map<'_> {
                     | MarkerKind::Terracotta
                     | MarkerKind::Adlet
                     | MarkerKind::VampireCastle => {
-                        if show_dungeons {
+                        if filters.marker(marker).unwrap_or(true) {
                             dif_img.set(state.ids.site_difs[i], ui)
                         }
                     },
                     MarkerKind::DwarvenMine => {
-                        if show_dungeons {
+                        if filters.marker(marker).unwrap_or(true) {
                             dif_img.set(state.ids.site_difs[i], ui)
                         }
                     },
