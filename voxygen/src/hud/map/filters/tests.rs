@@ -257,3 +257,24 @@ fn unticking_and_ticking_the_group_puts_a_focused_place_with_the_rest() {
     f.toggle(Node::Group(Group::Dungeons), &places);
     assert_eq!(f.marker(&gnarl_den()), Some(true));
 }
+
+/// A box 10 characters wide.
+fn ten(text: &str) -> bool { text.chars().count() <= 10 }
+
+#[test]
+fn a_long_search_shows_its_end_as_long_as_it_fits() {
+    assert_eq!(visible_from("Ashby", ten), 0);
+    let text = "Gnarling Fortification";
+    let from = visible_from(text, ten);
+    assert_eq!(&text[from..], "tification");
+    let text = "Fortaleza élégante";
+    assert!(text.is_char_boundary(visible_from(text, ten)));
+}
+
+#[test]
+fn typing_in_the_visible_part_keeps_the_hidden_start_on_one_line() {
+    let text = "Gnarling Fortification";
+    let from = visible_from(text, ten);
+    assert_eq!(edited(text, from, "tifications"), "Gnarling Fortifications");
+    assert_eq!(edited("Ash", 0, "Ash\n"), "Ash");
+}

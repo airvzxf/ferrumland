@@ -7,7 +7,7 @@ use crate::{
     ui::fonts::Fonts,
 };
 use conrod_core::{
-    Color, Colorable, Labelable, Positionable, Sizeable, Widget, WidgetCommon, color,
+    Color, Colorable, Labelable, Positionable, Sizeable, Widget, WidgetCommon, color, text,
     widget::{self, Button, Rectangle, Scrollbar, Text, TextEdit},
     widget_ids,
 };
@@ -31,6 +31,8 @@ widget_ids! {
 
 pub struct State {
     ids: Ids,
+    /// Where the part of a long search shown in its box started last frame.
+    search_from: usize,
 }
 
 pub enum Event {
@@ -136,6 +138,7 @@ impl Widget for FiltersPanel<'_> {
     fn init_state(&self, id_gen: widget::id::Generator) -> Self::State {
         State {
             ids: Ids::new(id_gen),
+            search_from: 0,
         }
     }
 
@@ -171,15 +174,32 @@ impl Widget for FiltersPanel<'_> {
                 .graphics_for(state.ids.search)
                 .set(state.ids.search_hint, ui);
         }
-        if let Some(text) = TextEdit::new(self.query)
-            .w_h(rect.w() - 24.0, SEARCH_LINE_H)
+        // One line: a long search shows its end and scrolls in the box
+        let search_w = rect.w() - 24.0;
+        let font_size = self.fonts.cyri.scale(12);
+        let from = match ui.fonts.get(self.fonts.cyri.conrod_id) {
+            Some(font) => filters::visible_from(self.query, |shown| {
+                text::line::width(shown, font, font_size) <= search_w - 4.0
+            }),
+            None => 0,
+        };
+        let visible = &self.query[from..];
+        let mut search_box = TextEdit::new(visible)
+            .w_h(search_w, SEARCH_LINE_H)
             .mid_left_with_margin_on(state.ids.search_bg, 5.0)
             .font_id(self.fonts.cyri.conrod_id)
-            .font_size(self.fonts.cyri.scale(12))
-            .color(TEXT_COLOR)
-            .set(state.ids.search, ui)
-        {
-            events.push(Event::Search(text.replace('\n', "")));
+            .font_size(font_size)
+            .color(TEXT_COLOR);
+        if from != state.search_from {
+            // The text moved under the cursor: put it back at the end
+            search_box = search_box.cursor_pos(text::cursor::Index {
+                line: 0,
+                char: visible.chars().count(),
+            });
+            state.update(|s| s.search_from = from);
+        }
+        if let Some(text) = search_box.set(state.ids.search, ui) {
+            events.push(Event::Search(filters::edited(self.query, from, &text)));
         }
         if !self.query.is_empty()
             && Button::image(self.imgs.close_btn)
