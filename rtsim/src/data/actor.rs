@@ -80,6 +80,9 @@ pub struct Controller {
     /// consideration/discussion regarding where it should go. This will soon be
     /// refactored into the Job data for the NPC.
     pub current_airship_pilot_leg: Option<(usize, AirshipFlightPhase)>,
+    /// When the pilot's current flight phase ends, in server time: the
+    /// world map counts down to a docked airship's departure (nemesis #6).
+    pub airship_phase_end: Option<f64>,
 }
 
 impl Controller {

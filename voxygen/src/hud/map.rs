@@ -1624,14 +1624,22 @@ impl Widget for Map<'_> {
                     .and_then(|town| town.label.as_ref())
                     .map(|name| i18n.get_content(name));
                 // Arrival time under the icon, ramp in the tooltip (#6)
-                let eta = airships::label(ship.docked, ship.eta_secs).map(|label| match label {
-                    airships::Label::Docked => i18n.get_msg("hud-map-airship-docked"),
-                    airships::Label::Minutes(minutes) => {
-                        i18n.get_msg_ctx("hud-map-airship-eta", &i18n::fluent_args! {
-                            "minutes" => minutes
-                        })
-                    },
-                });
+                let eta =
+                    airships::label(ship.docked, ship.eta_secs, ship.depart_secs).map(|label| {
+                        match label {
+                            airships::Label::Docked => i18n.get_msg("hud-map-airship-docked"),
+                            airships::Label::Departs { minutes, seconds } => {
+                                i18n.get_msg_ctx("hud-map-airship-departs", &i18n::fluent_args! {
+                                    "time" => format!("{minutes}:{seconds:02}")
+                                })
+                            },
+                            airships::Label::Minutes(minutes) => {
+                                i18n.get_msg_ctx("hud-map-airship-eta", &i18n::fluent_args! {
+                                    "minutes" => minutes
+                                })
+                            },
+                        }
+                    });
                 let ramp = i18n.get_msg(match ship.ramp {
                     DockRamp::North => "hud-map-ramp-north",
                     DockRamp::East => "hud-map-ramp-east",

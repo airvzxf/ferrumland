@@ -94,11 +94,41 @@ fn a_docked_ship_points_at_its_dock() {
         1,
         AirshipFlightPhase::Docked,
         Vec2::new(1000.0, 0.0),
+        Some(74.6),
     );
     assert_eq!(ship.leg, 1);
     assert!(ship.docked);
     assert_eq!(ship.eta_secs, None);
+    assert_eq!(ship.depart_secs, Some(75));
     assert_eq!(ship.ramp, DockRamp::East);
+}
+
+#[test]
+fn only_a_docked_ship_counts_down_to_its_departure() {
+    let docked = |left| {
+        ship_pos(
+            &route(),
+            7,
+            0,
+            1,
+            AirshipFlightPhase::Docked,
+            Vec2::zero(),
+            left,
+        )
+        .depart_secs
+    };
+    assert_eq!(docked(None), None);
+    assert_eq!(docked(Some(-2.0)), Some(0));
+    let cruising = ship_pos(
+        &route(),
+        7,
+        0,
+        1,
+        AirshipFlightPhase::ApproachCruise,
+        Vec2::new(600.0, 0.0),
+        Some(30.0),
+    );
+    assert_eq!(cruising.depart_secs, None);
 }
 
 #[test]
@@ -110,12 +140,28 @@ fn a_ship_leaving_the_dock_already_heads_to_the_next_one() {
         2,
         AirshipFlightPhase::Ascent,
         Vec2::new(1000.0, 0.0),
+        None,
     );
     // The last leg wraps to the first one
     assert_eq!(ship.leg, 0);
     assert!(!ship.docked);
     // 30 s ascent + the whole next leg up to its descent (40+40+20+30)
     assert_eq!(ship.eta_secs, Some(160));
+}
+
+#[test]
+fn a_climbing_ship_counts_only_the_climb_left() {
+    let ship = ship_pos(
+        &route(),
+        7,
+        0,
+        2,
+        AirshipFlightPhase::Ascent,
+        Vec2::new(1000.0, 0.0),
+        Some(10.0),
+    );
+    // 10 s of climb left + the whole next leg up to its descent (130)
+    assert_eq!(ship.eta_secs, Some(140));
 }
 
 #[test]
@@ -127,6 +173,7 @@ fn a_cruising_ship_keeps_its_leg() {
         1,
         AirshipFlightPhase::ApproachCruise,
         Vec2::new(600.0, 0.0),
+        None,
     );
     assert_eq!((ship.route, ship.leg, ship.docked), (3, 1, false));
     assert_eq!(ship.eta_secs, Some(70));
@@ -139,6 +186,6 @@ fn each_ship_keeps_the_id_of_its_captain_on_every_leg() {
         AirshipFlightPhase::Docked,
         AirshipFlightPhase::Ascent,
     ]
-    .map(|phase| ship_pos(&route(), 42, 0, 1, phase, Vec2::zero()).id);
+    .map(|phase| ship_pos(&route(), 42, 0, 1, phase, Vec2::zero(), None).id);
     assert_eq!(ids, [42, 42, 42]);
 }

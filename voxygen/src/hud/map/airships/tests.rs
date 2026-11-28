@@ -64,16 +64,34 @@ fn routes_get_different_colours() {
 
 #[test]
 fn the_label_rounds_up_to_whole_minutes() {
-    assert_eq!(label(false, Some(61)), Some(Label::Minutes(2)));
-    assert_eq!(label(false, Some(120)), Some(Label::Minutes(2)));
-    assert_eq!(label(false, Some(5)), Some(Label::Minutes(1)));
-    assert_eq!(label(false, Some(0)), Some(Label::Minutes(1)));
+    assert_eq!(label(false, Some(61), None), Some(Label::Minutes(2)));
+    assert_eq!(label(false, Some(120), None), Some(Label::Minutes(2)));
+    assert_eq!(label(false, Some(5), None), Some(Label::Minutes(1)));
+    assert_eq!(label(false, Some(0), None), Some(Label::Minutes(1)));
 }
 
 #[test]
 fn a_docked_airship_says_so_and_an_unknown_one_says_nothing() {
-    assert_eq!(label(true, None), Some(Label::Docked));
-    assert_eq!(label(false, None), None);
+    assert_eq!(label(true, None, None), Some(Label::Docked));
+    assert_eq!(label(false, None, None), None);
+}
+
+#[test]
+fn a_docked_airship_counts_down_to_its_departure() {
+    assert_eq!(
+        label(true, None, Some(95)),
+        Some(Label::Departs {
+            minutes: 1,
+            seconds: 35
+        })
+    );
+    assert_eq!(
+        label(true, None, Some(0)),
+        Some(Label::Departs {
+            minutes: 0,
+            seconds: 0
+        })
+    );
 }
 
 #[test]
@@ -102,6 +120,7 @@ fn ship(id: u64, route: u16, leg: u16, docked: bool) -> AirshipPos {
         wpos: Vec2::zero(),
         docked,
         eta_secs: None,
+        depart_secs: None,
         ramp: DockRamp::North,
     }
 }

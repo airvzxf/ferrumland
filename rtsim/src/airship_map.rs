@@ -42,7 +42,8 @@ pub fn eta_secs(leg: &AirshipRouteLeg, phase: AirshipFlightPhase, pos: Vec2<f32>
 }
 
 /// Where the airship `id` of route `route_index` is for the map. While it
-/// climbs away from a dock it already heads to the next one.
+/// climbs away from a dock it already heads to the next one. `phase_left` is
+/// the time left in `phase`, when the pilot knows it.
 pub fn ship_pos(
     legs: &[AirshipRouteLeg],
     id: u64,
@@ -50,14 +51,16 @@ pub fn ship_pos(
     leg_index: usize,
     phase: AirshipFlightPhase,
     pos: Vec2<f32>,
+    phase_left: Option<f32>,
 ) -> AirshipPos {
     let (leg, eta) = match phase {
         AirshipFlightPhase::Docked => (leg_index, None),
         AirshipFlightPhase::Ascent => {
             let next = (leg_index + 1) % legs.len().max(1);
-            let climb = legs
-                .get(leg_index)
-                .map_or(0.0, |leg| leg.segments[phase as usize].duration);
+            let climb = phase_left.unwrap_or_else(|| {
+                legs.get(leg_index)
+                    .map_or(0.0, |leg| leg.segments[phase as usize].duration)
+            });
             let flight = legs.get(next).map(|leg| {
                 leg.segments[..=DESCENT]
                     .iter()
@@ -79,6 +82,9 @@ pub fn ship_pos(
         wpos: pos,
         docked: phase == AirshipFlightPhase::Docked,
         eta_secs: eta.map(|secs| secs.round() as u32),
+        depart_secs: phase_left
+            .filter(|_| phase == AirshipFlightPhase::Docked)
+            .map(|secs| secs.max(0.0).round() as u32),
         ramp: legs
             .get(leg)
             .map_or(DockRamp::North, |leg| ramp(leg.platform)),

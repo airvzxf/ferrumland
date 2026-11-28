@@ -16,6 +16,7 @@ hud-map-airship-to = Rumbo a { $town }
 
 # Cuándo atraca cada dirigible y en qué rampa (#6).
 hud-map-airship-eta = { $minutes } min
+hud-map-airship-departs = Sale en { $time }
 hud-map-airship-docked = En el muelle
 hud-map-airship-ramp = Rampa: { $ramp }
 hud-map-ramp-north = Norte

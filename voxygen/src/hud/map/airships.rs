@@ -26,17 +26,23 @@ pub const ROUTE_COLORS: [[f32; 3]; 8] = [
 
 pub fn route_color(route: usize) -> [f32; 3] { ROUTE_COLORS[route % ROUTE_COLORS.len()] }
 
-/// A docked airship has no arrival time to show.
+/// What the label under an airship says.
 #[derive(Debug, PartialEq, Eq)]
 pub enum Label {
+    /// Docked, departure time unknown.
     Docked,
+    /// Docked: minutes and seconds until it leaves.
+    Departs { minutes: u32, seconds: u32 },
     /// Minutes until it docks, at least 1.
     Minutes(u32),
 }
 
-pub fn label(docked: bool, eta_secs: Option<u32>) -> Option<Label> {
+pub fn label(docked: bool, eta_secs: Option<u32>, depart_secs: Option<u32>) -> Option<Label> {
     if docked {
-        Some(Label::Docked)
+        Some(depart_secs.map_or(Label::Docked, |secs| Label::Departs {
+            minutes: secs / 60,
+            seconds: secs % 60,
+        }))
     } else {
         eta_secs.map(|secs| Label::Minutes(secs.div_ceil(60).max(1)))
     }

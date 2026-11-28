@@ -16,6 +16,7 @@ hud-map-airship-to = Bound for { $town }
 
 # When each airship docks and at which ramp (#6).
 hud-map-airship-eta = { $minutes } min
+hud-map-airship-departs = Leaves in { $time }
 hud-map-airship-docked = At the dock
 hud-map-airship-ramp = Ramp: { $ramp }
 hud-map-ramp-north = North

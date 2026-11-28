@@ -61,7 +61,11 @@ impl<'a> System<'a> for Sys {
             .iter()
             .filter_map(|(captain, (route_index, _))| {
                 let actor = data.actors.get(*captain)?;
-                let (leg, phase) = actor.npc()?.controller.current_airship_pilot_leg?;
+                let controller = &actor.npc()?.controller;
+                let (leg, phase) = controller.current_airship_pilot_leg?;
+                let phase_left = controller
+                    .airship_phase_end
+                    .map(|end| (end - time.0).max(0.0) as f32);
                 let route = airships.routes.get(*route_index)?;
                 Some(ship_pos(
                     &route.legs,
@@ -70,6 +74,7 @@ impl<'a> System<'a> for Sys {
                     leg,
                     phase,
                     actor.wpos.xy(),
+                    phase_left,
                 ))
             })
             .collect::<Vec<_>>();

@@ -39,6 +39,8 @@ pub struct AirshipPos {
     pub docked: bool,
     /// Whole seconds until it docks at `docks[leg]`; `None` while docked.
     pub eta_secs: Option<u32>,
+    /// Whole seconds until it leaves the dock; `None` unless docked.
+    pub depart_secs: Option<u32>,
     /// The ramp it docks at (or is docked at).
     pub ramp: DockRamp,
 }
