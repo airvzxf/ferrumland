@@ -106,6 +106,7 @@ widget_ids! {
         show_airships_text,
         towns_fold,
         dungeons_fold,
+        airships_fold,
         filters_panel,
         airship_legs[],
         airship_icons[],
@@ -319,6 +320,10 @@ impl Widget for Map<'_> {
                 .interface
                 .map_flipped_sites
                 .clone(),
+            airships: show_airships,
+            docks: (self.global_state.settings.interface)
+                .map_airship_towns
+                .clone(),
         };
         let filter_toggle = |node: Node, places: &[filters::Place]| {
             let mut f = filters.clone();
@@ -328,6 +333,8 @@ impl Widget for Map<'_> {
                 dungeons: f.dungeons,
                 kinds: f.kinds,
                 sites: f.sites,
+                airships: f.airships,
+                docks: f.docks,
             })
         };
         let show_voxel_map = self.global_state.settings.interface.map_show_voxel_map;
@@ -343,12 +350,25 @@ impl Widget for Map<'_> {
             .unwrap_or(KeyMouse::Mouse(MouseButton::Middle));
         let mut events = Vec::new();
         let i18n = &self.localized_strings;
-        let places = filters::places(self.client.markers(), |m| {
+        let marker_name = |m: &Marker| {
             m.label
                 .as_ref()
                 .map(|l| i18n.get_content(l))
                 .unwrap_or_default()
-        });
+        };
+        let mut places = filters::places(self.client.markers(), marker_name);
+        // The towns with a dock, under Airships (#5)
+        let towns = (self.client.markers())
+            .filter(|m| m.kind == MarkerKind::Town)
+            .collect::<Vec<_>>();
+        let dock_sites = airships::dock_sites(self.client.airships(), towns.iter().copied());
+        places.extend(airships::dock_places(
+            &dock_sites,
+            self.client.markers(),
+            marker_name,
+        ));
+        let shown_legs = airships::shown_legs(&dock_sites, filters.picked_docks(&places).as_ref());
+        let leg_towns = airships::leg_towns(&dock_sites, &shown_legs);
         // Tooltips
         let site_tooltip = Tooltip::new({
             // Edge images [t, b, r, l]
@@ -1057,6 +1077,7 @@ impl Widget for Map<'_> {
             .down_from(state.ids.show_quest_givers_img, 10.0)
             .w_h(20.0, 20.0)
             .set(state.ids.show_airships_img, ui);
+        let airships_check = filters.check(Node::Group(Group::Airships), &places);
         if Button::image(if show_airships {
             self.imgs.checkbox_checked
         } else {
@@ -1073,11 +1094,12 @@ impl Widget for Map<'_> {
         } else {
             self.imgs.checkbox_press
         })
+        .image_color(filters_panel::check_color(airships_check))
         .right_from(state.ids.show_airships_img, 10.0)
         .set(state.ids.show_airships_box, ui)
         .was_clicked()
         {
-            events.push(Event::SettingsChange(MapShowAirships(!show_airships)));
+            events.push(filter_toggle(Node::Group(Group::Airships), &places));
         }
         Text::new(&i18n.get_msg("hud-map-airships"))
             .right_from(state.ids.show_airships_box, 10.0)
@@ -1086,6 +1108,21 @@ impl Widget for Map<'_> {
             .graphics_for(state.ids.show_airships_box)
             .color(TEXT_COLOR)
             .set(state.ids.show_airships_text, ui);
+        let airships_open = state.filter_open.contains(&Node::Group(Group::Airships));
+        if Button::image(self.imgs.nothing)
+            .w_h(14.0, 14.0)
+            .right_from(state.ids.show_airships_img, 115.0)
+            .label(if airships_open { "-" } else { "+" })
+            .label_font_id(self.fonts.cyri.conrod_id)
+            .label_font_size(self.fonts.cyri.scale(14))
+            .label_color(TEXT_COLOR)
+            .set(state.ids.airships_fold, ui)
+            .was_clicked()
+        {
+            state.update(|s| {
+                filters_panel::flip_open(&mut s.filter_open, Node::Group(Group::Airships))
+            });
+        }
         // Open branches of the filter tree (nemesis #7)
         for event in filters_panel::FiltersPanel::new(
             self.imgs,
@@ -1260,6 +1297,7 @@ impl Widget for Map<'_> {
                 to_rpos,
                 map_size.map(|e| e as f32 / 2.0),
                 &airships::solid_legs(airship_map, picked, hovered),
+                &shown_legs,
             );
             if state.ids.airship_legs.len() < pieces.len() {
                 state.update(|s| {
@@ -1445,6 +1483,8 @@ impl Widget for Map<'_> {
                 _ if marker.flags.contains(MarkerFlags::IS_QUEST) => show_quests,
                 _ if marker.flags.contains(MarkerFlags::IS_QUEST_GIVER) => show_quest_givers,
                 MarkerKind::Unknown => true,
+                // The towns at the ends of the airship legs drawn (#5)
+                MarkerKind::Town if marker.site.is_some_and(|s| leg_towns.contains(&s)) => true,
                 MarkerKind::Town
                 | MarkerKind::Gnarling
                 | MarkerKind::ChapelSite
@@ -1534,7 +1574,9 @@ impl Widget for Map<'_> {
                         dif_img.set(state.ids.site_difs[i], ui)
                     },
                     MarkerKind::Town => {
-                        if filters.marker(marker).unwrap_or(true) {
+                        if filters.marker(marker).unwrap_or(true)
+                            || marker.site.is_some_and(|s| leg_towns.contains(&s))
+                        {
                             dif_img.set(state.ids.site_difs[i], ui)
                         }
                     },
@@ -1607,6 +1649,9 @@ impl Widget for Map<'_> {
             }
             let rside = quest_log::marker_size(zoom);
             for (i, ship) in airship_map.ships.iter().enumerate() {
+                if !airships::ship_shown(ship, airship_map, &shown_legs) {
+                    continue;
+                }
                 let Some((rpos, fade)) =
                     wpos_to_rpos_fade(ship.wpos, Vec2::from(rside / 2.0), rside / 2.0)
                 else {

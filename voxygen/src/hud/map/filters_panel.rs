@@ -111,6 +111,7 @@ impl<'a> FiltersPanel<'a> {
         match node {
             Node::Group(Group::Towns) => self.i18n.get_msg("hud-map-towns").into_owned(),
             Node::Group(Group::Dungeons) => self.i18n.get_msg("hud-map-dungeons").into_owned(),
+            Node::Group(Group::Airships) => self.i18n.get_msg("hud-map-airships").into_owned(),
             Node::Kind(kind) => {
                 let (_, level, _, msg) = DUNGEON_KINDS[kind];
                 self.i18n
@@ -120,10 +121,10 @@ impl<'a> FiltersPanel<'a> {
                     })
                     .into_owned()
             },
-            Node::Site(site) => self
+            Node::Site(_) | Node::Dock(_) => self
                 .places
                 .iter()
-                .find(|p| p.site == site)
+                .find(|p| p.node() == node)
                 .map(|p| p.name.clone())
                 .unwrap_or_default(),
         }
@@ -280,8 +281,8 @@ impl Widget for FiltersPanel<'_> {
                 .font_id(self.fonts.cyri.conrod_id)
                 .font_size(self.fonts.cyri.scale(12))
                 .color(TEXT_COLOR);
-            // A place's name centres the map on it (#8); other names tick
-            // their box.
+            // A place's name centres the map on it (#8); other names, the
+            // dock towns' too, tick their box.
             if let Node::Site(site) = row.node {
                 name.set(state.ids.names[i], ui);
                 if ui

@@ -177,7 +177,7 @@ fn the_pick_stays_while_its_airship_is_sent_and_goes_when_it_is_not() {
 fn the_leg_of_the_hovered_airship_is_solid_and_the_rest_dashed() {
     let map = triangle(vec![ship(5, 0, 1, false), ship(9, 0, 2, false)]);
     let legs = solid_legs(&map, None, Some(5));
-    let pieces = route_pieces(&map, |p| p, HALF, &legs);
+    let pieces = route_pieces(&map, |p| p, HALF, &legs, &None);
     assert_eq!(solid_ends(&pieces), vec![(v(0.0, 0.0), v(50.0, 0.0))]);
     // The two other legs are dashed
     assert!(pieces.iter().filter(|p| !p.solid).count() > 2);
@@ -189,7 +189,7 @@ fn a_docked_airship_shows_the_leg_it_leaves_by() {
     let map = triangle(vec![ship(5, 0, 1, true)]);
     let legs = solid_legs(&map, None, Some(5));
     assert_eq!(legs, vec![(0, 2)]);
-    let pieces = route_pieces(&map, |p| p, HALF, &legs);
+    let pieces = route_pieces(&map, |p| p, HALF, &legs, &None);
     assert_eq!(solid_ends(&pieces), vec![(v(50.0, 0.0), v(0.0, 50.0))]);
 }
 
@@ -222,8 +222,87 @@ fn without_a_pick_or_the_mouse_on_an_airship_every_route_is_dashed() {
     let legs = solid_legs(&map, None, None);
     assert!(legs.is_empty());
     assert!(
-        route_pieces(&map, |p| p, HALF, &legs)
+        route_pieces(&map, |p| p, HALF, &legs, &None)
             .iter()
             .all(|p| !p.solid)
     );
+}
+
+/// Two routes: A-B-C and C-D. Leg `i` flies from dock `i - 1` to dock `i`.
+fn two_routes() -> Vec<Vec<Option<SiteId>>> {
+    vec![vec![Some(1), Some(2), Some(3)], vec![Some(3), Some(4)]]
+}
+
+fn picked(sites: &[SiteId]) -> HashSet<SiteId> { sites.iter().copied().collect() }
+
+#[test]
+fn with_no_town_picked_every_leg_is_drawn() {
+    let shown = shown_legs(&two_routes(), None);
+    assert_eq!(shown, None);
+    assert!(is_shown(&shown, (1, 1)));
+    assert!(leg_towns(&two_routes(), &shown).is_empty());
+}
+
+#[test]
+fn a_picked_town_draws_the_legs_that_leave_from_or_arrive_at_it() {
+    // B is dock 1 of the first route: legs 1 (A->B) and 2 (B->C)
+    let shown = shown_legs(&two_routes(), Some(&picked(&[2])));
+    assert_eq!(shown, Some([(0, 1), (0, 2)].into_iter().collect()));
+    assert_eq!(leg_towns(&two_routes(), &shown), picked(&[1, 2, 3]));
+}
+
+#[test]
+fn picked_towns_add_up_across_routes() {
+    // C is on both routes; D only on the second
+    let shown = shown_legs(&two_routes(), Some(&picked(&[3, 4])));
+    assert_eq!(
+        shown,
+        Some([(0, 0), (0, 2), (1, 0), (1, 1)].into_iter().collect())
+    );
+    assert_eq!(leg_towns(&two_routes(), &shown), picked(&[1, 2, 3, 4]));
+}
+
+#[test]
+fn an_airship_is_drawn_only_on_a_leg_drawn() {
+    let map = triangle(vec![]);
+    let shown: Shown = Some([(0, 1)].into_iter().collect());
+    assert!(ship_shown(&ship(1, 0, 1, false), &map, &shown));
+    assert!(!ship_shown(&ship(2, 0, 2, false), &map, &shown));
+    // Docked at dock 0, it leaves by leg 1
+    assert!(ship_shown(&ship(3, 0, 0, true), &map, &shown));
+    assert!(ship_shown(&ship(4, 0, 2, false), &map, &None));
+}
+
+#[test]
+fn only_the_legs_drawn_become_pieces() {
+    let map = triangle(vec![]);
+    let shown: Shown = Some([(0, 1)].into_iter().collect());
+    let pieces = route_pieces(&map, |p| p, HALF, &[(0, 1)], &shown);
+    assert_eq!(solid_ends(&pieces), vec![(v(0.0, 0.0), v(50.0, 0.0))]);
+    assert!(pieces.iter().all(|p| p.solid));
+}
+
+#[test]
+fn the_dock_towns_are_listed_by_name_each_once() {
+    let town = |site: SiteId, x: f32, name: &str| {
+        Marker::at(v(x, 0.0))
+            .with_kind(MarkerKind::Town)
+            .with_label(Content::Plain(name.into()))
+            .with_site_id(site)
+    };
+    let markers = [
+        town(3, 0.0, "Cove"),
+        town(1, 1.0, "Ashby"),
+        town(9, 2.0, "No dock"),
+    ];
+    let name = |m: &Marker| match &m.label {
+        Some(Content::Plain(s)) => s.clone(),
+        _ => String::new(),
+    };
+    let places = dock_places(&two_routes(), markers.iter(), name);
+    let listed = places
+        .iter()
+        .map(|p| (p.site, p.name.as_str(), p.dock))
+        .collect::<Vec<_>>();
+    assert_eq!(listed, vec![(1, "Ashby", true), (3, "Cove", true)]);
 }

@@ -1,9 +1,12 @@
 //! The world map filters as a tree (nemesis #7): Towns -> each town, and
-//! Dungeons -> each dungeon type (with its level) -> each dungeon.
+//! Dungeons -> each dungeon type (with its level) -> each dungeon, and
+//! Airships -> each town with a dock (#5).
 //!
 //! Every box has a value of its own only when it differs from its parent:
 //! those "flips" are what the settings keep. Ticking a parent box sets every
-//! box below it and forgets their flips.
+//! box below it and forgets their flips. The dock towns are not flips but
+//! picks: with none picked every airship route is drawn, else only the legs
+//! that leave from or arrive at a picked town.
 
 use common::map::{Marker, MarkerKind};
 use std::collections::HashSet;
@@ -50,6 +53,7 @@ pub fn dungeon_kind(kind: &MarkerKind) -> Option<usize> {
 pub enum Group {
     Towns,
     Dungeons,
+    Airships,
 }
 
 /// A box of the tree.
@@ -59,6 +63,8 @@ pub enum Node {
     /// Index in [`DUNGEON_KINDS`].
     Kind(usize),
     Site(SiteId),
+    /// A town with an airship dock, by the town's site.
+    Dock(SiteId),
 }
 
 /// What a box shows: a box whose children differ is ticked but dimmed.
@@ -76,15 +82,37 @@ pub struct Place {
     pub name: String,
     /// `None` for a town, else the index in [`DUNGEON_KINDS`].
     pub kind: Option<usize>,
+    /// A town listed under Airships (see [`dock`]).
+    pub dock: bool,
 }
 
 impl Place {
     fn group(&self) -> Group {
-        if self.kind.is_some() {
+        if self.dock {
+            Group::Airships
+        } else if self.kind.is_some() {
             Group::Dungeons
         } else {
             Group::Towns
         }
+    }
+
+    pub fn node(&self) -> Node {
+        if self.dock {
+            Node::Dock(self.site)
+        } else {
+            Node::Site(self.site)
+        }
+    }
+}
+
+/// A town with an airship dock, for the Airships branch.
+pub fn dock(site: SiteId, name: String) -> Place {
+    Place {
+        site,
+        name,
+        kind: None,
+        dock: true,
     }
 }
 
@@ -103,6 +131,7 @@ pub fn places<'a>(
                 site: m.site?,
                 name: name(m),
                 kind,
+                dock: false,
             })
         })
         .collect::<Vec<_>>();
@@ -120,6 +149,9 @@ pub struct Filters {
     pub kinds: HashSet<String>,
     /// Places that differ from their parent box.
     pub sites: HashSet<SiteId>,
+    pub airships: bool,
+    /// The dock towns picked.
+    pub docks: HashSet<SiteId>,
 }
 
 impl Filters {
@@ -127,6 +159,7 @@ impl Filters {
         match group {
             Group::Towns => self.towns,
             Group::Dungeons => self.dungeons,
+            Group::Airships => self.airships,
         }
     }
 
@@ -142,7 +175,22 @@ impl Filters {
     }
 
     pub fn place(&self, place: &Place) -> bool {
-        self.parent_of(place) ^ self.sites.contains(&place.site)
+        if place.dock {
+            self.docks.contains(&place.site)
+        } else {
+            self.parent_of(place) ^ self.sites.contains(&place.site)
+        }
+    }
+
+    /// The picked dock towns that are on this world, or `None` when there
+    /// are none and every route is drawn.
+    pub fn picked_docks(&self, places: &[Place]) -> Option<HashSet<SiteId>> {
+        let picked = places
+            .iter()
+            .filter(|p| p.dock && self.docks.contains(&p.site))
+            .map(|p| p.site)
+            .collect::<HashSet<_>>();
+        (!picked.is_empty()).then_some(picked)
     }
 
     /// Whether a map marker is shown, or `None` for markers outside the tree.
@@ -155,6 +203,25 @@ impl Filters {
     }
 
     pub fn check(&self, node: Node, places: &[Place]) -> Check {
+        match node {
+            Node::Group(Group::Airships) => {
+                return if !self.airships {
+                    Check::Off
+                } else if self.picked_docks(places).is_some() {
+                    Check::Mixed
+                } else {
+                    Check::On
+                };
+            },
+            Node::Dock(site) => {
+                return if self.docks.contains(&site) {
+                    Check::On
+                } else {
+                    Check::Off
+                };
+            },
+            _ => {},
+        }
         let (own, below): (bool, Vec<bool>) = match node {
             Node::Group(group) => (
                 self.group(group),
@@ -178,13 +245,14 @@ impl Filters {
                     .map(|p| self.place(p))
                     .collect(),
             ),
-            Node::Site(site) => (
+            Node::Site(_) => (
                 places
                     .iter()
-                    .find(|p| p.site == site)
+                    .find(|p| p.node() == node)
                     .is_some_and(|p| self.place(p)),
                 Vec::new(),
             ),
+            Node::Dock(_) => unreachable!(),
         };
         if below.iter().any(|b| *b != own) {
             Check::Mixed
@@ -207,8 +275,16 @@ impl Filters {
                         self.dungeons = on;
                         self.kinds.clear();
                     },
+                    // Every route again
+                    Group::Airships => {
+                        self.airships = on;
+                        self.docks.clear();
+                    },
                 }
-                self.forget(places.iter().filter(|p| p.group() == group));
+                // The docks are picks, not flips: `sites` is the towns'
+                if group != Group::Airships {
+                    self.forget(places.iter().filter(|p| p.group() == group));
+                }
             },
             Node::Kind(kind) => {
                 let key = DUNGEON_KINDS[kind].2;
@@ -220,12 +296,19 @@ impl Filters {
                 self.forget(places.iter().filter(|p| p.kind == Some(kind)));
             },
             Node::Site(site) => {
-                if let Some(place) = places.iter().find(|p| p.site == site) {
+                if let Some(place) = places.iter().find(|p| p.node() == node) {
                     if on == self.parent_of(place) {
                         self.sites.remove(&site);
                     } else {
                         self.sites.insert(site);
                     }
+                }
+            },
+            // Picking a town shows the airships too
+            Node::Dock(site) => {
+                if !self.docks.remove(&site) {
+                    self.docks.insert(site);
+                    self.airships = true;
                 }
             },
         }
@@ -234,7 +317,10 @@ impl Filters {
     /// Picking a place from the search ticks its box if it is hidden, as a
     /// click on the box would; a shown place stays as it is.
     pub fn reveal(&mut self, site: SiteId, places: &[Place]) {
-        if places.iter().any(|p| p.site == site && !self.place(p)) {
+        if places
+            .iter()
+            .any(|p| p.node() == Node::Site(site) && !self.place(p))
+        {
             self.toggle(Node::Site(site), places);
         }
     }
@@ -260,7 +346,7 @@ pub struct Row {
 /// is in the list above the panel.
 pub fn rows(places: &[Place], open: &HashSet<Node>) -> Vec<Row> {
     let mut rows = Vec::new();
-    for group in [Group::Towns, Group::Dungeons] {
+    for group in [Group::Towns, Group::Dungeons, Group::Airships] {
         let node = Node::Group(group);
         if !open.contains(&node) {
             continue;
@@ -271,11 +357,13 @@ pub fn rows(places: &[Place], open: &HashSet<Node>) -> Vec<Row> {
             open: Some(true),
         });
         match group {
-            Group::Towns => rows.extend(places.iter().filter(|p| p.kind.is_none()).map(|p| Row {
-                depth: 1,
-                node: Node::Site(p.site),
-                open: None,
-            })),
+            Group::Towns | Group::Airships => {
+                rows.extend(places.iter().filter(|p| p.group() == group).map(|p| Row {
+                    depth: 1,
+                    node: p.node(),
+                    open: None,
+                }))
+            },
             Group::Dungeons => {
                 for kind in 0..DUNGEON_KINDS.len() {
                     let node = Node::Kind(kind);
@@ -313,27 +401,26 @@ pub fn search_rows(places: &[Place], query: &str) -> Vec<Row> {
         open: None,
     };
     let mut rows = Vec::new();
-    let towns = found
-        .iter()
-        .filter(|p| p.kind.is_none())
-        .collect::<Vec<_>>();
-    if !towns.is_empty() {
-        rows.push(row(0, Node::Group(Group::Towns)));
-        rows.extend(towns.iter().map(|p| row(1, Node::Site(p.site))));
-    }
-    let dungeons = found
-        .iter()
-        .filter(|p| p.kind.is_some())
-        .collect::<Vec<_>>();
-    if !dungeons.is_empty() {
-        rows.push(row(0, Node::Group(Group::Dungeons)));
-        for kind in 0..DUNGEON_KINDS.len() {
-            let of_kind = dungeons.iter().filter(|p| p.kind == Some(kind));
-            let mut of_kind = of_kind.peekable();
-            if of_kind.peek().is_some() {
-                rows.push(row(1, Node::Kind(kind)));
-                rows.extend(of_kind.map(|p| row(2, Node::Site(p.site))));
+    for group in [Group::Towns, Group::Dungeons, Group::Airships] {
+        let in_group = found
+            .iter()
+            .filter(|p| p.group() == group)
+            .collect::<Vec<_>>();
+        if in_group.is_empty() {
+            continue;
+        }
+        rows.push(row(0, Node::Group(group)));
+        if group == Group::Dungeons {
+            for kind in 0..DUNGEON_KINDS.len() {
+                let of_kind = in_group.iter().filter(|p| p.kind == Some(kind));
+                let mut of_kind = of_kind.peekable();
+                if of_kind.peek().is_some() {
+                    rows.push(row(1, Node::Kind(kind)));
+                    rows.extend(of_kind.map(|p| row(2, p.node())));
+                }
             }
+        } else {
+            rows.extend(in_group.iter().map(|p| row(1, p.node())));
         }
     }
     rows

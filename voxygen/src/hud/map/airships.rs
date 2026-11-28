@@ -1,11 +1,14 @@
 //! Airship routes and airships on the world map (nemesis #5, #6): which
 //! pieces of each route to draw, in which colour, and what the label under
-//! each airship says.
+//! each airship says. The map filters can pick dock towns: then only the
+//! legs from or to those towns are drawn, with their airships.
 
+use super::filters::{self, Place, SiteId};
 use common::{
     map::{Marker, MarkerKind},
     map_airships::{AirshipMap, AirshipPos},
 };
+use std::collections::HashSet;
 use vek::*;
 
 /// Length of a dash and of the gap after it, in pixels.
@@ -160,20 +163,111 @@ pub struct Piece {
     pub solid: bool,
 }
 
-/// Every piece of every route inside the map. `to_rpos` turns a world
-/// position into map pixels from the centre of the map. Every leg has an
-/// airship on a real world, so only the `solid` legs (see [`solid_legs`])
-/// are drawn whole.
+/// A `(route, leg)`: leg `i` flies from `docks[i - 1]` to `docks[i]`,
+/// looping at the start.
+pub type Leg = (u16, u16);
+
+/// The legs drawn, or `None` for all of them.
+pub type Shown = Option<HashSet<Leg>>;
+
+/// The town site of each dock of each route, as [`dock_town`] names it.
+pub fn dock_sites<'a>(
+    map: &AirshipMap,
+    markers: impl Iterator<Item = &'a Marker> + Clone,
+) -> Vec<Vec<Option<SiteId>>> {
+    map.routes
+        .iter()
+        .map(|route| {
+            route
+                .docks
+                .iter()
+                .map(|dock| dock_town(*dock, markers.clone()).and_then(|m| m.site))
+                .collect()
+        })
+        .collect()
+}
+
+/// The towns with a dock for the filter tree, by name, each once.
+pub fn dock_places<'a>(
+    sites: &[Vec<Option<SiteId>>],
+    markers: impl Iterator<Item = &'a Marker>,
+    name: impl Fn(&Marker) -> String,
+) -> Vec<Place> {
+    let sites = sites.iter().flatten().flatten().collect::<HashSet<_>>();
+    let mut places = markers
+        .filter_map(|m| m.site.filter(|s| sites.contains(s)).map(|s| (s, m)))
+        .map(|(site, m)| filters::dock(site, name(m)))
+        .collect::<Vec<_>>();
+    places.sort_by(|a, b| a.name.cmp(&b.name).then(a.site.cmp(&b.site)));
+    places.dedup_by_key(|p| p.site);
+    places
+}
+
+/// With towns `picked`, the legs that leave from or arrive at one of them.
+pub fn shown_legs(sites: &[Vec<Option<SiteId>>], picked: Option<&HashSet<SiteId>>) -> Shown {
+    let picked = picked?;
+    let is_picked = |site: &Option<SiteId>| site.is_some_and(|s| picked.contains(&s));
+    let mut legs = HashSet::new();
+    for (route, docks) in sites.iter().enumerate() {
+        let n = docks.len();
+        for leg in 0..n {
+            if is_picked(&docks[(leg + n - 1) % n]) || is_picked(&docks[leg]) {
+                legs.insert((route as u16, leg as u16));
+            }
+        }
+    }
+    Some(legs)
+}
+
+pub fn is_shown(shown: &Shown, leg: Leg) -> bool {
+    shown.as_ref().is_none_or(|legs| legs.contains(&leg))
+}
+
+/// The towns at either end of the legs drawn, shown on the map even when
+/// the towns filter hides them. Nothing when every leg is drawn.
+pub fn leg_towns(sites: &[Vec<Option<SiteId>>], shown: &Shown) -> HashSet<SiteId> {
+    let Some(legs) = shown else {
+        return HashSet::new();
+    };
+    legs.iter()
+        .filter_map(|&(route, leg)| {
+            let docks = sites.get(route as usize)?;
+            let n = docks.len();
+            let leg = leg as usize;
+            Some([docks[(leg + n - 1) % n], docks[leg]])
+        })
+        .flatten()
+        .flatten()
+        .collect()
+}
+
+/// Whether an airship is drawn: it flies, or leaves by, a leg drawn.
+pub fn ship_shown(ship: &AirshipPos, map: &AirshipMap, shown: &Shown) -> bool {
+    let docks = map
+        .routes
+        .get(ship.route as usize)
+        .map_or(0, |route| route.docks.len());
+    is_shown(shown, (ship.route, heading_leg(ship, docks)))
+}
+
+/// Every piece of the routes drawn (see [`shown_legs`]) inside the map.
+/// `to_rpos` turns a world position into map pixels from the centre of the
+/// map. Every leg has an airship on a real world, so only the `solid` legs
+/// (see [`solid_legs`]) are drawn whole.
 pub fn route_pieces(
     map: &AirshipMap,
     to_rpos: impl Fn(Vec2<f32>) -> Vec2<f32>,
     half: Vec2<f32>,
     solid: &[(u16, u16)],
+    shown: &Shown,
 ) -> Vec<Piece> {
     let mut pieces = Vec::new();
     for (route, docks) in map.routes.iter().enumerate().map(|(i, r)| (i, &r.docks)) {
         let n = docks.len();
         for leg in 0..n {
+            if !is_shown(shown, (route as u16, leg as u16)) {
+                continue;
+            }
             let (a, b) = (to_rpos(docks[(leg + n - 1) % n]), to_rpos(docks[leg]));
             let solid = solid.contains(&(route as u16, leg as u16));
             let piece = |(from, to)| Piece {

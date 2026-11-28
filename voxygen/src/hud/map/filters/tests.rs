@@ -9,6 +9,7 @@ fn town(site: SiteId, name: &str) -> Place {
         site,
         name: name.into(),
         kind: None,
+        dock: false,
     }
 }
 
@@ -17,6 +18,7 @@ fn dungeon(site: SiteId, name: &str, kind: usize) -> Place {
         site,
         name: name.into(),
         kind: Some(kind),
+        dock: false,
     }
 }
 
@@ -277,4 +279,101 @@ fn typing_in_the_visible_part_keeps_the_hidden_start_on_one_line() {
     let from = visible_from(text, ten);
     assert_eq!(edited(text, from, "tifications"), "Gnarling Fortifications");
     assert_eq!(edited("Ash", 0, "Ash\n"), "Ash");
+}
+
+fn with_docks() -> Vec<Place> {
+    let mut places = world();
+    places.push(dock(1, "Ashby".into()));
+    places.push(dock(3, "Cove".into()));
+    places
+}
+
+fn airships_on() -> Filters {
+    Filters {
+        airships: true,
+        ..all_on()
+    }
+}
+
+#[test]
+fn with_no_dock_picked_the_airships_box_is_ticked() {
+    let places = with_docks();
+    let f = airships_on();
+    assert_eq!(f.check(Node::Group(Group::Airships), &places), Check::On);
+    assert_eq!(f.check(Node::Dock(1), &places), Check::Off);
+    assert_eq!(f.picked_docks(&places), None);
+}
+
+#[test]
+fn picking_a_dock_dims_the_airships_box_and_leaves_the_town_alone() {
+    let places = with_docks();
+    let mut f = airships_on();
+    f.toggle(Node::Dock(1), &places);
+    assert_eq!(f.check(Node::Dock(1), &places), Check::On);
+    assert_eq!(f.check(Node::Group(Group::Airships), &places), Check::Mixed);
+    assert_eq!(f.picked_docks(&places), Some([1].into_iter().collect()));
+    // The town of the same site keeps its own box
+    assert_eq!(f.check(Node::Site(1), &places), Check::On);
+    assert_eq!(f.check(Node::Group(Group::Towns), &places), Check::On);
+    f.toggle(Node::Dock(1), &places);
+    assert_eq!(f.picked_docks(&places), None);
+}
+
+#[test]
+fn picking_a_dock_with_airships_hidden_shows_them() {
+    let places = with_docks();
+    let mut f = all_on();
+    assert_eq!(f.check(Node::Group(Group::Airships), &places), Check::Off);
+    f.toggle(Node::Dock(3), &places);
+    assert!(f.airships);
+    assert_eq!(f.check(Node::Group(Group::Airships), &places), Check::Mixed);
+}
+
+#[test]
+fn ticking_the_airships_box_drops_the_picks_but_not_the_town_flips() {
+    let places = with_docks();
+    let mut f = airships_on();
+    f.toggle(Node::Site(1), &places);
+    f.toggle(Node::Dock(1), &places);
+    f.toggle(Node::Group(Group::Airships), &places);
+    assert!(f.airships && f.docks.is_empty());
+    assert_eq!(f.check(Node::Site(1), &places), Check::Off);
+    f.toggle(Node::Group(Group::Airships), &places);
+    assert!(!f.airships);
+}
+
+#[test]
+fn a_saved_pick_of_another_world_does_not_hide_the_routes() {
+    let places = with_docks();
+    let f = Filters {
+        docks: [77].into_iter().collect(),
+        ..airships_on()
+    };
+    assert_eq!(f.picked_docks(&places), None);
+    assert_eq!(f.check(Node::Group(Group::Airships), &places), Check::On);
+}
+
+#[test]
+fn the_airships_branch_lists_the_dock_towns() {
+    let places = with_docks();
+    let open = [Node::Group(Group::Airships)].into_iter().collect();
+    let nodes = rows(&places, &open)
+        .into_iter()
+        .map(|r| r.node)
+        .collect::<Vec<_>>();
+    assert_eq!(nodes, vec![
+        Node::Group(Group::Airships),
+        Node::Dock(1),
+        Node::Dock(3),
+    ]);
+    let found = search_rows(&places, "ash")
+        .into_iter()
+        .map(|r| r.node)
+        .collect::<Vec<_>>();
+    assert_eq!(found, vec![
+        Node::Group(Group::Towns),
+        Node::Site(1),
+        Node::Group(Group::Airships),
+        Node::Dock(1),
+    ]);
 }
