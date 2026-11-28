@@ -485,6 +485,15 @@ where
 
     /// Sets the SlotManager into an idle state
     pub fn idle(&mut self) { self.state = ManagerState::Idle; }
+
+    /// The slot being dragged, if any.
+    pub fn dragging(&self) -> Option<S> {
+        if let ManagerState::Dragging(_, slot, ..) = self.state {
+            Some(slot)
+        } else {
+            None
+        }
+    }
 }
 
 #[derive(WidgetCommon)]

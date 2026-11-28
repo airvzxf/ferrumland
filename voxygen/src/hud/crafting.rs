@@ -3,7 +3,7 @@ use super::{
     get_quality_col,
     img_ids::{Imgs, ImgsRot},
     item_imgs::{ItemImgs, animate_by_pulse},
-    slots::{CraftSlot, CraftSlotInfo, SlotManager},
+    slots::{CraftSlot, CraftSlotInfo, SlotKind, SlotManager},
     util,
 };
 use crate::{
@@ -36,7 +36,9 @@ use common::{
 };
 use conrod_core::{
     Color, Colorable, Labelable, Positionable, Sizeable, Widget, WidgetCommon, color, image,
+    input::state::mouse,
     position::{Dimension, Place},
+    text,
     widget::{self, Button, Image, Line, Rectangle, Scrollbar, Text, TextEdit},
     widget_ids,
 };
@@ -48,6 +50,9 @@ use strum::{EnumIter, IntoEnumIterator};
 use tracing::{error, warn};
 use vek::{approx::AbsDiffEq, *};
 
+mod search;
+mod sections;
+pub use search::SearchMode;
 mod selection;
 mod station;
 
@@ -77,6 +82,8 @@ widget_ids! {
         btn_craft,
         btn_craft_all,
         recipe_list_btns[],
+        section_headers[],
+        section_labels[],
         recipe_list_labels[],
         recipe_list_quality_indicators[],
         recipe_list_materials_indicators[],
@@ -105,8 +112,15 @@ widget_ids! {
         modular_wep_ing_1_bg,
         modular_wep_ing_2_bg,
         draggable_area,
+        btn_search_mode,
     }
 }
+
+/// Colour of the recipe list's section headers (#16).
+const SECTION_COLOR: Color = Color::Rgba(1.0, 0.82, 0.27, 1.0);
+
+/// Width of the result / ingredient toggle in the search box (#20).
+const SEARCH_MODE_W: f64 = 68.0;
 
 pub enum Event {
     CraftRecipe {
@@ -126,6 +140,8 @@ pub enum Event {
     Close,
     Focus(widget::Id),
     SearchRecipe(Option<String>),
+    /// What the search matches (#20).
+    SearchMode(SearchMode),
     ShowAllRecipes(bool),
     ClearRecipeInputs,
     RepairItem {
@@ -137,6 +153,9 @@ pub enum Event {
 pub struct CraftingShow {
     pub crafting_tab: CraftingTab,
     pub crafting_search_key: Option<String>,
+    /// What the search matches; back to the result when the search closes
+    /// (#20).
+    pub search_mode: SearchMode,
     pub craft_sprite: Option<(VolumePos, SpriteKind)>,
     pub salvage: bool,
     pub initialize_repair: bool,
@@ -155,6 +174,7 @@ impl Default for CraftingShow {
         Self {
             crafting_tab: CraftingTab::All,
             crafting_search_key: None,
+            search_mode: SearchMode::Result,
             craft_sprite: None,
             salvage: false,
             initialize_repair: false,
@@ -334,21 +354,11 @@ pub struct State {
     scroll_pad_frames: u8,
     /// Station of the last frame, to notice a walk to another one.
     last_station: Option<SpriteKind>,
-}
-
-enum SearchFilter {
-    None,
-    Input,
-    Nonexistent,
-}
-
-impl SearchFilter {
-    fn parse_from_str(string: &str) -> Self {
-        match string {
-            "input" => Self::Input,
-            _ => Self::Nonexistent,
-        }
-    }
+    /// Sections of the recipe list folded under their header (#16).
+    collapsed_sections: HashSet<sections::Section>,
+    /// Where the part of a long search shown in its box started last frame
+    /// (#19).
+    search_from: usize,
 }
 
 impl Widget for Crafting<'_> {
@@ -363,6 +373,8 @@ impl Widget for Crafting<'_> {
             pending_tab: None,
             scroll_pad_frames: 0,
             last_station: None,
+            collapsed_sections: HashSet::new(),
+            search_from: 0,
         }
     }
 
@@ -589,28 +601,34 @@ impl Widget for Crafting<'_> {
                 .set(state.ids.category_imgs[i], ui);
         }
 
-        // TODO: Consider UX for filtering searches, maybe a checkbox or a dropdown if
-        // more filters gets added
-        let mut _lower_case_search = String::new();
-        let (search_filter, search_keys) = {
-            if let Some(key) = &self.show.crafting_fields.crafting_search_key {
-                _lower_case_search = key.as_str().to_lowercase();
-                _lower_case_search
-                    .split_once(':')
-                    .map(|(filter, key)| {
-                        (
-                            SearchFilter::parse_from_str(filter),
-                            key.split_whitespace().collect(),
-                        )
-                    })
-                    .unwrap_or((
-                        SearchFilter::None,
-                        _lower_case_search.split_whitespace().collect(),
-                    ))
-            } else {
-                (SearchFilter::None, vec![])
-            }
-        };
+        // Search a dropped inventory item: the recipes that use it (#19)
+        let input = &ui.global_input().current;
+        if let Some(SlotKind::Inventory(dragged)) = self.slot_manager.dragging()
+            && search::drop_searches(
+                dragged.ours,
+                matches!(input.mouse.buttons.left(), mouse::ButtonPosition::Up),
+                ui.rect_of(state.ids.window)
+                    .is_some_and(|r| r.is_over(input.mouse.xy)),
+                self.slot_manager.mouse_over_slot.is_some(),
+            )
+            && let Slot::Inventory(inv_slot) = dragged.slot
+            && let Some(item) = self.inventory.get(inv_slot)
+        {
+            let (name, _) = util::item_text(item, self.localized_strings, self.item_i18n);
+            let (key, mode) = search::dropped(&name);
+            events.push(Event::SearchRecipe(Some(key)));
+            events.push(Event::SearchMode(mode));
+        }
+
+        let lower_case_search = self
+            .show
+            .crafting_fields
+            .crafting_search_key
+            .as_deref()
+            .unwrap_or_default()
+            .to_lowercase();
+        let query = search::parse(&lower_case_search, self.show.crafting_fields.search_mode);
+        let search_keys = &query.words;
 
         let make_pseudo_recipe = |craft_sprite| Recipe {
             output: (
@@ -751,11 +769,12 @@ impl Widget for Crafting<'_> {
             )
         };
         let mut ordered_recipes: Vec<_> = recipe_source
-            .filter(|((_, recipe), _)| match search_filter {
-                SearchFilter::None => {
+            .filter(|((_, recipe), _)| match query.mode {
+                _ if query.unknown_filter => false,
+                SearchMode::Result => {
                     search(&recipe.output.0)
                 },
-                SearchFilter::Input => recipe.inputs().any(|(input, _, _)| {
+                SearchMode::Ingredient => recipe.inputs().any(|(input, _, _)| {
                     let search_tag = |name: &str| {
                         search_keys
                             .iter()
@@ -770,7 +789,6 @@ impl Widget for Crafting<'_> {
                         },
                     }
                 }),
-                SearchFilter::Nonexistent => false,
             })
             .map(|((name, recipe), known)| {
                 let has_materials = self.client.available_recipes().get(name.as_str()).is_some();
@@ -791,8 +809,9 @@ impl Widget for Crafting<'_> {
                     .filter(|(_, (_, _, tab))| *sel_crafting_tab == CraftingTab::All || sel_crafting_tab == tab)
                     // Filter by search filter
                     .filter(|(_, (_, output_name, _))| {
-                        match search_filter {
-                            SearchFilter::None => {
+                        match query.mode {
+                            _ if query.unknown_filter => false,
+                            SearchMode::Result => {
                                 let output_name = output_name.to_lowercase();
                                 search_keys
                                     .iter()
@@ -800,8 +819,7 @@ impl Widget for Crafting<'_> {
                             },
                             // TODO: Get input filtering to work here, probably requires
                             // checking component recipe book?
-                            SearchFilter::Input => false,
-                            SearchFilter::Nonexistent => false,
+                            SearchMode::Ingredient => false,
                         }
                     })
                     .map(|(recipe_name, (recipe, _, _))| {
@@ -882,11 +900,41 @@ impl Widget for Crafting<'_> {
             });
         }
         let tab = self.show.crafting_fields.crafting_tab;
+        // Sub-sections by item type, except in the All tab (#16)
+        let rows = sections::rows(
+            ordered_recipes
+                .into_iter()
+                .filter(|(_, recipe, _, _, _)| tab.satisfies(recipe))
+                .map(|row| {
+                    let kind = row.1.output.0.kind();
+                    let section = if pseudo_entries.contains_key(row.0) {
+                        sections::Section::ModularWeapon
+                    } else {
+                        sections::section_of(&kind)
+                    };
+                    let label = sections::label(&kind, section, self.localized_strings);
+                    (section, label, row)
+                })
+                .collect(),
+            &state.collapsed_sections,
+            tab == CraftingTab::All,
+        );
+        let headers = rows
+            .iter()
+            .filter(|row| matches!(row, sections::Row::Header { .. }))
+            .count();
+        if state.ids.section_headers.len() < headers {
+            state.update(|state| {
+                let generator = &mut ui.widget_id_generator();
+                state.ids.section_headers.resize(headers, generator);
+                state.ids.section_labels.resize(headers, generator);
+            });
+        }
         if !tab.is_adhoc() && !repair_init {
-            let first = ordered_recipes
-                .iter()
-                .find(|(_, recipe, _, _, _)| tab.satisfies(recipe))
-                .map(|(name, _, _, _, _)| name.as_str());
+            let first = rows.iter().find_map(|row| match row {
+                sections::Row::Item((name, ..)) => Some(name.as_str()),
+                sections::Row::Header { .. } => None,
+            });
             let selected =
                 selection::keep_or_first(state.selected_recipe.as_deref(), reset_view, first);
             if selected != state.selected_recipe {
@@ -906,22 +954,56 @@ impl Widget for Crafting<'_> {
             ui.scroll_widget(state.ids.align_rec, [0.0, -f64::MAX]);
             state.update(|s| s.scroll_pad_frames -= 1);
         }
-        for (i, (name, recipe, is_craftable, _, knows_recipe)) in ordered_recipes
-            .into_iter()
-            .filter(|(_, recipe, _, _, _)| self.show.crafting_fields.crafting_tab.satisfies(recipe))
-            .enumerate()
-        {
+        let mut prev: Option<widget::Id> = None;
+        let (mut i, mut h) = (0, 0);
+        for row in rows {
+            let (name, recipe, is_craftable, _, knows_recipe) = match row {
+                sections::Row::Header {
+                    section,
+                    label,
+                    count,
+                    open,
+                } => {
+                    let header = Button::image(self.imgs.nothing)
+                        .w_h(171.0, 18.0)
+                        .hover_image(self.imgs.selection_hover)
+                        .press_image(self.imgs.selection_press);
+                    let header = match prev {
+                        None => header.top_left_with_margins_on(state.ids.align_rec, 2.0, 7.0),
+                        Some(prev) => header.down_from(prev, 5.0),
+                    };
+                    if header.set(state.ids.section_headers[h], ui).was_clicked() {
+                        state.update(|s| sections::toggle(&mut s.collapsed_sections, section));
+                        if open {
+                            // The list gets shorter: back to the top first, or
+                            // conrod keeps an offset past its end
+                            state.update(|s| s.scroll_pad_frames = 2);
+                        }
+                    }
+                    Text::new(&format!(
+                        "{} {label} ({count})",
+                        if open { "-" } else { "+" }
+                    ))
+                    .mid_left_with_margin_on(state.ids.section_headers[h], 4.0)
+                    .font_size(self.fonts.cyri.scale(12))
+                    .font_id(self.fonts.cyri.conrod_id)
+                    .color(SECTION_COLOR)
+                    .graphics_for(state.ids.section_headers[h])
+                    .set(state.ids.section_labels[h], ui);
+                    prev = Some(state.ids.section_headers[h]);
+                    h += 1;
+                    continue;
+                },
+                sections::Row::Item(item) => item,
+            };
             let button = Button::image(if state.selected_recipe.as_ref() == Some(name) {
                 self.imgs.selection
             } else {
                 self.imgs.nothing
             })
-            .and(|button| {
-                if i == 0 {
-                    button.top_left_with_margins_on(state.ids.align_rec, 2.0, 7.0)
-                } else {
-                    button.down_from(state.ids.recipe_list_btns[i - 1], 5.0)
-                }
+            .and(|button| match prev {
+                None => button.top_left_with_margins_on(state.ids.align_rec, 2.0, 7.0),
+                Some(prev) => button.down_from(prev, 5.0),
             })
             .w(171.0)
             .hover_image(self.imgs.selection_hover)
@@ -1046,6 +1128,8 @@ impl Widget for Crafting<'_> {
                     .set(state.ids.recipe_list_materials_indicators[i], ui);
                 }
             }
+            prev = Some(state.ids.recipe_list_btns[i]);
+            i += 1;
         }
 
         // Deselect recipe if current tab is an adhoc tab, elsewhere if recipe selected
@@ -2392,6 +2476,7 @@ impl Widget for Crafting<'_> {
                 .was_clicked()
             {
                 events.push(Event::SearchRecipe(None));
+                events.push(Event::SearchMode(SearchMode::Result));
             }
             Rectangle::fill([162.0, 20.0])
                 .top_left_with_margins_on(state.ids.btn_close_search, -2.0, 16.0)
@@ -2399,16 +2484,61 @@ impl Widget for Crafting<'_> {
                 .depth(1.0)
                 .parent(state.ids.window)
                 .set(state.ids.input_bg_search, ui);
-            if let Some(string) = TextEdit::new(key.as_str())
-                .top_left_with_margins_on(state.ids.btn_close_search, -2.0, 18.0)
-                .w_h(138.0, 20.0)
-                .font_id(self.fonts.cyri.conrod_id)
-                .font_size(self.fonts.cyri.scale(14))
-                .color(TEXT_COLOR)
+            // Result / ingredient toggle at the box's right end (#20)
+            let mode = search::effective_mode(key, self.show.crafting_fields.search_mode);
+            if Button::image(self.imgs.nothing)
+                .w_h(SEARCH_MODE_W, 20.0)
+                .top_right_with_margins_on(state.ids.input_bg_search, 0.0, 0.0)
+                .label(&self.localized_strings.get_msg(mode.label_key()))
+                .label_font_id(self.fonts.cyri.conrod_id)
+                .label_font_size(self.fonts.cyri.scale(11))
+                .label_color(TEXT_COLOR)
+                .hover_image(self.imgs.selection_hover)
+                .press_image(self.imgs.selection_press)
                 .parent(state.ids.window)
-                .set(state.ids.input_search, ui)
+                .with_tooltip(
+                    self.tooltip_manager,
+                    &self.localized_strings.get_msg("hud-crafting-search_mode"),
+                    "",
+                    &tabs_tooltip,
+                    TEXT_COLOR,
+                )
+                .set(state.ids.btn_search_mode, ui)
+                .was_clicked()
             {
-                events.push(Event::SearchRecipe(Some(string)));
+                let (text, mode) = search::toggle(key, self.show.crafting_fields.search_mode);
+                events.push(Event::SearchRecipe(Some(text)));
+                events.push(Event::SearchMode(mode));
+            }
+            // One line: a long name shows its end and scrolls in the box
+            let search_w = 158.0 - SEARCH_MODE_W;
+            let font_size = self.fonts.cyri.scale(14);
+            let from = match ui.fonts.get(self.fonts.cyri.conrod_id) {
+                Some(font) => search::visible_from(key, |shown| {
+                    text::line::width(shown, font, font_size) <= search_w - 4.0
+                }),
+                None => 0,
+            };
+            let visible = &key[from..];
+            let mut search_box = TextEdit::new(visible)
+                .top_left_with_margins_on(state.ids.btn_close_search, -2.0, 18.0)
+                .w_h(search_w, 20.0)
+                .font_id(self.fonts.cyri.conrod_id)
+                .font_size(font_size)
+                .color(TEXT_COLOR)
+                .parent(state.ids.window);
+            if from != state.search_from {
+                // The text moved under the cursor: put it back at the end
+                search_box = search_box.cursor_pos(text::cursor::Index {
+                    line: 0,
+                    char: visible.chars().count(),
+                });
+                state.update(|s| s.search_from = from);
+            }
+            if let Some(string) = search_box.set(state.ids.input_search, ui) {
+                events.push(Event::SearchRecipe(Some(search::edited(
+                    key, from, &string,
+                ))));
             }
         } else {
             Text::new(&self.localized_strings.get_msg("hud-crafting-recipes"))
