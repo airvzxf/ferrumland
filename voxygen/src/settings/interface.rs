@@ -71,6 +71,8 @@ pub struct InterfaceSettings {
     pub quest_tracker_show: bool,
     pub quest_tracker_rows: u32,
     pub pause_menu_overlay_opacity: f32,
+    /// Arrows that help to keep the glider level (#39).
+    pub glider_hint: bool,
 }
 
 impl Default for InterfaceSettings {
@@ -134,6 +136,7 @@ impl Default for InterfaceSettings {
             toggle_hotkey_hints: true,
             quest_tracker_show: true,
             quest_tracker_rows: 5,
+            glider_hint: true,
         }
     }
 }

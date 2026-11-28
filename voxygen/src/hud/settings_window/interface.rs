@@ -48,6 +48,8 @@ widget_ids! {
         compact_item_slots_button_label,
         hotkey_hints_button,
         hotkey_hints_button_label,
+        glider_hint_button,
+        glider_hint_button_label,
         quest_tracker_button,
         quest_tracker_button_label,
         quest_tracker_rows_text,
@@ -456,6 +458,30 @@ impl Widget for Interface<'_> {
         .color(TEXT_COLOR)
         .set(state.ids.hotkey_hints_button_label, ui);
 
+        // Glider stabilisation arrows (#39)
+        let show_glider_hint = ToggleButton::new(
+            self.global_state.settings.interface.glider_hint,
+            self.imgs.checkbox,
+            self.imgs.checkbox_checked,
+        )
+        .w_h(18.0, 18.0)
+        .down_from(state.ids.hotkey_hints_button, 8.0)
+        .hover_images(self.imgs.checkbox_mo, self.imgs.checkbox_checked_mo)
+        .press_images(self.imgs.checkbox_press, self.imgs.checkbox_checked)
+        .set(state.ids.glider_hint_button, ui);
+
+        if self.global_state.settings.interface.glider_hint != show_glider_hint {
+            events.push(ToggleGliderHint(show_glider_hint));
+        }
+
+        Text::new(&self.localized_strings.get_msg("hud-settings-glider_hint"))
+            .right_from(state.ids.glider_hint_button, 10.0)
+            .font_size(self.fonts.cyri.scale(14))
+            .font_id(self.fonts.cyri.conrod_id)
+            .graphics_for(state.ids.glider_hint_button)
+            .color(TEXT_COLOR)
+            .set(state.ids.glider_hint_button_label, ui);
+
         // Quest tracker
         let show_quest_tracker = ToggleButton::new(
             self.global_state.settings.interface.quest_tracker_show,
@@ -463,7 +489,7 @@ impl Widget for Interface<'_> {
             self.imgs.checkbox_checked,
         )
         .w_h(18.0, 18.0)
-        .down_from(state.ids.hotkey_hints_button, 8.0)
+        .down_from(state.ids.glider_hint_button, 8.0)
         .hover_images(self.imgs.checkbox_mo, self.imgs.checkbox_checked_mo)
         .press_images(self.imgs.checkbox_press, self.imgs.checkbox_checked)
         .set(state.ids.quest_tracker_button, ui);
