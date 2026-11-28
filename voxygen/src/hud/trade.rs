@@ -969,7 +969,8 @@ impl Widget for Trade<'_> {
             {
                 trade_balance::TradeBalance::new(
                     summary,
-                    [state.ids.inv_alignment[me], state.ids.inv_alignment[1 - me]],
+                    [state.ids.offer_headers[me], state.ids.offer_headers[1 - me]],
+                    state.ids.phase_indicator,
                     state.ids.bg,
                     self.fonts,
                     self.localized_strings,

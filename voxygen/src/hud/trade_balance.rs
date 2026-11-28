@@ -159,13 +159,16 @@ widget_ids! {
     }
 }
 
-/// Draws a [`Summary`]: the value of each offer at the right of its header
-/// and the balance line, centred above both offers.
+/// Draws a [`Summary`]: the value of each offer on its own line under the
+/// offer header, and the balance line centred under the phase text.
 #[derive(WidgetCommon)]
 pub struct TradeBalance<'a> {
     summary: Summary,
-    /// The offer panes: the player's and the merchant's.
-    panes: [widget::Id; 2],
+    /// The offer headers: the player's and the merchant's.
+    headers: [widget::Id; 2],
+    /// The phase text at the top of the window; the balance line goes under
+    /// it, so it follows the text whether it has one line or two.
+    phase: widget::Id,
     window: widget::Id,
     fonts: &'a Fonts,
     i18n: &'a Localization,
@@ -176,14 +179,16 @@ pub struct TradeBalance<'a> {
 impl<'a> TradeBalance<'a> {
     pub fn new(
         summary: Summary,
-        panes: [widget::Id; 2],
+        headers: [widget::Id; 2],
+        phase: widget::Id,
         window: widget::Id,
         fonts: &'a Fonts,
         i18n: &'a Localization,
     ) -> Self {
         Self {
             summary,
-            panes,
+            headers,
+            phase,
             window,
             fonts,
             i18n,
@@ -220,8 +225,8 @@ impl Widget for TradeBalance<'_> {
                 "hud-trade-balance-value",
                 &i18n::fluent_args! { "value" => value.round() as u32 },
             ))
-            .up_from(self.panes[i], 22.0)
-            .align_right_of(self.panes[i])
+            .down_from(self.headers[i], 2.0)
+            .align_left_of(self.headers[i])
             .font_id(self.fonts.cyri.conrod_id)
             .font_size(self.fonts.cyri.scale(14))
             .color(TEXT_COLOR)
@@ -246,7 +251,8 @@ impl Widget for TradeBalance<'_> {
             Line::Even => (self.i18n.get_msg("hud-trade-balance-even"), TEXT_COLOR),
         };
         Text::new(&text)
-            .mid_top_with_margin_on(self.window, 104.0)
+            .down_from(self.phase, 6.0)
+            .align_middle_x_of(self.window)
             .font_id(self.fonts.cyri.conrod_id)
             .font_size(self.fonts.cyri.scale(16))
             .color(color)
