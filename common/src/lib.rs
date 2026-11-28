@@ -38,6 +38,7 @@ pub mod link;
 pub mod lod;
 pub mod lottery;
 pub mod map;
+pub mod map_airships;
 pub mod mounting;
 pub mod npc;
 pub mod outcome;

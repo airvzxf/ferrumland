@@ -139,6 +139,7 @@
 #![feature(never_type, binary_heap_drain_sorted)]
 
 pub mod ai;
+pub mod airship_map;
 pub mod data;
 pub mod event;
 pub mod generate;

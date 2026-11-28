@@ -676,6 +676,8 @@ image_ids! {
         mmap_site_bridge_hover: "voxygen.element.ui.map.buttons.bridge_hover",
         mmap_site_bridge_bg: "voxygen.element.ui.map.buttons.bridge_bg",
         mmap_site_glider_course: "voxygen.element.ui.map.buttons.glider_course",
+        // Airships on the world map (nemesis #5)
+        mmap_airship: "voxygen.element.animation.loaders.ship1",
         mmap_site_glider_course_hover: "voxygen.element.ui.map.buttons.glider_course_hover",
         mmap_site_glider_course_bg: "voxygen.element.ui.map.buttons.glider_course_bg",
         mmap_site_cave_bg: "voxygen.element.ui.map.buttons.cave_bg",

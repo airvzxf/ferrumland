@@ -402,6 +402,7 @@ fn fly_airship(
         };
 
         let context_end_time = ctx.time.0 + fly_duration as f64;
+        ctx.controller.airship_phase_end = Some(context_end_time);
 
         match phase {
             AirshipFlightPhase::DepartureCruise => {

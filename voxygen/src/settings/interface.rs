@@ -52,6 +52,16 @@ pub struct InterfaceSettings {
     pub map_show_voxel_map: bool,
     pub map_show_quests: bool,
     pub map_show_quest_givers: bool,
+    /// Airship routes and airships on the world map (nemesis #5).
+    pub map_show_airships: bool,
+    /// Dungeon types of the map filter tree shown differently from the
+    /// "Dungeons" box (nemesis #7).
+    pub map_flipped_dungeon_kinds: HashSet<String>,
+    /// Towns and dungeons shown differently from their parent box (#7).
+    pub map_flipped_sites: HashSet<u64>,
+    /// Towns picked under Airships: only the airship legs from or to them
+    /// are drawn; none picked, every route (#5).
+    pub map_airship_towns: HashSet<u64>,
     pub minimap_show: bool,
     /// Learned recipes the player unticked in the diary, hidden from the
     /// crafting window (#23). Keys of the recipe book manifest; the same
@@ -120,6 +130,10 @@ impl Default for InterfaceSettings {
             map_show_voxel_map: true,
             map_show_quests: true,
             map_show_quest_givers: true,
+            map_show_airships: true,
+            map_flipped_dungeon_kinds: HashSet::new(),
+            map_flipped_sites: HashSet::new(),
+            map_airship_towns: HashSet::new(),
             minimap_show: true,
             crafting_hidden_recipes: HashSet::new(),
             minimap_face_north: true,
