@@ -13,6 +13,9 @@ use conrod_core::{
 use i18n::Localization;
 
 const SHORT_COLOR: Color = Color::Rgba(0.9, 0.3, 0.3, 1.0);
+/// Vertical distance between the centres of the Selection and Equipped
+/// buttons in the crafting window (15 px and 45 px under the slot).
+const SELECTION_ABOVE_EQUIPPED: f64 = 30.0;
 
 /// Coins after paying a repair.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -39,14 +42,14 @@ widget_ids! {
     }
 }
 
-/// Draws the price and the coins left for the selected item (under its
-/// slot) and for the Equipped and All buttons (left and right of each).
+/// Draws the price and the coins left for the Selection, Equipped and All
+/// buttons (left and right of each).
 #[derive(WidgetCommon)]
 pub struct RepairCost<'a> {
     coins: u64,
     /// Selected item, equipped items, everything.
     costs: [u32; 3],
-    slot: widget::Id,
+    /// Equipped and All buttons.
     buttons: [widget::Id; 2],
     parent: widget::Id,
     fonts: &'a Fonts,
@@ -59,7 +62,6 @@ impl<'a> RepairCost<'a> {
     pub fn new(
         coins: u64,
         costs: [u32; 3],
-        slot: widget::Id,
         buttons: [widget::Id; 2],
         parent: widget::Id,
         fonts: &'a Fonts,
@@ -68,7 +70,6 @@ impl<'a> RepairCost<'a> {
         Self {
             coins,
             costs,
-            slot,
             buttons,
             parent,
             fonts,
@@ -129,48 +130,33 @@ impl Widget for RepairCost<'_> {
             }
             let (cost_text, after_text, color) = self.texts(cost);
             let (cost_id, after_id) = (state.ids.costs[i], state.ids.afters[i]);
-            if i == 0 {
-                // Selected item: two lines under the slot
-                Text::new(&cost_text)
-                    .down_from(self.slot, 4.0)
-                    .align_middle_x_of(self.slot)
-                    .font_id(font)
-                    .font_size(self.fonts.cyri.scale(12))
-                    .color(TEXT_COLOR)
-                    .parent(self.parent)
-                    .graphics_for(self.parent)
-                    .set(cost_id, ui);
-                Text::new(&after_text)
-                    .down_from(cost_id, 2.0)
-                    .align_middle_x_of(self.slot)
-                    .font_id(font)
-                    .font_size(self.fonts.cyri.scale(12))
-                    .color(color)
-                    .parent(self.parent)
-                    .graphics_for(self.parent)
-                    .set(after_id, ui);
+            // Every row: price on the left of its button, coins left on the
+            // right. The Selection button sits right above Equipped (same
+            // size and x, centre 30 px higher); it is drawn after this widget,
+            // so its row is placed from the Equipped button instead.
+            let (button, dy) = if i == 0 {
+                (self.buttons[0], SELECTION_ABOVE_EQUIPPED)
             } else {
-                // Equipped / All: price on the left, coins left on the right
-                let button = self.buttons[i - 1];
-                Text::new(&cost_text)
-                    .left_from(button, 6.0)
-                    .align_middle_y_of(button)
-                    .font_id(font)
-                    .font_size(self.fonts.cyri.scale(11))
-                    .color(TEXT_COLOR)
-                    .parent(self.parent)
-                    .graphics_for(self.parent)
-                    .set(cost_id, ui);
-                Text::new(&after_text)
-                    .right_from(button, 6.0)
-                    .align_middle_y_of(button)
-                    .font_id(font)
-                    .font_size(self.fonts.cyri.scale(11))
-                    .color(color)
-                    .parent(self.parent)
-                    .graphics_for(self.parent)
-                    .set(after_id, ui);
-            }
+                (self.buttons[i - 1], 0.0)
+            };
+            Text::new(&cost_text)
+                .left_from(button, 6.0)
+                .y_relative_to(button, dy)
+                .font_id(font)
+                .font_size(self.fonts.cyri.scale(11))
+                .color(TEXT_COLOR)
+                .parent(self.parent)
+                .graphics_for(self.parent)
+                .set(cost_id, ui);
+            Text::new(&after_text)
+                .right_from(button, 6.0)
+                .y_relative_to(button, dy)
+                .font_id(font)
+                .font_size(self.fonts.cyri.scale(11))
+                .color(color)
+                .parent(self.parent)
+                .graphics_for(self.parent)
+                .set(after_id, ui);
         }
     }
 }

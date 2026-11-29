@@ -1870,7 +1870,6 @@ impl Widget for Crafting<'_> {
                             repair_cost::equipped_cost(self.inventory),
                             repair_cost::all_cost(self.inventory),
                         ],
-                        state.ids.craft_slots[0],
                         [state.ids.repair_buttons[0], state.ids.repair_buttons[1]],
                         state.ids.align_ing,
                         self.fonts,
