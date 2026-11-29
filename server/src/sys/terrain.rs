@@ -528,8 +528,8 @@ impl SpawnEntityData {
             _ => false,
         };
 
-        let trade_for_site = if matches!(agent_mark, Some(agent::Mark::Merchant)) {
-            economy.map(|e| e.id)
+        let trade_for_site = if let Some(agent::Mark::Merchant(trader)) = agent_mark {
+            economy.map(|e| (e.id, trader))
         } else {
             None
         };

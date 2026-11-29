@@ -4,8 +4,7 @@ use common::{
         BuffData, BuffKind,
         inventory::trade_pricing::TradePricing,
         item::{
-            Effects, Item, ItemDefinitionId, ItemDesc, ItemI18n, ItemKind, MaterialKind,
-            MaterialStatManifest, Quality,
+            Effects, Item, ItemDesc, ItemI18n, ItemKind, MaterialKind, MaterialStatManifest,
             armor::{Armor, ArmorKind, Protection},
             tool::{Hands, Tool, ToolKind},
         },
@@ -40,24 +39,19 @@ pub fn formatted_float_signed<F: num_traits::Float + Display>(f: F, dec: usize) 
         .to_string()
 }
 
+/// The buy and sell lines of an item's tooltip while trading, and how good a
+/// deal it is (0.0 bad … 1.0 good). The sell line says so when the trader does
+/// not buy the item (#26).
 pub fn price_desc<'a>(
     prices: &Option<SitePrices>,
-    item_definition_id: ItemDefinitionId<'_>,
-    quality: Quality,
+    item: &dyn ItemDesc,
     i18n: &'a Localization,
 ) -> Option<(Cow<'a, str>, Cow<'a, str>, f32)> {
     let prices = prices.as_ref()?;
+    let item_definition_id = item.item_definition_id();
     let materials = TradePricing::get_materials(&item_definition_id)?;
     let coinprice = prices.values.get(&Good::Coin).cloned().unwrap_or(1.0);
-    let buyprice: f32 = materials
-        .iter()
-        .map(|e| prices.values.get(&e.1).cloned().unwrap_or_default() * e.0)
-        .sum();
-    let sellprice = materials
-        .iter()
-        .map(|e| prices.values.get(&e.1).cloned().unwrap_or_default() * e.0)
-        .sum::<f32>()
-        * TradePricing::good_from_itemdef_id(item_definition_id).sell_discount(quality);
+    let buyprice = prices.buy_value(item)?;
 
     let deal_goodness: f32 = materials
         .iter()
@@ -71,10 +65,13 @@ pub fn price_desc<'a>(
         "coin_num" => buyprice / coinprice,
         "coin_formatted" => format!("{:0.1}", buyprice / coinprice),
     });
-    let sell_string = i18n.get_msg_ctx("hud-trade-sell", &fluent_args! {
-        "coin_num" => sellprice / coinprice,
-        "coin_formatted" => format!("{:0.1}", sellprice / coinprice),
-    });
+    let sell_string = match prices.sell_value(item) {
+        Some(sellprice) => i18n.get_msg_ctx("hud-trade-sell", &fluent_args! {
+            "coin_num" => sellprice / coinprice,
+            "coin_formatted" => format!("{:0.1}", sellprice / coinprice),
+        }),
+        None => i18n.get_msg("hud-trade-not_bought"),
+    };
 
     let deal_goodness = match deal_goodness {
         x if x < -2.5 => 0.0,

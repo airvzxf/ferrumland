@@ -67,6 +67,7 @@ fn slot(i: u16) -> InvSlotId { InvSlotId::new(0, i) }
 fn prices_with_coin_at(value: f32) -> SitePrices {
     SitePrices {
         values: [(Good::Coin, value)].into_iter().collect(),
+        trader: None,
     }
 }
 

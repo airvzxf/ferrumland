@@ -328,16 +328,10 @@ pub fn handle_invite_accept(data: &mut InviteResponseData, entity: Entity) {
                     let pricing = data
                         .agents
                         .get(inviter)
-                        .and_then(|a| {
-                            a.behavior
-                                .trade_site()
-                                .and_then(|id| data.index.get_site_prices(id))
-                        })
+                        .and_then(|a| a.behavior.trade_prices(|id| data.index.get_site_prices(id)))
                         .or_else(|| {
                             data.agents.get(entity).and_then(|a| {
-                                a.behavior
-                                    .trade_site()
-                                    .and_then(|id| data.index.get_site_prices(id))
+                                a.behavior.trade_prices(|id| data.index.get_site_prices(id))
                             })
                         });
                     #[cfg(not(feature = "worldgen"))]

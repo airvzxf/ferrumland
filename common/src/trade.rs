@@ -3,11 +3,15 @@ use std::cmp::Ordering;
 use crate::{
     comp::inventory::{
         Inventory,
-        item::{AbilityMap, Item, ItemDefinitionIdOwned, MaterialStatManifest, Quality},
+        item::{
+            AbilityMap, Item, ItemDefinitionId, ItemDefinitionIdOwned, ItemDesc,
+            MaterialStatManifest, Quality,
+        },
         slot::InvSlotId,
         trade_pricing::TradePricing,
     },
     terrain::BiomeKind,
+    trader::{TraderKind, buy_markup},
     uid::Uid,
 };
 use hashbrown::HashMap;
@@ -403,9 +407,59 @@ pub struct SiteInformation {
 #[derive(Clone, Debug, Default, Serialize, Deserialize)]
 pub struct SitePrices {
     pub values: HashMap<Good, f32>,
+    /// The trader these prices are for: what they buy ([`TraderKind::buys`]).
+    /// `None` buys everything.
+    #[serde(default)]
+    pub trader: Option<TraderKind>,
 }
 
 impl SitePrices {
+    /// These prices, for `trader`.
+    #[must_use]
+    pub fn for_trader(mut self, trader: Option<TraderKind>) -> Self {
+        self.trader = trader;
+        self
+    }
+
+    /// Whether the trader takes `item` from a player.
+    pub fn buys(&self, item: &dyn ItemDesc) -> bool {
+        self.trader.is_none_or(|trader| trader.buys(item))
+    }
+
+    /// The value of one item, before any markup or discount.
+    pub fn unit_value(&self, item: &ItemDefinitionId<'_>) -> Option<f32> {
+        let materials = TradePricing::get_materials(item)?;
+        Some(
+            materials
+                .iter()
+                .map(|(amount, material)| {
+                    self.values.get(material).copied().unwrap_or_default() * amount
+                })
+                .sum(),
+        )
+    }
+
+    /// What a player pays for one `item`, in value units (#28).
+    pub fn buy_value(&self, item: &dyn ItemDesc) -> Option<f32> {
+        let id = item.item_definition_id();
+        let good = TradePricing::good_from_itemdef_id(id.clone());
+        Some(self.unit_value(&id)? * buy_markup(good, item.quality()))
+    }
+
+    /// What the trader pays for one `item`, in value units; `None` when they
+    /// do not buy it (#26).
+    pub fn sell_value(&self, item: &dyn ItemDesc) -> Option<f32> {
+        if !self.buys(item) {
+            return None;
+        }
+        let id = item.item_definition_id();
+        let good = TradePricing::good_from_itemdef_id(id.clone());
+        Some(self.unit_value(&id)? * good.sell_discount(item.quality()))
+    }
+
+    /// The value of what side `who` offers: what the trader pays for it when
+    /// `reduce` (the player sells), what the trader charges for it otherwise.
+    /// `None` when an item has no price or the trader does not buy it.
     pub fn balance(
         &self,
         offers: &[HashMap<InvSlotId, u32>; 2],
@@ -419,32 +473,21 @@ impl SitePrices {
                 inventories[who]
                     .as_ref()
                     .map(|ri| {
-                        let item = ri.inventory.get(slot)?;
-                        let vec = TradePricing::get_materials(&item.name.as_ref())?;
-                        let good = TradePricing::good_from_item(&item.name);
-                        Some(
-                            vec.iter()
-                                .map(|(amount2, material)| {
-                                    self.values.get(material).copied().unwrap_or_default()
-                                        * *amount2
-                                })
-                                .sum::<f32>()
-                                * (*amount as f32)
-                                * (if reduce {
-                                    good.sell_discount(
-                                        // I wish I knew a better way to turn
-                                        // `ItemDefinitionIdOwned` into `Quality`
-                                        Item::new_from_item_definition_id(
-                                            item.name.as_ref(),
-                                            &AbilityMap::load().read(),
-                                            &MaterialStatManifest::load().read(),
-                                        )
-                                        .map_or(Quality::Low, |i| i.quality()),
-                                    )
-                                } else {
-                                    1.0
-                                }),
+                        let reduced = ri.inventory.get(slot)?;
+                        // I wish I knew a better way to turn
+                        // `ItemDefinitionIdOwned` into `Quality`
+                        let item = Item::new_from_item_definition_id(
+                            reduced.name.as_ref(),
+                            &AbilityMap::load().read(),
+                            &MaterialStatManifest::load().read(),
                         )
+                        .ok();
+                        let value = match &item {
+                            Some(item) if reduce => self.sell_value(item)?,
+                            Some(item) => self.buy_value(item)?,
+                            None => self.unit_value(&reduced.name.as_ref())?,
+                        };
+                        Some(value * (*amount as f32))
                     })
                     .unwrap_or(Some(0.0))
             })

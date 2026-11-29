@@ -61,7 +61,8 @@ pub enum Alignment {
 
 #[derive(Copy, Clone, Debug, PartialEq, Eq)]
 pub enum Mark {
-    Merchant,
+    /// A village trader, and what they buy (#26).
+    Merchant(crate::trader::TraderKind),
     Guard,
 }
 
@@ -151,6 +152,7 @@ pub enum TradingBehavior {
     None,
     RequireBalanced {
         trade_site: SiteId,
+        trader: crate::trader::TraderKind,
     },
     AcceptFood,
 }
@@ -202,11 +204,14 @@ impl Behavior {
     }
 
     /// Builder function
-    /// Set trade_site if Option is Some
+    /// Set trade_site and the kind of trader if Option is Some
     #[must_use]
-    pub fn with_trade_site(mut self, trade_site: Option<SiteId>) -> Self {
-        if let Some(trade_site) = trade_site {
-            self.trading_behavior = TradingBehavior::RequireBalanced { trade_site };
+    pub fn with_trade_site(
+        mut self,
+        trade_site: Option<(SiteId, crate::trader::TraderKind)>,
+    ) -> Self {
+        if let Some((trade_site, trader)) = trade_site {
+            self.trading_behavior = TradingBehavior::RequireBalanced { trade_site, trader };
         }
         self
     }
@@ -242,11 +247,28 @@ impl Behavior {
 
     /// Get the trade site at which this behavior evaluates prices, if it does
     pub fn trade_site(&self) -> Option<SiteId> {
-        if let TradingBehavior::RequireBalanced { trade_site } = self.trading_behavior {
+        if let TradingBehavior::RequireBalanced { trade_site, .. } = self.trading_behavior {
             Some(trade_site)
         } else {
             None
         }
+    }
+
+    /// The kind of trader this behavior buys as, if it trades for a site
+    pub fn trader(&self) -> Option<crate::trader::TraderKind> {
+        if let TradingBehavior::RequireBalanced { trader, .. } = self.trading_behavior {
+            Some(trader)
+        } else {
+            None
+        }
+    }
+
+    /// The prices this behavior trades at, from its site's `prices`
+    pub fn trade_prices(
+        &self,
+        prices: impl FnOnce(SiteId) -> Option<SitePrices>,
+    ) -> Option<SitePrices> {
+        prices(self.trade_site()?).map(|prices| prices.for_trader(self.trader()))
     }
 }
 

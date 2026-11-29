@@ -510,6 +510,16 @@ impl<'a> Widget for SlotGrid<'a> {
                     .as_ref()
                     .and_then(|(_, _, prices)| prices.clone());
 
+                // While trading, what the trader does not buy is greyed out in
+                // our bag (#26).
+                if self.is_us
+                    && prices_info
+                        .as_ref()
+                        .is_some_and(|prices| !prices.buys(item))
+                {
+                    slot_widget = slot_widget.with_content_color(Color::Rgba(0.3, 0.3, 0.3, 0.5));
+                }
+
                 if self.show_salvage && item.is_salvageable() {
                     let salvage_result: Vec<_> = item
                         .salvage_output()
