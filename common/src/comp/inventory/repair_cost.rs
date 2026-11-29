@@ -23,6 +23,10 @@ pub const COIN_ITEM: &str = "common.items.utility.coins";
 /// Orichalcum/Legendary.
 pub const FULL_REPAIR_COST: [u32; 6] = [20, 60, 150, 300, 600, 1200];
 
+/// A broken item (all durability lost) costs this many times the normal
+/// price.
+pub const BROKEN_SURCHARGE: u32 = 2;
+
 /// Kind of part, which scales the price.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Part {
@@ -54,7 +58,8 @@ pub fn tier(material: Option<Material>, quality: Quality) -> usize {
     }
 }
 
-/// Price in coins of repairing `lost` points of durability, rounded up.
+/// Price in coins of repairing `lost` points of durability, rounded up, times
+/// [`BROKEN_SURCHARGE`] when the item is broken.
 pub fn cost(tier: usize, part: Part, lost: u32) -> u32 {
     let base = FULL_REPAIR_COST[tier.min(FULL_REPAIR_COST.len() - 1)];
     let lost = lost.min(Item::MAX_DURABILITY);
@@ -62,7 +67,12 @@ pub fn cost(tier: usize, part: Part, lost: u32) -> u32 {
         Part::Main => Item::MAX_DURABILITY,
         Part::Minor => Item::MAX_DURABILITY * 2,
     };
-    (base * lost).div_ceil(den)
+    let price = (base * lost).div_ceil(den);
+    if lost == Item::MAX_DURABILITY {
+        price * BROKEN_SURCHARGE
+    } else {
+        price
+    }
 }
 
 fn part(kind: &ItemKind) -> Part {
