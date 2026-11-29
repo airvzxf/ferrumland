@@ -15,9 +15,6 @@
         items: [
             (10, "common.items.food.cheese"),
             (10, "common.items.food.plainsalad"),
-            (1, "common.items.recipes.food"),
-            (1, "common.items.recipes.armor.woolen"),
-            (1, "common.items.recipes.armor.cotton"),
         ],
     ),
     meta: [],

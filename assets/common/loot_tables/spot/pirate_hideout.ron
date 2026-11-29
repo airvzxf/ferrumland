@@ -19,8 +19,6 @@
     (0.7, All([
         Item("common.items.armor.pirate.pants"),
         Item("common.items.armor.pirate.chest"),
-        Item("common.items.recipes.equipment.basic"),
-        Item("common.items.recipes.equipment.moderate"),
         MultiDrop(Item("common.items.consumable.potion_minor"), 2, 3),
         ],
     )),
@@ -33,7 +31,6 @@
     )),
     (0.2, All([
         Item("common.items.armor.misc.head.crown"),
-        Item("common.items.recipes.equipment.advanced"),
         Item("common.items.armor.misc.neck.gold"),
         ],
     )),

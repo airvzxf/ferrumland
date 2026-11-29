@@ -18,11 +18,10 @@
     ])),
     (0.8, MultiDrop(Lottery([
         // Recipes
-        (0.6, Item("common.items.recipes.instruments")),
         (0.6, Item("common.items.recipes.explosives")),
         (0.6, Item("common.items.recipes.utility")),
         (0.6, Item("common.items.recipes.potions")),
-        (0.6, Item("common.items.recipes.gliders")),
+        (0.6, Item("common.items.recipes.lanterns")),
         (1.0, Item("common.items.recipes.equipment.basic")),
         (1.0, Item("common.items.recipes.armor.silken")),
         (1.0, Item("common.items.recipes.metal.steel")),

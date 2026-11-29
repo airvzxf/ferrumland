@@ -1,4 +1,6 @@
 [
     // TODO: give it something unique
-    (1.0, LootTable("common.loot_tables.dungeon.gnarling.chest")),
+    // A ruin is no dungeon, so it drops a common chest's loot, without
+    // recipe books (#24).
+    (1.0, LootTable("common.loot_tables.sprite.chest")),
 ]
