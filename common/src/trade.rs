@@ -404,13 +404,34 @@ pub struct SiteInformation {
     pub unconsumed_stock: HashMap<Good, f32>,
 }
 
-#[derive(Clone, Debug, Default, Serialize, Deserialize)]
+#[derive(Clone, Debug, Serialize, Deserialize)]
 pub struct SitePrices {
     pub values: HashMap<Good, f32>,
     /// The trader these prices are for: what they buy ([`TraderKind::buys`]).
     /// `None` buys everything.
     #[serde(default)]
     pub trader: Option<TraderKind>,
+    /// How much more the trader charges this player, 1.0 for anybody but a
+    /// known thief (#31). What the player offers is worth this many times
+    /// less, coins included: buying costs this many times more and selling
+    /// pays this many times less.
+    #[serde(default = "no_markup")]
+    pub markup: f32,
+}
+
+fn no_markup() -> f32 { 1.0 }
+
+/// What traders charge a player marked as a thief (#31).
+pub const THIEF_MARKUP: f32 = 2.0;
+
+impl Default for SitePrices {
+    fn default() -> Self {
+        Self {
+            values: HashMap::default(),
+            trader: None,
+            markup: no_markup(),
+        }
+    }
 }
 
 impl SitePrices {
@@ -447,14 +468,21 @@ impl SitePrices {
     }
 
     /// What the trader pays for one `item`, in value units; `None` when they
-    /// do not buy it (#26).
+    /// do not buy it (#26). A thief's [`markup`](Self::markup) lowers it.
     pub fn sell_value(&self, item: &dyn ItemDesc) -> Option<f32> {
         if !self.buys(item) {
             return None;
         }
         let id = item.item_definition_id();
         let good = TradePricing::good_from_itemdef_id(id.clone());
-        Some(self.unit_value(&id)? * good.sell_discount(item.quality()))
+        Some(self.unit_value(&id)? * good.sell_discount(item.quality()) / self.markup)
+    }
+
+    /// These prices, charging `markup` (#31).
+    #[must_use]
+    pub fn with_markup(mut self, markup: f32) -> Self {
+        self.markup = markup;
+        self
     }
 
     /// The value of what side `who` offers: what the trader pays for it when
@@ -485,6 +513,9 @@ impl SitePrices {
                         let value = match &item {
                             Some(item) if reduce => self.sell_value(item)?,
                             Some(item) => self.buy_value(item)?,
+                            None if reduce => {
+                                self.unit_value(&reduced.name.as_ref())? / self.markup
+                            },
                             None => self.unit_value(&reduced.name.as_ref())?,
                         };
                         Some(value * (*amount as f32))

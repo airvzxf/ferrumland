@@ -147,7 +147,15 @@ pub fn summary(
         mine: worth.mine / coin,
         theirs: worth.theirs / coin,
     };
-    let line = line(values);
+    // What is missing is paid in the player's coins, worth `markup` times
+    // less to a thief's trader (#31); the favour is paid in the trader's
+    let line = match line(values) {
+        Line::Short(_) => {
+            let markup = prices.map_or(1.0, |prices| prices.markup);
+            Line::Short(((values.theirs - values.mine) * markup).ceil() as u32)
+        },
+        line => line,
+    };
     let coins = inventories[1 - me]
         .as_ref()
         .and_then(|merchant| coin_cap(line, coins_left(merchant, &offers[1 - me])));

@@ -68,6 +68,7 @@ fn prices_with_coin_at(value: f32) -> SitePrices {
     SitePrices {
         values: [(Good::Coin, value)].into_iter().collect(),
         trader: None,
+        markup: 1.0,
     }
 }
 
@@ -174,4 +175,32 @@ fn what_i_pay_rounds_up_to_a_tenth() {
     assert_eq!(coins_up(20.01), "20.1");
     assert_eq!(coins_up(0.3), "0.3");
     assert_eq!(coins_up(3.0), "3.0");
+}
+
+#[test]
+fn a_thief_pays_double_and_gets_half() {
+    // Me (party 1) offers 100 coins against the merchant's 100 (party 0)
+    let thief = prices().with_markup(2.0);
+    let inventories = [
+        Some(ReducedInventory {
+            inventory: [(slot(0), coins(500))].into_iter().collect(),
+        }),
+        Some(ReducedInventory {
+            inventory: [(slot(0), coins(500))].into_iter().collect(),
+        }),
+    ];
+    let even = [
+        [(slot(0), 100)].into_iter().collect(),
+        [(slot(0), 100)].into_iter().collect(),
+    ];
+    let shown = summary(Some(&thief), &even, &inventories, 1).unwrap();
+    // My 100 coins are worth 50 to the merchant: 100 more of mine balance it
+    assert_eq!(shown.values, v(50.0, 100.0));
+    assert_eq!(shown.line, Line::Short(100));
+    let selling = [HashMap::new(), [(slot(0), 100)].into_iter().collect()];
+    let shown = summary(Some(&thief), &selling, &inventories, 1).unwrap();
+    assert_eq!(shown.line, Line::Favor(50));
+    // Anybody else trades at par
+    let fair = summary(Some(&prices()), &even, &inventories, 1).unwrap();
+    assert_eq!(fair.line, Line::Even);
 }

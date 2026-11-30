@@ -62,8 +62,8 @@ pub fn price_desc<'a>(
     let deal_goodness = deal_goodness.log(2.0);
 
     let buy_string = i18n.get_msg_ctx("hud-trade-buy", &fluent_args! {
-        "coin_num" => buyprice / coinprice,
-        "coin_formatted" => super::trade_balance::coins_up(buyprice / coinprice),
+        "coin_num" => buyprice * prices.markup / coinprice,
+        "coin_formatted" => super::trade_balance::coins_up(buyprice * prices.markup / coinprice),
     });
     let sell_string = match prices.sell_value(item) {
         Some(sellprice) => i18n.get_msg_ctx("hud-trade-sell", &fluent_args! {

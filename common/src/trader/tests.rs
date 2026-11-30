@@ -124,7 +124,11 @@ fn flat_prices(trader: Option<TraderKind>) -> SitePrices {
             values.insert(*good, 1.0);
         }
     }
-    SitePrices { values, trader }
+    SitePrices {
+        values,
+        trader,
+        markup: 1.0,
+    }
 }
 
 /// One `id` offered by side 0.

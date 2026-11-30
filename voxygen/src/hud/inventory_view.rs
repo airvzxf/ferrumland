@@ -141,10 +141,12 @@ pub fn keeps_slot(trader_sort: Option<TradeSort>, has_item: bool) -> bool {
 }
 
 /// Coins the trader asks for one `item`: the buy price shown in its tooltip
-/// (`util::price_desc`), markup included (#28).
+/// (`util::price_desc`), markup included (#28), a thief's too (#31).
 pub fn unit_price(prices: &SitePrices, item: &Item) -> f32 {
     let coin = prices.values.get(&Good::Coin).copied().unwrap_or(1.0);
-    prices.buy_value(item).map_or(0.0, |value| value / coin)
+    prices
+        .buy_value(item)
+        .map_or(0.0, |value| value * prices.markup / coin)
 }
 
 /// What the trader's window shows: search text, order and direction.

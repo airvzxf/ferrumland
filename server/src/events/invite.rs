@@ -243,6 +243,7 @@ pub struct InviteResponseData<'a> {
     clients: ReadStorage<'a, Client>,
     alignments: ReadStorage<'a, comp::Alignment>,
     map_markers: ReadStorage<'a, comp::MapMarker>,
+    buffs: ReadStorage<'a, comp::Buffs>,
 }
 
 impl ServerEvent for InviteResponseEvent {
@@ -333,6 +334,12 @@ pub fn handle_invite_accept(data: &mut InviteResponseData, entity: Entity) {
                             data.agents.get(entity).and_then(|a| {
                                 a.behavior.trade_prices(|id| data.index.get_site_prices(id))
                             })
+                        })
+                        .map(|prices| {
+                            prices.with_markup(super::trade::theft_markup([
+                                data.buffs.get(inviter),
+                                data.buffs.get(entity),
+                            ]))
                         });
                     #[cfg(not(feature = "worldgen"))]
                     let pricing = None;
