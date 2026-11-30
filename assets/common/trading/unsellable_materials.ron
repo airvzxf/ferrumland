@@ -25,7 +25,7 @@
     (0.1, Item("common.items.log.frostwood")),
     (0.2, Item("common.items.log.ironwood")),
     (0.5, Item("common.items.log.hardwood")),
-    (1.0, Item("common.items.log.bamboo")),
+    (5.0, Item("common.items.log.bamboo")),
 
     // High tier Animal Hide
     (0.025, Item("common.items.crafting_ing.hide.dragon_scale")),
@@ -46,21 +46,21 @@
     (0.05, Item("common.items.crafting_ing.alkahest")),
     (0.05, Item("common.items.crafting_ing.dwarven_battery")),
     (0.3, Item("common.items.crafting_ing.animal_misc.lively_vine")),
-    (0.5, Item("common.items.crafting_ing.sticky_thread")),
-    (1.0, Item("common.items.crafting_ing.earthern_shard")),
+    (2.5, Item("common.items.crafting_ing.sticky_thread")),
+    (0.2, Item("common.items.crafting_ing.earthern_shard")),
 
     // High tier Flowers
-    (1.0, Item("common.items.flowers.pyrebloom")),
-    (2.0, Item("common.items.flowers.moonbell")),
+    (0.2, Item("common.items.flowers.pyrebloom")),
+    (0.4, Item("common.items.flowers.moonbell")),
 
     // Sea Materials
     (0.05, Item("common.items.crafting_ing.abyssal_heart")),
     (0.085, Item("common.items.crafting_ing.pearl")),
     (0.25, Item("common.items.crafting_ing.brinestone")),
-    (1.0, Item("common.items.crafting_ing.coral_branch")),
+    (5.0, Item("common.items.crafting_ing.coral_branch")),
 
     // Ultra Rare drops
     (0.005, Item("common.items.crafting_ing.mindflayer_bag_damaged")),
-    (0.001, Item("common.items.crafting_ing.glacial_crystal")),
-    (0.001, Item("common.items.crafting_ing.molten_core")),
+    (0.005, Item("common.items.crafting_ing.glacial_crystal")),
+    (0.005, Item("common.items.crafting_ing.molten_core")),
 ]
