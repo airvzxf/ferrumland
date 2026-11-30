@@ -74,6 +74,17 @@ pub fn line(values: Values) -> Line {
     }
 }
 
+/// `coins` with one decimal, rounded down: what the player gets, so the
+/// screen never promises a tenth more than the merchant pays (20.97 shows
+/// 20.9, and 20 coins balance it).
+pub fn coins_down(coins: f32) -> String {
+    // The small margin keeps float noise (20.000002) from losing a tenth
+    format!("{:.1}", ((coins * 10.0) + 1e-3).floor() / 10.0)
+}
+
+/// `coins` with one decimal, rounded up: what the player pays.
+pub fn coins_up(coins: f32) -> String { format!("{:.1}", ((coins * 10.0) - 1e-3).ceil() / 10.0) }
+
 /// The coins the merchant can still add: those in its inventory and not yet
 /// in its offer.
 pub fn coins_left(inventory: &ReducedInventory, offer: &HashMap<InvSlotId, u32>) -> u32 {
@@ -220,10 +231,11 @@ impl Widget for TradeBalance<'_> {
             state.update(|s| s.ids.values.resize(2, &mut ui.widget_id_generator()));
         }
         let Values { mine, theirs } = self.summary.values;
-        for (i, value) in [mine, theirs].into_iter().enumerate() {
+        // Each side rounded against the player, as the merchant accepts
+        for (i, value) in [coins_down(mine), coins_up(theirs)].into_iter().enumerate() {
             Text::new(&self.i18n.get_msg_ctx(
                 "hud-trade-balance-value",
-                &i18n::fluent_args! { "value" => value.round() as u32 },
+                &i18n::fluent_args! { "value" => value },
             ))
             .down_from(self.headers[i], 2.0)
             .align_left_of(self.headers[i])
