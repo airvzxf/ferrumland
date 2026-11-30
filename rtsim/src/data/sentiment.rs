@@ -215,6 +215,22 @@ mod tests {
         assert!(s.is(Sentiment::ENEMY) && !s.is(Sentiment::VILLAIN));
     }
 
+    /// Dying settles thefts (#31) with `limit_below(NEGATIVE)`: an enemy goes
+    /// back to neutral, and a friend stays a friend.
+    #[test]
+    fn forgiving_a_thief_makes_them_neutral() {
+        let mut s = Sentiment::DEFAULT;
+        s.change_by(-0.32, Sentiment::ENEMY - 0.05);
+        s.change_by(-0.32, Sentiment::ENEMY - 0.05);
+        s.limit_below(Sentiment::NEGATIVE);
+        assert!(!s.is(Sentiment::NEGATIVE) && !s.is(Sentiment::POSITIVE));
+
+        let mut friend = Sentiment::DEFAULT;
+        friend.change_by(0.7, 1.0);
+        friend.limit_below(Sentiment::NEGATIVE);
+        assert!(friend.is(Sentiment::FRIEND));
+    }
+
     /// A cap of exactly ENEMY never reaches ENEMY, because the cap truncates.
     #[test]
     fn enemy_cap_alone_never_reaches_enemy() {

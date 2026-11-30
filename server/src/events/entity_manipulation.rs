@@ -563,6 +563,8 @@ pub struct DestroyEventData<'a> {
     agents: ReadStorage<'a, Agent>,
     #[cfg(feature = "worldgen")]
     rtsim_actors: ReadStorage<'a, rtsim::ActorId>,
+    #[cfg(feature = "worldgen")]
+    theft_records: WriteStorage<'a, crate::rtsim::TheftRecord>,
     masses: ReadStorage<'a, comp::Mass>,
     event_buses: DestroyEvents<'a>,
     buffs: ReadStorage<'a, comp::Buffs>,
@@ -1226,6 +1228,28 @@ impl ServerEvent for DestroyEvent {
             };
 
             should_delete &= if data.clients.contains(ev.entity) {
+                // Dying settles a thief's thefts (#31).
+                #[cfg(feature = "worldgen")]
+                if data.players.contains(ev.entity)
+                    && data.buffs.get(ev.entity).is_some_and(|buffs| {
+                        buffs.contains_any(&[BuffKind::Thief, BuffKind::Wanted])
+                    })
+                {
+                    let site = data
+                        .theft_records
+                        .remove(ev.entity)
+                        .and_then(|record| record.site);
+                    super::theft_fine::settle_thefts(
+                        &mut data.rtsim,
+                        &data.index,
+                        &data.ability_map,
+                        &data.msm,
+                        data.inventories.get_mut(ev.entity).as_deref_mut(),
+                        data.clients.get(ev.entity),
+                        data.rtsim_actors.get(ev.entity).copied(),
+                        site,
+                    );
+                }
                 if let Some(vel) = data.velocities.get_mut(ev.entity) {
                     vel.0 = Vec3::zero();
                 }

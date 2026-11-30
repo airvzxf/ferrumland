@@ -202,6 +202,11 @@ impl RtSim {
         site
     }
 
+    /// Settles `thief`'s thefts at `site` once they have paid for them (#31).
+    pub fn hook_forgive_thief(&mut self, thief: ActorId, site: Option<SiteId>) {
+        self.state.get_data_mut().forgive_thief(thief, site);
+    }
+
     pub fn hook_load_chunk(
         &mut self,
         key: Vec2<i32>,

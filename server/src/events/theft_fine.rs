@@ -1,0 +1,161 @@
+//! The fine a player marked as a thief or wanted pays when they die (#31).
+
+use crate::{client::Client, rtsim::RtSim};
+use common::{
+    comp::{self, Inventory, item::MaterialStatManifest},
+    rtsim::{ActorId, ItemResource, SiteId},
+    trade::SitePrices,
+};
+use common_net::msg::ServerGeneral;
+use std::num::NonZeroU32;
+use world::IndexOwned;
+
+/// The share of a thief's coins, or of the sale value of their backpack, that
+/// dying costs them.
+const FINE_SHARE: u64 = 10;
+
+/// The coins fined from a thief with `coins` coins: a tenth, rounded down, and
+/// at least one if they have any.
+pub(super) fn coin_fine(coins: u64) -> u64 {
+    if coins == 0 {
+        0
+    } else {
+        (coins / FINE_SHARE).max(1)
+    }
+}
+
+/// Picks the items fined from a thief with no coins: from the most valuable
+/// down, the units that still fit in a tenth of what the whole backpack sells
+/// for. `items` holds the unit sale value and the amount of each stack; the
+/// result holds the index of each stack and how many units to take from it.
+pub(super) fn items_fine(items: &[(f32, u32)]) -> Vec<(usize, u32)> {
+    let total: f32 = items
+        .iter()
+        .map(|(value, amount)| value * *amount as f32)
+        .sum();
+    let mut left = total / FINE_SHARE as f32;
+    let mut order = (0..items.len())
+        .filter(|i| items[*i].0 > 0.0)
+        .collect::<Vec<_>>();
+    order.sort_by(|a, b| items[*b].0.total_cmp(&items[*a].0));
+    let mut taken = Vec::new();
+    for i in order {
+        let (value, amount) = items[i];
+        let units = ((left / value).floor() as u32).min(amount);
+        if units > 0 {
+            left -= value * units as f32;
+            taken.push((i, units));
+        }
+    }
+    taken
+}
+
+/// Fines a dead thief and has the town they stole from forgive them.
+pub(super) fn settle_thefts(
+    rtsim: &mut RtSim,
+    index: &IndexOwned,
+    ability_map: &comp::item::tool::AbilityMap,
+    msm: &MaterialStatManifest,
+    inventory: Option<&mut Inventory>,
+    client: Option<&Client>,
+    actor: Option<ActorId>,
+    site: Option<SiteId>,
+) {
+    let message = inventory
+        .and_then(|inventory| {
+            let prices = site.and_then(|site| site_prices(rtsim, index, site));
+            fine(inventory, prices.as_ref(), ability_map, msm)
+        })
+        .unwrap_or_else(|| comp::Content::localized("theft-forgiven"));
+
+    if let Some(actor) = actor {
+        rtsim.hook_forgive_thief(actor, site);
+    }
+    if let Some(client) = client {
+        client.send_fallible(ServerGeneral::server_msg(comp::ChatType::Meta, message));
+    }
+}
+
+fn site_prices(rtsim: &RtSim, index: &IndexOwned, site: SiteId) -> Option<SitePrices> {
+    let world_site = rtsim.state().data().sites.get(site)?.world_site?;
+    Some(
+        index
+            .sites
+            .get(world_site)
+            .economy
+            .as_ref()?
+            .get_site_prices(),
+    )
+}
+
+/// Takes the fine out of `inventory`; `None` when there was nothing to take.
+fn fine(
+    inventory: &mut Inventory,
+    prices: Option<&SitePrices>,
+    ability_map: &comp::item::tool::AbilityMap,
+    msm: &MaterialStatManifest,
+) -> Option<comp::Content> {
+    let coin = ItemResource::Coin.to_equivalent_item_def();
+    let coins = coin_fine(inventory.item_count(&coin));
+    if coins > 0 {
+        inventory.remove_item_amount(&coin, coins as u32, ability_map, msm)?;
+        return Some(comp::Content::localized_with_args("theft-fine-coins", [(
+            "amount", coins,
+        )]));
+    }
+
+    let prices = prices?;
+    let stacks = inventory
+        .slots_with_id()
+        .filter_map(|(slot, item)| {
+            let item = item.as_ref()?;
+            Some((slot, (prices.sell_value(item)?, item.amount())))
+        })
+        .collect::<Vec<_>>();
+    let values = stacks.iter().map(|(_, stack)| *stack).collect::<Vec<_>>();
+    let names = items_fine(&values)
+        .into_iter()
+        .filter_map(|(i, units)| {
+            let item =
+                inventory.take_amount(stacks[i].0, NonZeroU32::new(units)?, ability_map, msm)?;
+            #[expect(deprecated)]
+            let name = item.legacy_name().into_owned();
+            Some(if units > 1 {
+                format!("{units}× {name}")
+            } else {
+                name
+            })
+        })
+        .collect::<Vec<_>>();
+    (!names.is_empty()).then(|| {
+        comp::Content::localized_with_args("theft-fine-items", [("items", names.join(", "))])
+    })
+}
+
+#[cfg(test)]
+mod tests {
+    use super::{coin_fine, items_fine};
+
+    #[test]
+    fn coin_fine_is_a_tenth_and_at_least_one() {
+        assert_eq!(coin_fine(0), 0);
+        assert_eq!(coin_fine(5), 1);
+        assert_eq!(coin_fine(19), 1);
+        assert_eq!(coin_fine(250), 25);
+    }
+
+    /// The backpack sells for 100, so the fine is worth 10: the 30 sword does
+    /// not fit, two 4 potions do, and two 1 apples fill the rest.
+    #[test]
+    fn items_fine_takes_the_most_valuable_that_fit() {
+        let items = [(30.0, 1), (4.0, 15), (1.0, 10)];
+        assert_eq!(items_fine(&items), vec![(1, 2), (2, 2)]);
+    }
+
+    #[test]
+    fn items_fine_takes_nothing_from_an_empty_or_worthless_backpack() {
+        assert!(items_fine(&[]).is_empty());
+        assert!(items_fine(&[(0.0, 3)]).is_empty());
+        assert!(items_fine(&[(50.0, 1)]).is_empty());
+    }
+}

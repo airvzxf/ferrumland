@@ -87,6 +87,29 @@ impl fmt::Debug for ReadError {
 pub type WriteError = rmp_serde::encode::Error;
 
 impl Data {
+    /// Settles `thief`'s thefts at `site` (#31): the people who live there no
+    /// longer dislike them, and the thefts nobody has heard of yet are
+    /// forgotten.
+    pub fn forgive_thief(&mut self, thief: ActorId, site: Option<SiteId>) {
+        if site.is_some() {
+            for actor in self.actors.values_mut() {
+                if actor.home == site
+                    && let Some(npc) = actor.npc_mut()
+                {
+                    npc.sentiments
+                        .toward_mut(thief)
+                        .limit_below(Sentiment::NEGATIVE);
+                }
+            }
+        }
+        self.reports.reports.retain(|_, report| {
+            !matches!(
+                report.kind,
+                ReportKind::Theft { thief: t, site: s, .. } if t == thief && s == site
+            )
+        });
+    }
+
     pub fn spawn_actor(&mut self, actor: Actor) -> ActorId {
         let home = actor.home;
         let id = self.actors.create_actor(actor);
