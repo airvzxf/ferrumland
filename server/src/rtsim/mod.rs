@@ -4,6 +4,7 @@ pub mod quest_givers;
 pub mod quest_log;
 pub mod rule;
 pub mod tick;
+pub mod wanted;
 
 use atomicwrites::{AtomicFile, OverwriteBehavior};
 use common::{
@@ -365,6 +366,29 @@ impl RtSim {
 
     pub fn state(&self) -> &RtState { &self.state }
 
+    /// Whether `actor` is an NPC (rather than a player or a missing actor).
+    pub fn is_npc(&self, actor: ActorId) -> bool {
+        self.state
+            .data()
+            .actors
+            .get(actor)
+            .is_some_and(|actor| actor.npc().is_some())
+    }
+
+    /// Whether the NPC `npc` sees `target` as an enemy (#31).
+    pub fn npc_sees_enemy(&self, npc: ActorId, target: ActorId) -> bool {
+        self.state
+            .data()
+            .actors
+            .get(npc)
+            .and_then(|actor| actor.npc())
+            .is_some_and(|npc| {
+                npc.sentiments
+                    .toward(target)
+                    .is(rtsim::data::Sentiment::ENEMY)
+            })
+    }
+
     pub fn set_should_purge(&mut self, should_purge: bool) {
         self.state.data_mut().should_purge = should_purge;
     }
@@ -397,4 +421,5 @@ pub fn add_server_systems(dispatch_builder: &mut DispatcherBuilder) {
     dispatch::<quest_log::Sys>(dispatch_builder, &[&tick::Sys::sys_name()]);
     dispatch::<quest_givers::Sys>(dispatch_builder, &[&tick::Sys::sys_name()]);
     dispatch::<airships::Sys>(dispatch_builder, &[&tick::Sys::sys_name()]);
+    dispatch::<wanted::Sys>(dispatch_builder, &[&tick::Sys::sys_name()]);
 }
