@@ -1610,7 +1610,7 @@ impl Widget for Crafting<'_> {
 
                     let output_text = format!("x{}", recipe.output.1);
                     // Output Image
-                    Button::image(animate_by_pulse(
+                    if Button::image(animate_by_pulse(
                         &self
                             .item_imgs
                             .img_ids_or_not_found_img((&*recipe.output.0).into()),
@@ -1630,7 +1630,16 @@ impl Widget for Crafting<'_> {
                         &None,
                         &item_tooltip,
                     )
-                    .set(state.ids.output_img, ui);
+                    .set(state.ids.output_img, ui)
+                    .was_clicked()
+                    {
+                        // Like an ingredient: search the recipes by this item (#50)
+                        events.push(Event::ChangeCraftingTab(CraftingTab::All));
+                        #[expect(deprecated)]
+                        events.push(Event::SearchRecipe(Some(
+                            recipe.output.0.legacy_name().to_string(),
+                        )));
+                    }
 
                     // Tags
                     if state.ids.tags_ing.len() < CraftingTab::iter().len() {
