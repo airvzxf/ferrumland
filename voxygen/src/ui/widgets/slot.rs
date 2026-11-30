@@ -505,8 +505,6 @@ pub struct Slot<'a, K: SlotKey<C, I> + Into<S>, C, I, S: SumSlot> {
     hovered_slot: image::Id,
     selected_slot: image::Id,
     background_color: Option<Color>,
-    /// Tint of the content image, over the one the slot key gives.
-    content_color: Option<Color>,
 
     // Size of content image
     content_size: Vec2<f32>,
@@ -562,7 +560,6 @@ where
 {
     builder_methods! {
         pub with_background_color { background_color = Some(Color) }
-        pub with_content_color { content_color = Some(Color) }
     }
 
     #[must_use]
@@ -610,7 +607,6 @@ where
             filled_slot,
             selected_slot,
             background_color: None,
-            content_color: None,
             content_size,
             selected_content_scale,
             icon: None,
@@ -663,7 +659,6 @@ where
             empty_slot,
             selected_slot,
             background_color,
-            content_color: content_color_override,
             content_size,
             selected_content_scale,
             icon,
@@ -680,7 +675,6 @@ where
         let (image_key, content_color) = slot_key
             .image_key(content_source)
             .map_or((None, None), |(i, c)| (Some(i), c));
-        let content_color = content_color_override.or(content_color);
         if state.cached_images.as_ref().map(|c| &c.0) != image_key.as_ref() {
             state.update(|state| {
                 state.cached_images = image_key.map(|key| {

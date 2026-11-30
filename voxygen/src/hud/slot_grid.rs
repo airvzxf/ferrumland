@@ -205,6 +205,11 @@ impl<'a> Widget for SlotGrid<'a> {
                         .map(|(i, item)| (Slot::Overflow(i), Some(item))),
                 )
         };
+        let trade_prices = self
+            .client
+            .pending_trade()
+            .as_ref()
+            .and_then(|(_, _, prices)| prices.clone());
         let mut items = inventory_iter()
             .filter(|(_, items_list)| match self.filter {
                 TabFilters::Gear => {
@@ -263,6 +268,20 @@ impl<'a> Widget for SlotGrid<'a> {
                             util::item_text(item, self.localized_strings, self.item_i18n);
                         inventory_view::matches(&name, self.search)
                     })
+            })
+            // While trading, each bag only lists what can change hands: ours
+            // what the trader buys (#26), the trader's what has a price, as
+            // the trader refuses any trade with an unpriced item
+            .filter(|(_, item)| {
+                item.is_none_or(|item| {
+                    trade_prices.as_ref().is_none_or(|prices| {
+                        if self.is_us {
+                            prices.sell_value(item).is_some()
+                        } else {
+                            prices.buy_value(item).is_some()
+                        }
+                    })
+                })
             })
             // The trader's items all together, without empty slots (#44)
             .filter(|(_, item)| {
@@ -509,16 +528,6 @@ impl<'a> Widget for SlotGrid<'a> {
                     .pending_trade()
                     .as_ref()
                     .and_then(|(_, _, prices)| prices.clone());
-
-                // While trading, what the trader does not buy is greyed out in
-                // our bag (#26).
-                if self.is_us
-                    && prices_info
-                        .as_ref()
-                        .is_some_and(|prices| !prices.buys(item))
-                {
-                    slot_widget = slot_widget.with_content_color(Color::Rgba(0.3, 0.3, 0.3, 0.5));
-                }
 
                 if self.show_salvage && item.is_salvageable() {
                     let salvage_result: Vec<_> = item

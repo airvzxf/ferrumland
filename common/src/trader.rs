@@ -67,9 +67,10 @@ const HUNTER_PREFIXES: [&str; 3] = [
     "common.items.crafting_ing.animal_misc.",
 ];
 const HERBALIST_PREFIXES: [&str; 2] = ["common.items.flowers.", "common.items.grasses."];
-const HERBALIST_ITEMS: [&str; 2] = [
+const HERBALIST_ITEMS: [&str; 3] = [
     "common.items.crafting_ing.cactus",
     "common.items.crafting_ing.cotton_boll",
+    "common.items.crafting_ing.twigs",
 ];
 
 impl TraderKind {
