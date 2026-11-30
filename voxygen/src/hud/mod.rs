@@ -5747,6 +5747,8 @@ pub fn get_buff_image(buff: BuffKind, imgs: &Imgs) -> conrod_core::image::Id {
         BuffKind::Poisoned => imgs.debuff_poisoned_0,
         BuffKind::Parried => imgs.debuff_parried_0,
         BuffKind::PotionSickness => imgs.debuff_potionsickness_0,
+        BuffKind::Thief => imgs.debuff_thief_0,
+        BuffKind::Wanted => imgs.debuff_wanted_0,
         BuffKind::Polymorphed => imgs.debuff_polymorphed_0,
         BuffKind::Heatstroke => imgs.debuff_heatstroke_0,
         BuffKind::Rooted => imgs.debuff_rooted_0,

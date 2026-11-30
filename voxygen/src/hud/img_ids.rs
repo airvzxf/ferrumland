@@ -957,6 +957,8 @@ image_ids! {
         debuff_poisoned_0: "voxygen.element.de_buffs.debuff_poisoned_0",
         debuff_parried_0: "voxygen.element.de_buffs.debuff_parried_0",
         debuff_potionsickness_0: "voxygen.element.de_buffs.debuff_potionsickness_0",
+        debuff_thief_0: "voxygen.element.de_buffs.debuff_thief_0",
+        debuff_wanted_0: "voxygen.element.de_buffs.debuff_wanted_0",
         debuff_polymorphed_0: "voxygen.element.de_buffs.debuff_polymorphed_0",
         debuff_heatstroke_0: "voxygen.element.de_buffs.debuff_heatstroke_0",
         debuff_rooted_0: "voxygen.element.de_buffs.debuff_rooted_0",

@@ -248,6 +248,8 @@ fn buff_key(buff: BuffKind) -> &'static str {
         BuffKind::Amnesia => "buff-amnesia",
         BuffKind::OffBalance => "buff-offbalance",
         BuffKind::Chilled => "buff-chilled",
+        BuffKind::Thief => "buff-thief",
+        BuffKind::Wanted => "buff-wanted",
         // Neutral
         BuffKind::Polymorphed => "buff-polymorphed",
     }
@@ -354,7 +356,9 @@ pub fn consumable_desc(effects: &Effects, i18n: &Localization) -> Vec<String> {
                             })
                         },
                         // Have no stat description
-                        BuffKind::Bleeding
+                        BuffKind::Thief
+                        | BuffKind::Wanted
+                        | BuffKind::Bleeding
                         | BuffKind::Burning
                         | BuffKind::RestingHeal
                         | BuffKind::Cursed

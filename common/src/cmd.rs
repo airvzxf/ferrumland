@@ -160,6 +160,8 @@ lazy_static! {
             BuffKind::Fortitude => "fortitude",
             BuffKind::Parried => "parried",
             BuffKind::PotionSickness => "potion_sickness",
+            BuffKind::Thief => "thief",
+            BuffKind::Wanted => "wanted",
             BuffKind::Reckless => "reckless",
             BuffKind::Polymorphed => "polymorphed",
             BuffKind::Flame => "flame",
