@@ -9,7 +9,7 @@ use atomicwrites::{AtomicFile, OverwriteBehavior};
 use common::{
     grid::Grid,
     mounting::VolumePos,
-    rtsim::{ActorId, TerrainResource, WorldSettings},
+    rtsim::{ActorId, SiteId, TerrainResource, WorldSettings},
     terrain::{CoordinateConversions, SpriteKind},
 };
 use common_ecs::{System, dispatch};
@@ -32,6 +32,16 @@ use std::{
 use tracing::{debug, error, info, trace, warn};
 use vek::*;
 use world::{IndexRef, World};
+
+/// The town a player last stole from (#31), so dying can settle it there.
+#[derive(Clone, Copy, Debug)]
+pub struct TheftRecord {
+    pub site: Option<SiteId>,
+}
+
+impl specs::Component for TheftRecord {
+    type Storage = specs::HashMapStorage<Self>;
+}
 
 pub struct RtSim {
     file_path: PathBuf,
@@ -169,7 +179,7 @@ impl RtSim {
         sprite: SpriteKind,
         wpos: Vec3<i32>,
         actor: ActorId,
-    ) {
+    ) -> Option<SiteId> {
         let site = world.sim().get(wpos.xy().wpos_to_cpos()).and_then(|chunk| {
             chunk
                 .sites
@@ -187,7 +197,8 @@ impl RtSim {
             &mut (),
             world,
             index,
-        )
+        );
+        site
     }
 
     pub fn hook_load_chunk(

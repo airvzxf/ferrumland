@@ -1403,10 +1403,13 @@ fn check_inbox<S: State>(ctx: &mut NpcCtx) -> Option<impl Action<S> + use<S>> {
                         if let Some(site) = site
                             && ctx.actor.home == Some(site)
                         {
-                            // TODO: Don't hardcode sentiment change.
+                            // Two witnessed thefts make the thief an enemy (#31). Sentiment
+                            // is stored as an i8 scaled by 126 and truncated, so -0.3 per
+                            // theft would only reach -0.587, and a cap of exactly ENEMY
+                            // stops at -0.595: neither ever passes `is(ENEMY)`.
                             ctx.sentiments
                                 .toward_mut(thief)
-                                .change_by(-0.2, Sentiment::ENEMY);
+                                .change_by(-0.32, Sentiment::ENEMY - 0.05);
                             ctx.known_reports.insert(*report_id);
 
                             let phrase =

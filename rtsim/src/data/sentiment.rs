@@ -199,3 +199,29 @@ impl Sentiment {
         }
     }
 }
+
+#[cfg(test)]
+mod tests {
+    use super::Sentiment;
+
+    /// Witnessed thefts (#31) use `change_by(-0.32, ENEMY - 0.05)`: one theft
+    /// must not make an enemy, two must.
+    #[test]
+    fn two_witnessed_thefts_make_an_enemy() {
+        let mut s = Sentiment::DEFAULT;
+        s.change_by(-0.32, Sentiment::ENEMY - 0.05);
+        assert!(s.is(Sentiment::RIVAL) && !s.is(Sentiment::ENEMY));
+        s.change_by(-0.32, Sentiment::ENEMY - 0.05);
+        assert!(s.is(Sentiment::ENEMY) && !s.is(Sentiment::VILLAIN));
+    }
+
+    /// A cap of exactly ENEMY never reaches ENEMY, because the cap truncates.
+    #[test]
+    fn enemy_cap_alone_never_reaches_enemy() {
+        let mut s = Sentiment::DEFAULT;
+        for _ in 0..10 {
+            s.change_by(-0.2, Sentiment::ENEMY);
+        }
+        assert!(!s.is(Sentiment::ENEMY));
+    }
+}

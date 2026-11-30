@@ -36,6 +36,11 @@ use comp::LightEmitter;
 
 use crate::client::Client;
 use common::comp::{Alignment, CollectFailedReason, Group, InventoryUpdateEvent, pet::is_tameable};
+#[cfg(feature = "worldgen")]
+use common::{
+    comp::{ChatType, Content, buff::DestInfo},
+    resources::Secs,
+};
 use common_net::msg::ServerGeneral;
 
 use super::{ServerEvent, entity_manipulation::emit_effect_events, event_dispatch};
@@ -117,6 +122,51 @@ pub struct InventoryManipData<'a> {
     masses: ReadStorage<'a, comp::Mass>,
     #[cfg(feature = "worldgen")]
     rtsim_actors: ReadStorage<'a, common::rtsim::ActorId>,
+    theft_records: WriteStorage<'a, crate::rtsim::TheftRecord>,
+}
+
+/// How long taking something owned keeps a player marked as a thief (#31).
+#[cfg(feature = "worldgen")]
+const THIEF_MINUTES: u64 = 5;
+
+/// Marks `entity` as a thief for [`THIEF_MINUTES`], restarting the timer, and
+/// remembers the town it stole from.
+#[cfg(feature = "worldgen")]
+fn mark_thief(
+    emitters: &mut Emitters,
+    theft_records: &mut WriteStorage<crate::rtsim::TheftRecord>,
+    client: Option<&Client>,
+    time: Time,
+    dest_info: DestInfo,
+    entity: EcsEntity,
+    site: Option<common::rtsim::SiteId>,
+) {
+    use comp::buff::{Buff, BuffChange, BuffData, BuffKind, BuffSource};
+
+    emitters.emit(BuffEvent {
+        entity,
+        buff_change: BuffChange::RemoveByKind(BuffKind::Thief),
+    });
+    emitters.emit(BuffEvent {
+        entity,
+        buff_change: BuffChange::Add(Buff::new(
+            BuffKind::Thief,
+            BuffData::new(1.0, Some(Secs(THIEF_MINUTES as f64 * 60.0))),
+            Vec::new(),
+            BuffSource::World,
+            time,
+            dest_info,
+            None,
+            None,
+        )),
+    });
+    let _ = theft_records.insert(entity, crate::rtsim::TheftRecord { site });
+    if let Some(client) = client {
+        client.send_fallible(ServerGeneral::server_msg(
+            ChatType::Meta,
+            Content::localized_with_args("theft-marked", [("minutes", THIEF_MINUTES)]),
+        ));
+    }
 }
 
 impl ServerEvent for InventoryManipEvent {
@@ -362,7 +412,7 @@ impl ServerEvent for InventoryManipEvent {
                             if block.is_owned()
                                 && let Some(actor) = data.rtsim_actors.get(entity).copied()
                             {
-                                data.rtsim.hook_pickup_owned_sprite(
+                                let site = data.rtsim.hook_pickup_owned_sprite(
                                     &data.world,
                                     data.index.as_index_ref(),
                                     block
@@ -371,6 +421,20 @@ impl ServerEvent for InventoryManipEvent {
                                     sprite_pos,
                                     actor,
                                 );
+                                if data.players.contains(entity) {
+                                    mark_thief(
+                                        &mut emitters,
+                                        &mut data.theft_records,
+                                        data.clients.get(entity),
+                                        *data.time,
+                                        DestInfo {
+                                            stats: data.stats.get(entity),
+                                            mass: data.masses.get(entity),
+                                        },
+                                        entity,
+                                        site,
+                                    );
+                                }
                             }
                             // If an item was required to collect the sprite, consume it now
                             if let Some((inv_slot, true)) = required_item {
