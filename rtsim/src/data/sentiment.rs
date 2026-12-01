@@ -140,17 +140,26 @@ impl Sentiment {
 
     /// Change the sentiment toward the given target by the given amount,
     /// capping out at the given value.
+    ///
+    /// A change never moves the sentiment against its own direction: when the
+    /// sentiment is already past the cap, it stays where it is.
     pub fn change_by(&mut self, change: f32, cap: f32) {
-        // There's a bit of ceremony here for two reasons:
+        // There's a bit of ceremony here for three reasons:
         // 1) Very small changes should not be rounded to 0
         // 2) Sentiment should never (over/under)flow
+        // 3) A negative change past a weaker cap must not raise the sentiment (and the
+        //    reverse for positive changes)
         if change != 0.0 {
             let abs = (change * 126.0).abs().clamp(1.0, 126.0) as i8;
             let cap = (cap.abs().min(1.0) * 126.0) as i8;
             self.positivity = if change > 0.0 {
-                self.positivity.saturating_add(abs).min(cap)
+                self.positivity
+                    .saturating_add(abs)
+                    .min(cap.max(self.positivity))
             } else {
-                self.positivity.saturating_sub(abs).max(-cap)
+                self.positivity
+                    .saturating_sub(abs)
+                    .max((-cap).min(self.positivity))
             };
         }
     }
@@ -239,5 +248,21 @@ mod tests {
             s.change_by(-0.2, Sentiment::ENEMY);
         }
         assert!(!s.is(Sentiment::ENEMY));
+    }
+
+    /// Hitting an NPC uses `change_by(-0.1, ENEMY)`, a weaker cap than two
+    /// thefts reach: the hit must not lift a thief out of ENEMY.
+    #[test]
+    fn a_weaker_cap_never_raises_the_sentiment() {
+        let mut s = Sentiment::DEFAULT;
+        s.change_by(-0.32, Sentiment::ENEMY - 0.05);
+        s.change_by(-0.32, Sentiment::ENEMY - 0.05);
+        s.change_by(-0.1, Sentiment::ENEMY);
+        assert!(s.is(Sentiment::ENEMY));
+
+        let mut friend = Sentiment::DEFAULT;
+        friend.change_by(0.9, 1.0);
+        friend.change_by(0.1, Sentiment::FRIEND);
+        assert!(friend.is(Sentiment::HERO));
     }
 }
