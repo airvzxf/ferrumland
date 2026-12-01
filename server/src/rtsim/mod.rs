@@ -3,6 +3,7 @@ pub mod event;
 pub mod quest_givers;
 pub mod quest_log;
 pub mod rule;
+pub mod sight;
 pub mod tick;
 pub mod wanted;
 
@@ -180,6 +181,7 @@ impl RtSim {
         sprite: SpriteKind,
         wpos: Vec3<i32>,
         actor: ActorId,
+        witnesses: Vec<ActorId>,
     ) -> Option<SiteId> {
         let site = world.sim().get(wpos.xy().wpos_to_cpos()).and_then(|chunk| {
             chunk
@@ -194,6 +196,7 @@ impl RtSim {
                 wpos,
                 sprite,
                 site,
+                witnesses,
             },
             &mut (),
             world,

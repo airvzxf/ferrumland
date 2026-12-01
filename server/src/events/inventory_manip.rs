@@ -129,6 +129,39 @@ pub struct InventoryManipData<'a> {
 #[cfg(feature = "worldgen")]
 const THIEF_MINUTES: u64 = 5;
 
+/// The loaded NPCs that can see `thief`, and so witness what they take (#31).
+#[cfg(feature = "worldgen")]
+fn theft_witnesses(
+    rtsim: &crate::rtsim::RtSim,
+    terrain: &common::terrain::TerrainGrid,
+    rtsim_actors: &ReadStorage<common::rtsim::ActorId>,
+    positions: &ReadStorage<comp::Pos>,
+    bodies: &ReadStorage<comp::Body>,
+    scales: &ReadStorage<comp::Scale>,
+    players: &ReadStorage<comp::Player>,
+    thief: EcsEntity,
+) -> Vec<common::rtsim::ActorId> {
+    use crate::rtsim::sight::{can_see, eye_pos};
+    use specs::LendJoin;
+
+    let Some(thief_pos) = positions.get(thief) else {
+        return Vec::new();
+    };
+    let thief_eye = eye_pos(thief_pos, bodies.get(thief), scales.get(thief));
+    (
+        rtsim_actors,
+        positions,
+        bodies.maybe(),
+        scales.maybe(),
+        !players,
+    )
+        .join()
+        .filter(|(actor, ..)| rtsim.is_npc(**actor))
+        .filter(|(_, pos, body, scale, _)| can_see(terrain, eye_pos(pos, *body, *scale), thief_eye))
+        .map(|(actor, ..)| *actor)
+        .collect()
+}
+
 /// Marks `entity` as a thief for [`THIEF_MINUTES`], restarting the timer, and
 /// remembers the town it stole from.
 #[cfg(feature = "worldgen")]
@@ -412,6 +445,16 @@ impl ServerEvent for InventoryManipEvent {
                             if block.is_owned()
                                 && let Some(actor) = data.rtsim_actors.get(entity).copied()
                             {
+                                let witnesses = theft_witnesses(
+                                    &data.rtsim,
+                                    &data.terrain,
+                                    &data.rtsim_actors,
+                                    &data.positions,
+                                    &data.bodies,
+                                    &data.scales,
+                                    &data.players,
+                                    entity,
+                                );
                                 let site = data.rtsim.hook_pickup_owned_sprite(
                                     &data.world,
                                     data.index.as_index_ref(),
@@ -420,6 +463,7 @@ impl ServerEvent for InventoryManipEvent {
                                         .expect("If the block is owned, it is a sprite"),
                                     sprite_pos,
                                     actor,
+                                    witnesses,
                                 );
                                 if data.players.contains(entity) {
                                     mark_thief(
