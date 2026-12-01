@@ -126,9 +126,6 @@ impl ServerEvent for NpcInteractEvent {
     }
 }
 
-/// What a player marked as a thief receives of a reward of `amount` (#31).
-fn thief_share(amount: u32) -> u32 { amount / 2 }
-
 impl ServerEvent for DialogueEvent {
     type SystemData<'a> = (
         ReadStorage<'a, Uid>,
@@ -201,7 +198,7 @@ impl ServerEvent for DialogueEvent {
                         .is_some_and(|buffs| buffs.contains(comp::BuffKind::Thief));
                 let given_item = given_item.map(|(item_def, amount)| {
                     let amount = if thief_target {
-                        thief_share(*amount)
+                        common::quest_log::thief_share(*amount)
                     } else {
                         *amount
                     };
@@ -634,7 +631,7 @@ pub fn handle_tame_pet(server: &mut Server, ev: TamePetEvent) {
 
 #[cfg(test)]
 mod tests {
-    use super::thief_share;
+    use common::quest_log::thief_share;
 
     #[test]
     fn thieves_get_half_rounded_down() {

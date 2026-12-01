@@ -5,7 +5,7 @@ use common::{
     map::{Marker, MarkerFlags, MarkerKind},
     quest_log::{
         CourierTask, QuestItem, QuestLogDiff, QuestPointKind, QuestStatus, QuestSummary,
-        QuestSummaryKind, TimeLeft,
+        QuestSummaryKind, TimeLeft, thief_share,
     },
     resources::Time,
     rtsim::{ItemResource, QuestId},
@@ -275,8 +275,20 @@ impl LineStyle {
 }
 
 /// Always-visible facts under a quest title: reward, time left, distance.
-pub fn facts(quest: &QuestSummary, now: Time, distance: Option<f32>) -> Vec<(LineStyle, Content)> {
+/// A player marked as a thief sees the halved reward they will actually get
+/// (#31).
+pub fn facts(
+    quest: &QuestSummary,
+    now: Time,
+    distance: Option<f32>,
+    thief: bool,
+) -> Vec<(LineStyle, Content)> {
     let reward = match quest.reward {
+        Some((ItemResource::Coin, amount)) if thief => Some((
+            LineStyle::Reward,
+            Content::localized("quest-fact-reward-thief")
+                .with_arg("amount", thief_share(amount) as u64),
+        )),
         Some((ItemResource::Coin, amount)) => Some((
             LineStyle::Reward,
             Content::localized("quest-fact-reward").with_arg("amount", amount as u64),

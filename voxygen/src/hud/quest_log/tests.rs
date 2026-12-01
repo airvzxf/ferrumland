@@ -326,7 +326,7 @@ fn rich(id: u64) -> QuestSummary {
 
 #[test]
 fn facts_show_reward_time_and_distance_in_that_order() {
-    let lines = facts(&rich(1), common::resources::Time(0.0), Some(5300.0));
+    let lines = facts(&rich(1), common::resources::Time(0.0), Some(5300.0), false);
     assert_eq!(styles(&lines), [
         LineStyle::Reward,
         LineStyle::Time,
@@ -338,12 +338,23 @@ fn facts_show_reward_time_and_distance_in_that_order() {
 #[test]
 fn facts_skip_what_the_quest_does_not_have() {
     let q = quest(1, QuestStatus::Active, vec![]);
-    assert!(facts(&q, common::resources::Time(0.0), None).is_empty());
+    assert!(facts(&q, common::resources::Time(0.0), None, false).is_empty());
+}
+
+#[test]
+fn a_thief_sees_the_halved_reward() {
+    let lines = facts(&rich(1), common::resources::Time(0.0), None, true);
+    assert_eq!(lines[0].0, LineStyle::Reward);
+    let Content::Localized { key, args, .. } = &lines[0].1 else {
+        panic!("not localized: {:?}", lines[0].1);
+    };
+    assert_eq!(key, "quest-fact-reward-thief");
+    assert_eq!(format!("{:?}", args.get("amount")), "Some(Nat(648))");
 }
 
 #[test]
 fn an_expired_quest_says_so() {
-    let lines = facts(&rich(1), common::resources::Time(4000.0), None);
+    let lines = facts(&rich(1), common::resources::Time(4000.0), None, false);
     assert_eq!(styles(&lines), [LineStyle::Reward, LineStyle::Expired]);
 }
 

@@ -49,6 +49,7 @@ hud-quest_tracker-more = +{ $count } más
 
 ## Datos del panel
 quest-fact-reward = { $amount } monedas
+quest-fact-reward-thief = { $amount } monedas (la mitad, por ser ladrón)
 quest-fact-time_left = { $mins } min
 quest-fact-expired = Vencida
 hud-map-quest-escortee-label = Escoltar a { $name }
