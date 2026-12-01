@@ -2,11 +2,12 @@
 
 use crate::{client::Client, rtsim::RtSim};
 use common::{
-    comp::{self, Inventory, item::MaterialStatManifest},
-    rtsim::{ActorId, ItemResource, SiteId},
+    comp::{self, Agent, Inventory, item::MaterialStatManifest},
+    rtsim::{ActorId, ItemResource, NpcAction, SiteId},
     trade::SitePrices,
 };
 use common_net::msg::ServerGeneral;
+use specs::{Entity, Join, ReadStorage, WriteStorage};
 use std::num::NonZeroU32;
 use world::IndexOwned;
 
@@ -73,6 +74,33 @@ pub(super) fn settle_thefts(
     }
     if let Some(client) = client {
         client.send_fallible(ServerGeneral::server_msg(comp::ChatType::Meta, message));
+    }
+}
+
+/// Stops the rtsim NPCs that no longer hold a grudge against a forgiven thief
+/// from chasing them: drops the thief as their hostile target and the queued
+/// orders to attack them, so they do not pick the fight up again later.
+pub(super) fn calm_forgiving_npcs(
+    rtsim: &RtSim,
+    agents: &mut WriteStorage<Agent>,
+    rtsim_actors: &ReadStorage<ActorId>,
+    thief_entity: Entity,
+    thief: ActorId,
+) {
+    for (agent, npc) in (agents, rtsim_actors).join() {
+        if rtsim.npc_feels(*npc, thief, rtsim::data::Sentiment::NEGATIVE) {
+            continue;
+        }
+        if agent
+            .target
+            .is_some_and(|target| target.hostile && target.target == thief_entity)
+        {
+            agent.target = None;
+        }
+        agent
+            .rtsim_controller
+            .actions
+            .retain(|action| !matches!(action, NpcAction::Attack(t) if *t == thief));
     }
 }
 

@@ -382,16 +382,18 @@ impl RtSim {
 
     /// Whether the NPC `npc` sees `target` as an enemy (#31).
     pub fn npc_sees_enemy(&self, npc: ActorId, target: ActorId) -> bool {
+        self.npc_feels(npc, target, rtsim::data::Sentiment::ENEMY)
+    }
+
+    /// Whether the rtsim NPC `npc` has reached the sentiment `threshold`
+    /// toward `target` (see [`rtsim::data::Sentiment::is`]).
+    pub fn npc_feels(&self, npc: ActorId, target: ActorId, threshold: f32) -> bool {
         self.state
             .data()
             .actors
             .get(npc)
             .and_then(|actor| actor.npc())
-            .is_some_and(|npc| {
-                npc.sentiments
-                    .toward(target)
-                    .is(rtsim::data::Sentiment::ENEMY)
-            })
+            .is_some_and(|npc| npc.sentiments.toward(target).is(threshold))
     }
 
     pub fn set_should_purge(&mut self, should_purge: bool) {

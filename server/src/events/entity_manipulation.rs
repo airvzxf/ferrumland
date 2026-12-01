@@ -560,7 +560,7 @@ pub struct DestroyEventData<'a> {
     groups: ReadStorage<'a, Group>,
     alignments: ReadStorage<'a, Alignment>,
     stats: ReadStorage<'a, Stats>,
-    agents: ReadStorage<'a, Agent>,
+    agents: WriteStorage<'a, Agent>,
     #[cfg(feature = "worldgen")]
     rtsim_actors: ReadStorage<'a, rtsim::ActorId>,
     #[cfg(feature = "worldgen")]
@@ -1249,6 +1249,15 @@ impl ServerEvent for DestroyEvent {
                         data.rtsim_actors.get(ev.entity).copied(),
                         site,
                     );
+                    if let Some(thief) = data.rtsim_actors.get(ev.entity).copied() {
+                        super::theft_fine::calm_forgiving_npcs(
+                            &data.rtsim,
+                            &mut data.agents,
+                            &data.rtsim_actors,
+                            ev.entity,
+                            thief,
+                        );
+                    }
                 }
                 if let Some(vel) = data.velocities.get_mut(ev.entity) {
                     vel.0 = Vec3::zero();
