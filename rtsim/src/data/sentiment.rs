@@ -199,6 +199,14 @@ impl Sentiment {
     /// anything (i.e: is entirely neutral, the default stance).
     fn is_redundant(&self) -> bool { self.positivity == 0 }
 
+    /// Whether there is any ill feeling at all, even one too weak for
+    /// [`Sentiment::NEGATIVE`]: a single hit (`change_by(-0.1, ..)`) is
+    /// stored as -12/126 and stays just short of it.
+    pub fn holds_grudge(&self) -> bool { self.positivity < 0 }
+
+    /// Drops any ill feeling, back to neutral; good feelings stay.
+    pub fn forget_grudge(&mut self) { self.positivity = self.positivity.max(0); }
+
     /// Returns `true` if the sentiment has reached the given threshold.
     pub fn is(&self, val: f32) -> bool {
         if val > 0.0 {
@@ -222,6 +230,23 @@ mod tests {
         assert!(s.is(Sentiment::RIVAL) && !s.is(Sentiment::ENEMY));
         s.change_by(-0.32, Sentiment::ENEMY - 0.05);
         assert!(s.is(Sentiment::ENEMY) && !s.is(Sentiment::VILLAIN));
+    }
+
+    /// A single hit leaves a grudge too weak for `NEGATIVE`, which
+    /// `holds_grudge` still sees (#31); forgetting it makes the sentiment
+    /// neutral and keeps a friend a friend.
+    #[test]
+    fn one_hit_holds_a_grudge_that_can_be_forgotten() {
+        let mut s = Sentiment::DEFAULT;
+        s.change_by(-0.1, Sentiment::ENEMY);
+        assert!(s.holds_grudge() && !s.is(Sentiment::NEGATIVE));
+        s.forget_grudge();
+        assert!(!s.holds_grudge() && !s.is(Sentiment::POSITIVE));
+
+        let mut friend = Sentiment::DEFAULT;
+        friend.change_by(0.7, 1.0);
+        friend.forget_grudge();
+        assert!(friend.is(Sentiment::FRIEND));
     }
 
     /// Dying settles thefts (#31) with `limit_below(NEGATIVE)`: an enemy goes

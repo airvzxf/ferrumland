@@ -80,7 +80,7 @@ pub(super) fn settle_thefts(
 /// Stops the rtsim NPCs that no longer hold a grudge against a forgiven thief
 /// from chasing them: drops the thief as their hostile target and the queued
 /// orders to attack them, so they do not pick the fight up again later.
-pub(super) fn calm_forgiving_npcs(
+pub(crate) fn calm_forgiving_npcs(
     rtsim: &RtSim,
     agents: &mut WriteStorage<Agent>,
     rtsim_actors: &ReadStorage<ActorId>,

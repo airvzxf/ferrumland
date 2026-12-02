@@ -110,6 +110,13 @@ impl Data {
         });
     }
 
+    /// Calms the grudges `actor` earned by hitting people (#31), once they are
+    /// no longer wanted: everyone who does not know of a theft of theirs goes
+    /// back to neutral. Grudges over thefts stay until the thief dies.
+    pub fn forgive_hits(&mut self, actor: ActorId) {
+        forgive_hits(&mut self.actors, &self.reports, actor);
+    }
+
     pub fn spawn_actor(&mut self, actor: Actor) -> ActorId {
         let home = actor.home;
         let id = self.actors.create_actor(actor);
@@ -186,4 +193,94 @@ fn rugged_de_enum_map<
     }
 
     de.deserialize_map(Visitor::<_, _, DEFAULT>(PhantomData))
+}
+
+/// See [`Data::forgive_hits`].
+fn forgive_hits(actors: &mut Actors, reports: &Reports, actor: ActorId) {
+    for npc in actors.values_mut().filter_map(|a| a.npc_mut()) {
+        if !npc.sentiments.toward(actor).holds_grudge() {
+            continue;
+        }
+        let knows_theft = npc.known_reports.iter().any(|id| {
+            matches!(
+                reports.get(*id).map(|report| &report.kind),
+                Some(ReportKind::Theft { thief, .. }) if *thief == actor
+            )
+        });
+        if !knows_theft {
+            npc.sentiments.toward_mut(actor).forget_grudge();
+        }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use common::{
+        character::CharacterId,
+        comp::{Body, humanoid},
+        rtsim::Role,
+        terrain::SpriteKind,
+    };
+    use vek::Vec3;
+
+    fn human() -> Body { Body::Humanoid(humanoid::Body::random()) }
+
+    /// When the wanted status runs out (#31), a grudge over hits is forgotten,
+    /// and a grudge from a known theft stays.
+    #[test]
+    fn forgiving_hits_keeps_theft_grudges() {
+        let mut actors = Actors::default();
+        let mut reports = Reports::default();
+        let player = actors.create_actor(Actor::new_character(
+            CharacterId(1),
+            1,
+            Vec3::zero(),
+            human(),
+            actor::SimulationMode::Loaded,
+        ));
+        let mut npc = |seed| {
+            actors.create_actor(Actor::new_npc(
+                seed,
+                Vec3::zero(),
+                human(),
+                Role::Civilised(None),
+            ))
+        };
+        let (hit, robbed) = (npc(2), npc(3));
+        let theft = reports.create(Report {
+            kind: ReportKind::Theft {
+                thief: player,
+                site: None,
+                sprite: SpriteKind::Apple,
+            },
+            at_tod: TimeOfDay(0.0),
+        });
+        for id in [hit, robbed] {
+            let npc = actors.get_mut(id).and_then(|a| a.npc_mut()).unwrap();
+            npc.sentiments
+                .toward_mut(player)
+                .change_by(-0.1, Sentiment::ENEMY);
+        }
+        let robbed_npc = actors.get_mut(robbed).and_then(|a| a.npc_mut()).unwrap();
+        robbed_npc.known_reports.insert(theft);
+        robbed_npc
+            .sentiments
+            .toward_mut(player)
+            .change_by(-0.32, Sentiment::ENEMY - 0.05);
+
+        forgive_hits(&mut actors, &reports, player);
+
+        let feels = |id| {
+            actors
+                .get(id)
+                .and_then(|a| a.npc())
+                .unwrap()
+                .sentiments
+                .toward(player)
+                .holds_grudge()
+        };
+        assert!(!feels(hit));
+        assert!(feels(robbed));
+    }
 }

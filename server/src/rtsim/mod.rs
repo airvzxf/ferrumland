@@ -206,6 +206,10 @@ impl RtSim {
     }
 
     /// Settles `thief`'s thefts at `site` once they have paid for them (#31).
+    pub fn hook_forgive_hits(&mut self, actor: ActorId) {
+        self.state.get_data_mut().forgive_hits(actor);
+    }
+
     pub fn hook_forgive_thief(&mut self, thief: ActorId, site: Option<SiteId>) {
         self.state.get_data_mut().forgive_thief(thief, site);
     }
@@ -397,6 +401,17 @@ impl RtSim {
             .get(npc)
             .and_then(|actor| actor.npc())
             .is_some_and(|npc| npc.sentiments.toward(target).is(threshold))
+    }
+
+    /// Whether the rtsim NPC `npc` holds any grudge toward `target`, even one
+    /// too weak for [`rtsim::data::Sentiment::NEGATIVE`].
+    pub fn npc_holds_grudge(&self, npc: ActorId, target: ActorId) -> bool {
+        self.state
+            .data()
+            .actors
+            .get(npc)
+            .and_then(|actor| actor.npc())
+            .is_some_and(|npc| npc.sentiments.toward(target).holds_grudge())
     }
 
     pub fn set_should_purge(&mut self, should_purge: bool) {

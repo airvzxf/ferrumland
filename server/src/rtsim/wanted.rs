@@ -1,10 +1,12 @@
 //! Marks players as wanted while a loaded NPC that can see them sees them as
-//! an enemy, or holds a grudge and is chasing them (#31).
+//! an enemy, or holds a grudge and is chasing them (#31). When the status runs
+//! out, the grudges earned only by hitting people are forgotten.
 
 use super::{
     RtSim,
     sight::{can_see, eye_pos},
 };
+use crate::events::theft_fine::calm_forgiving_npcs;
 use common::{
     comp::{
         Agent, Body, Buffs, Mass, Player, Pos, Scale, Stats,
@@ -17,8 +19,11 @@ use common::{
     terrain::TerrainGrid,
 };
 use common_ecs::{Job, Origin, Phase, System};
-use rtsim::data::Sentiment;
-use specs::{Entities, Join, LendJoin, Read, ReadExpect, ReadStorage, SystemData, shred};
+use hashbrown::HashMap;
+use specs::{
+    Entities, Entity, Join, LendJoin, Read, ReadExpect, ReadStorage, SystemData, WriteExpect,
+    WriteStorage, shred,
+};
 
 const CHECK_INTERVAL_SECS: f64 = 2.0;
 /// How long the wanted status lasts after the last check that found a hostile
@@ -35,6 +40,8 @@ event_emitters! {
 #[derive(Default)]
 pub struct Sys {
     next_check: f64,
+    /// The players marked wanted, and when their status runs out.
+    wanted_until: HashMap<ActorId, (Entity, f64)>,
 }
 
 #[derive(SystemData)]
@@ -42,13 +49,13 @@ pub struct ReadData<'a> {
     entities: Entities<'a>,
     events: Events<'a>,
     time: Read<'a, Time>,
-    rtsim: ReadExpect<'a, RtSim>,
+    rtsim: WriteExpect<'a, RtSim>,
     terrain: ReadExpect<'a, TerrainGrid>,
     actor_ids: ReadStorage<'a, ActorId>,
     positions: ReadStorage<'a, Pos>,
     bodies: ReadStorage<'a, Body>,
     scales: ReadStorage<'a, Scale>,
-    agents: ReadStorage<'a, Agent>,
+    agents: WriteStorage<'a, Agent>,
     players: ReadStorage<'a, Player>,
     buffs: ReadStorage<'a, Buffs>,
     stats: ReadStorage<'a, Stats>,
@@ -62,7 +69,7 @@ impl<'a> System<'a> for Sys {
     const ORIGIN: Origin = Origin::Server;
     const PHASE: Phase = Phase::Create;
 
-    fn run(job: &mut Job<Self>, data: Self::SystemData) {
+    fn run(job: &mut Job<Self>, mut data: Self::SystemData) {
         let this = &mut *job.own;
         if data.time.0 < this.next_check {
             return;
@@ -101,12 +108,16 @@ impl<'a> System<'a> for Sys {
         {
             let player_eye = eye_pos(pos, data.bodies.get(entity), data.scales.get(entity));
             let hated = npcs.iter().any(|(npc, npc_eye, hostile_target)| {
+                // A single hit leaves a grudge too weak for `NEGATIVE`, yet the
+                // NPC already chases the player: any grudge is enough then.
                 let hostile = data.rtsim.npc_sees_enemy(*npc, *player)
                     || (*hostile_target == Some(entity)
-                        && data.rtsim.npc_feels(*npc, *player, Sentiment::NEGATIVE));
+                        && data.rtsim.npc_holds_grudge(*npc, *player));
                 hostile && can_see(&data.terrain, *npc_eye, player_eye)
             });
             if hated {
+                this.wanted_until
+                    .insert(*player, (entity, data.time.0 + WANTED_SECS));
                 // Restart the timer: the status ends WANTED_SECS after the last
                 // hostile NPC lost sight of the player.
                 emitters.emit(BuffEvent {
@@ -129,6 +140,24 @@ impl<'a> System<'a> for Sys {
                         None,
                     )),
                 });
+            }
+        }
+
+        let now = data.time.0;
+        let expired = this
+            .wanted_until
+            .extract_if(|_, (_, until)| *until <= now)
+            .collect::<Vec<_>>();
+        for (player, (entity, _)) in expired {
+            data.rtsim.hook_forgive_hits(player);
+            if data.entities.is_alive(entity) {
+                calm_forgiving_npcs(
+                    &data.rtsim,
+                    &mut data.agents,
+                    &data.actor_ids,
+                    entity,
+                    player,
+                );
             }
         }
     }
