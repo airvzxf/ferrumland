@@ -250,6 +250,7 @@ fn buff_key(buff: BuffKind) -> &'static str {
         BuffKind::Chilled => "buff-chilled",
         BuffKind::Thief => "buff-thief",
         BuffKind::Wanted => "buff-wanted",
+        BuffKind::Angry => "buff-angry",
         // Neutral
         BuffKind::Polymorphed => "buff-polymorphed",
     }
@@ -358,6 +359,7 @@ pub fn consumable_desc(effects: &Effects, i18n: &Localization) -> Vec<String> {
                         // Have no stat description
                         BuffKind::Thief
                         | BuffKind::Wanted
+                        | BuffKind::Angry
                         | BuffKind::Bleeding
                         | BuffKind::Burning
                         | BuffKind::RestingHeal

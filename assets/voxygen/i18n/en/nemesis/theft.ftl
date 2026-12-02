@@ -3,7 +3,9 @@
 buff-thief = Thief
     .desc = You took something that belongs to the people of a town. Traders charge you double and pay you half, and quest rewards are halved.
 buff-wanted = Wanted
-    .desc = The guards and villagers of a town are hunting you.
+    .desc = Someone you hit is hunting you. They calm down once you stay out of sight for a while.
+buff-angry = Angry
+    .desc = A villager who knows about your thefts can see you. They will not calm down: if you die, you pay a fine and the town forgives you.
 
 theft-marked = You are marked as a thief for { $minutes } minutes.
 theft-reward-halved = As a known thief, you only get { $amount } of the reward. The rest stays with them.

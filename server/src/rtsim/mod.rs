@@ -403,6 +403,11 @@ impl RtSim {
             .is_some_and(|npc| npc.sentiments.toward(target).is(threshold))
     }
 
+    /// Whether the NPC `npc` knows of a theft by `thief` (#31).
+    pub fn npc_knows_theft(&self, npc: ActorId, thief: ActorId) -> bool {
+        self.state.data().npc_knows_theft(npc, thief)
+    }
+
     /// Whether the rtsim NPC `npc` holds any grudge toward `target`, even one
     /// too weak for [`rtsim::data::Sentiment::NEGATIVE`].
     pub fn npc_holds_grudge(&self, npc: ActorId, target: ActorId) -> bool {

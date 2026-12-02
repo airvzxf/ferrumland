@@ -1232,7 +1232,7 @@ impl ServerEvent for DestroyEvent {
                 #[cfg(feature = "worldgen")]
                 if data.players.contains(ev.entity)
                     && data.buffs.get(ev.entity).is_some_and(|buffs| {
-                        buffs.contains_any(&[BuffKind::Thief, BuffKind::Wanted])
+                        buffs.contains_any(&[BuffKind::Thief, BuffKind::Wanted, BuffKind::Angry])
                     })
                 {
                     let site = data

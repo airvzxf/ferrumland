@@ -268,9 +268,12 @@ pub enum BuffKind {
     /// Took something owned by the people of a town. Traders charge double
     /// and pay half, and quest rewards are halved. Cleared on death.
     Thief,
-    /// Guards or villagers of a town are hunting this player. Status only,
-    /// kept in sync by the server.
+    /// Guards or villagers of a town are hunting this player for hitting
+    /// people. Status only, kept in sync by the server.
     Wanted,
+    /// A villager who hates this player for a theft can see them. Status
+    /// only, kept in sync by the server.
+    Angry,
     // =================
     //      COMPLEX
     // =================
@@ -353,7 +356,8 @@ impl BuffKind {
             | BuffKind::OffBalance
             | BuffKind::Chilled
             | BuffKind::Thief
-            | BuffKind::Wanted => BuffDescriptor::SimpleNegative,
+            | BuffKind::Wanted
+            | BuffKind::Angry => BuffDescriptor::SimpleNegative,
             BuffKind::Polymorphed => BuffDescriptor::Complex,
         }
     }
@@ -540,7 +544,7 @@ impl BuffKind {
             BuffKind::Parried => vec![BuffEffect::PrecisionVulnerabilityOverride(0.75)],
             BuffKind::PotionSickness => vec![BuffEffect::ItemEffectReduction(data.strength)],
             // Read directly by trading and quests; no stat effects.
-            BuffKind::Thief | BuffKind::Wanted => vec![],
+            BuffKind::Thief | BuffKind::Wanted | BuffKind::Angry => vec![],
             BuffKind::Reckless => vec![
                 BuffEffect::DamageReduction(-data.strength),
                 BuffEffect::AttackDamage(1.0 + data.strength),
@@ -764,7 +768,7 @@ impl BuffKind {
 
     fn extend_cat_ids(&self, mut cat_ids: Vec<BuffCategory>) -> Vec<BuffCategory> {
         match self {
-            BuffKind::PotionSickness | BuffKind::Thief | BuffKind::Wanted => {
+            BuffKind::PotionSickness | BuffKind::Thief | BuffKind::Wanted | BuffKind::Angry => {
                 cat_ids.push(BuffCategory::PersistOnDowned);
             },
             _ => {},

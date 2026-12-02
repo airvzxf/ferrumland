@@ -117,6 +117,14 @@ impl Data {
         forgive_hits(&mut self.actors, &self.reports, actor);
     }
 
+    /// Whether the NPC `npc` knows of a theft by `thief` (#31).
+    pub fn npc_knows_theft(&self, npc: ActorId, thief: ActorId) -> bool {
+        self.actors
+            .get(npc)
+            .and_then(|actor| actor.npc())
+            .is_some_and(|npc| knows_theft(npc, &self.reports, thief))
+    }
+
     pub fn spawn_actor(&mut self, actor: Actor) -> ActorId {
         let home = actor.home;
         let id = self.actors.create_actor(actor);
@@ -201,16 +209,19 @@ fn forgive_hits(actors: &mut Actors, reports: &Reports, actor: ActorId) {
         if !npc.sentiments.toward(actor).holds_grudge() {
             continue;
         }
-        let knows_theft = npc.known_reports.iter().any(|id| {
-            matches!(
-                reports.get(*id).map(|report| &report.kind),
-                Some(ReportKind::Theft { thief, .. }) if *thief == actor
-            )
-        });
-        if !knows_theft {
+        if !knows_theft(npc, reports, actor) {
             npc.sentiments.toward_mut(actor).forget_grudge();
         }
     }
+}
+
+fn knows_theft(npc: &actor::Npc, reports: &Reports, thief: ActorId) -> bool {
+    npc.known_reports.iter().any(|id| {
+        matches!(
+            reports.get(*id).map(|report| &report.kind),
+            Some(ReportKind::Theft { thief: t, .. }) if *t == thief
+        )
+    })
 }
 
 #[cfg(test)]
@@ -268,6 +279,17 @@ mod tests {
             .sentiments
             .toward_mut(player)
             .change_by(-0.32, Sentiment::ENEMY - 0.05);
+
+        // Only the robbed NPC makes the player Angry; the other one, Wanted.
+        let knows = |id| {
+            knows_theft(
+                actors.get(id).and_then(|a| a.npc()).unwrap(),
+                &reports,
+                player,
+            )
+        };
+        assert!(!knows(hit));
+        assert!(knows(robbed));
 
         forgive_hits(&mut actors, &reports, player);
 

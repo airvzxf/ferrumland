@@ -1,6 +1,8 @@
-//! Marks players as wanted while a loaded NPC that can see them sees them as
-//! an enemy, or holds a grudge and is chasing them (#31). When the status runs
-//! out, the grudges earned only by hitting people are forgotten.
+//! Shows players who hostile NPCs are after (#31). A loaded NPC that can see
+//! the player and sees them as an enemy, or holds a grudge and is chasing them,
+//! marks them **Angry** when it knows of a theft of theirs, and **Wanted**
+//! otherwise. Both can show at once. When Wanted runs out, the grudges earned
+//! only by hitting people are forgotten; Angry calms nobody.
 
 use super::{
     RtSim,
@@ -26,10 +28,10 @@ use specs::{
 };
 
 const CHECK_INTERVAL_SECS: f64 = 2.0;
-/// How long the wanted status lasts after the last check that found a hostile
-/// NPC watching: long enough that losing sight for a moment, or a check that
-/// lands between two hits, does not make the status flicker.
-const WANTED_SECS: f64 = 12.0;
+/// How long a status lasts after the last check that found a hostile NPC
+/// watching: long enough that losing sight for a moment, or a check that lands
+/// between two hits, does not make the status flicker.
+const STATUS_SECS: f64 = 12.0;
 
 event_emitters! {
     struct Events[Emitters] {
@@ -107,28 +109,44 @@ impl<'a> System<'a> for Sys {
             .join()
         {
             let player_eye = eye_pos(pos, data.bodies.get(entity), data.scales.get(entity));
-            let hated = npcs.iter().any(|(npc, npc_eye, hostile_target)| {
+            let (mut angry, mut wanted) = (false, false);
+            for (npc, npc_eye, hostile_target) in &npcs {
+                if angry && wanted {
+                    break;
+                }
                 // A single hit leaves a grudge too weak for `NEGATIVE`, yet the
                 // NPC already chases the player: any grudge is enough then.
                 let hostile = data.rtsim.npc_sees_enemy(*npc, *player)
                     || (*hostile_target == Some(entity)
                         && data.rtsim.npc_holds_grudge(*npc, *player));
-                hostile && can_see(&data.terrain, *npc_eye, player_eye)
-            });
-            if hated {
+                if !hostile || !can_see(&data.terrain, *npc_eye, player_eye) {
+                    continue;
+                }
+                if data.rtsim.npc_knows_theft(*npc, *player) {
+                    angry = true;
+                } else {
+                    wanted = true;
+                }
+            }
+            if wanted {
                 this.wanted_until
-                    .insert(*player, (entity, data.time.0 + WANTED_SECS));
-                // Restart the timer: the status ends WANTED_SECS after the last
+                    .insert(*player, (entity, data.time.0 + STATUS_SECS));
+            }
+            for (kind, on) in [(BuffKind::Angry, angry), (BuffKind::Wanted, wanted)] {
+                if !on {
+                    continue;
+                }
+                // Restart the timer: the status ends STATUS_SECS after the last
                 // hostile NPC lost sight of the player.
                 emitters.emit(BuffEvent {
                     entity,
-                    buff_change: BuffChange::RemoveByKind(BuffKind::Wanted),
+                    buff_change: BuffChange::RemoveByKind(kind),
                 });
                 emitters.emit(BuffEvent {
                     entity,
                     buff_change: BuffChange::Add(Buff::new(
-                        BuffKind::Wanted,
-                        BuffData::new(1.0, Some(Secs(WANTED_SECS))),
+                        kind,
+                        BuffData::new(1.0, Some(Secs(STATUS_SECS))),
                         Vec::new(),
                         BuffSource::World,
                         *data.time,

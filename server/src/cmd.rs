@@ -6002,6 +6002,7 @@ fn build_buff(
             | BuffKind::Chilled
             | BuffKind::Thief
             | BuffKind::Wanted
+            | BuffKind::Angry
             | BuffKind::ArdentHunt
             | BuffKind::IgniteArrow
             | BuffKind::FreezeArrow

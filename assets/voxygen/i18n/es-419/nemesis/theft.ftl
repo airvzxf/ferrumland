@@ -3,7 +3,9 @@
 buff-thief = Ladrón
     .desc = Tomaste algo que pertenece a la gente de un pueblo. Los comerciantes te cobran el doble y te pagan la mitad, y las recompensas de misiones se reducen a la mitad.
 buff-wanted = Buscado
-    .desc = Los guardias y aldeanos de un pueblo te están buscando.
+    .desc = Alguien a quien golpeaste te persigue. Se calma si te mantienes fuera de su vista un rato.
+buff-angry = Enojado
+    .desc = Te ve un aldeano que sabe de tus robos. No se calmará: si mueres, pagas una multa y el pueblo te perdona.
 
 theft-marked = Quedas marcado como ladrón durante { $minutes } minutos.
 theft-reward-halved = Como te saben ladrón, solo recibes { $amount } de la recompensa. El resto se lo quedan.

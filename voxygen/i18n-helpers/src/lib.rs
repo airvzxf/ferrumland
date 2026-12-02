@@ -424,7 +424,8 @@ fn get_buff_ident(buff: BuffKind) -> &'static str {
         | BuffKind::OffBalance
         | BuffKind::Chilled
         | BuffKind::Thief
-        | BuffKind::Wanted => {
+        | BuffKind::Wanted
+        | BuffKind::Angry => {
             tracing::error!("Player was killed by a debuff that doesn't do damage!");
             "mysterious"
         },
