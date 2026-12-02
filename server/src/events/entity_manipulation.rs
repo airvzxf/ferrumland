@@ -1253,9 +1253,11 @@ impl ServerEvent for DestroyEvent {
                         super::theft_fine::calm_forgiving_npcs(
                             &data.rtsim,
                             &mut data.agents,
+                            &mut data.healths,
                             &data.rtsim_actors,
                             ev.entity,
                             thief,
+                            data.uids.get(ev.entity).copied(),
                         );
                     }
                 }

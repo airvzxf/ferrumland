@@ -2,12 +2,13 @@
 
 use crate::{client::Client, rtsim::RtSim};
 use common::{
-    comp::{self, Agent, Inventory, item::MaterialStatManifest},
+    comp::{self, Agent, Health, Inventory, item::MaterialStatManifest},
     rtsim::{ActorId, ItemResource, NpcAction, SiteId},
     trade::SitePrices,
+    uid::Uid,
 };
 use common_net::msg::ServerGeneral;
-use specs::{Entity, Join, ReadStorage, WriteStorage};
+use specs::{Entity, LendJoin, ReadStorage, WriteStorage};
 use std::num::NonZeroU32;
 use world::IndexOwned;
 
@@ -80,16 +81,34 @@ pub(super) fn settle_thefts(
 /// Stops the rtsim NPCs that no longer hold a grudge against a forgiven thief
 /// from chasing them: drops the thief as their hostile target and the queued
 /// orders to attack them, so they do not pick the fight up again later.
+///
+/// Agents also defend themselves and their friends from whoever last hurt
+/// them, for as long as that stays their last health change, and NPCs do not
+/// heal on their own: a forgiving NPC forgets that the thief hurt it, or it
+/// would attack them again the next time it sees them.
 pub(crate) fn calm_forgiving_npcs(
     rtsim: &RtSim,
     agents: &mut WriteStorage<Agent>,
+    healths: &mut WriteStorage<Health>,
     rtsim_actors: &ReadStorage<ActorId>,
     thief_entity: Entity,
     thief: ActorId,
+    thief_uid: Option<Uid>,
 ) {
-    for (agent, npc) in (agents, rtsim_actors).join() {
+    let mut npcs = (agents, rtsim_actors, healths.maybe()).lend_join();
+    while let Some((agent, npc, health)) = npcs.next() {
         if rtsim.npc_feels(*npc, thief, rtsim::data::Sentiment::NEGATIVE) {
             continue;
+        }
+        if let Some(mut health) = health
+            && thief_uid.is_some_and(|uid| {
+                health
+                    .last_change
+                    .damage_by()
+                    .is_some_and(|by| by.uid() == uid)
+            })
+        {
+            health.last_change.by = None;
         }
         if agent
             .target

@@ -11,7 +11,7 @@ use super::{
 use crate::events::theft_fine::calm_forgiving_npcs;
 use common::{
     comp::{
-        Agent, Body, Buffs, Mass, Player, Pos, Scale, Stats,
+        Agent, Body, Buffs, Health, Mass, Player, Pos, Scale, Stats,
         buff::{Buff, BuffChange, BuffData, BuffKind, BuffSource, DestInfo},
     },
     event::{BuffEvent, EmitExt},
@@ -19,6 +19,7 @@ use common::{
     resources::{Secs, Time},
     rtsim::ActorId,
     terrain::TerrainGrid,
+    uid::Uid,
 };
 use common_ecs::{Job, Origin, Phase, System};
 use hashbrown::HashMap;
@@ -58,6 +59,8 @@ pub struct ReadData<'a> {
     bodies: ReadStorage<'a, Body>,
     scales: ReadStorage<'a, Scale>,
     agents: WriteStorage<'a, Agent>,
+    healths: WriteStorage<'a, Health>,
+    uids: ReadStorage<'a, Uid>,
     players: ReadStorage<'a, Player>,
     buffs: ReadStorage<'a, Buffs>,
     stats: ReadStorage<'a, Stats>,
@@ -172,9 +175,11 @@ impl<'a> System<'a> for Sys {
                 calm_forgiving_npcs(
                     &data.rtsim,
                     &mut data.agents,
+                    &mut data.healths,
                     &data.actor_ids,
                     entity,
                     player,
+                    data.uids.get(entity).copied(),
                 );
             }
         }
