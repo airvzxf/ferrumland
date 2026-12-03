@@ -174,4 +174,5 @@ fn what_i_pay_rounds_up_to_a_tenth() {
     assert_eq!(coins_up(20.01), "20.1");
     assert_eq!(coins_up(0.3), "0.3");
     assert_eq!(coins_up(3.0), "3.0");
+    assert_eq!(coins_up(0.0), "0.0");
 }
