@@ -137,6 +137,7 @@ impl ServerEvent for DialogueEvent {
         ReadExpect<'a, AbilityMap>,
         ReadExpect<'a, MaterialStatManifest>,
         WriteStorage<'a, comp::InventoryUpdateBuffer>,
+        ReadStorage<'a, comp::Buffs>,
     );
 
     fn handle(
@@ -151,6 +152,7 @@ impl ServerEvent for DialogueEvent {
             ability_map,
             msm,
             mut inventory_update_buffers,
+            buffs,
         ): Self::SystemData<'_>,
     ) {
         for DialogueEvent(sender, target, dialogue) in events {
@@ -187,15 +189,41 @@ impl ServerEvent for DialogueEvent {
                     DialogueKind::Response { response, .. } => response.given_item.as_ref(),
                 };
                 // If the response requires an item to be given, perform exchange (or exit)
-                if let Some((item_def, amount)) = given_item {
+                // An NPC gives a player marked as a thief only half of what it
+                // offered (rounded down); it keeps the rest (#31).
+                let thief_target = clients.get(sender).is_none()
+                    && clients.get(target).is_some()
+                    && buffs
+                        .get(target)
+                        .is_some_and(|buffs| buffs.contains(comp::BuffKind::Thief));
+                let given_item = given_item.map(|(item_def, amount)| {
+                    let amount = if thief_target {
+                        common::quest_log::thief_share(*amount)
+                    } else {
+                        *amount
+                    };
+                    if thief_target && let Some(client) = clients.get(target) {
+                        client.send_fallible(ServerGeneral::server_msg(
+                            comp::ChatType::Meta,
+                            comp::Content::localized_with_args("theft-reward-halved", [(
+                                "amount",
+                                u64::from(amount),
+                            )]),
+                        ));
+                    }
+                    (item_def, amount)
+                });
+                if let Some((item_def, amount)) = given_item
+                    && amount > 0
+                {
                     // Check that the target's inventory has enough space for the item
                     if let Some(target_inv) = inventories.get(target)
-                        && target_inv.has_space_for(item_def, *amount)
+                        && target_inv.has_space_for(item_def, amount)
                         // Check that the sender has enough of the item
                         && let Some(mut sender_inv) = inventories.get_mut(sender)
-                        && sender_inv.item_count(item_def) >= *amount as u64
+                        && sender_inv.item_count(item_def) >= amount as u64
                         // First, remove the item from the sender's inventory
-                        && let Some(items) = sender_inv.remove_item_amount(item_def, *amount, &ability_map, &msm)
+                        && let Some(items) = sender_inv.remove_item_amount(item_def, amount, &ability_map, &msm)
                         && let Some(mut target_inv) = inventories.get_mut(target)
                     {
                         for item in items {
@@ -599,4 +627,16 @@ pub fn handle_tame_pet(server: &mut Server, ev: TamePetEvent) {
     // TODO: Raise outcome to send to clients to play sound/render an indicator
     // showing taming success?
     tame_pet(server.state.ecs(), ev.pet_entity, ev.owner_entity);
+}
+
+#[cfg(test)]
+mod tests {
+    use common::quest_log::thief_share;
+
+    #[test]
+    fn thieves_get_half_rounded_down() {
+        assert_eq!(thief_share(1000), 500);
+        assert_eq!(thief_share(75), 37);
+        assert_eq!(thief_share(1), 0);
+    }
 }

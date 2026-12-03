@@ -315,6 +315,10 @@ fn or_unknown(text: &Option<String>, unknown_key: &str) -> Content {
         .map_or_else(|| Content::localized(unknown_key), Content::Plain)
 }
 
+/// What a player marked as a thief receives of a reward of `amount`: half,
+/// rounded down; the NPC keeps the rest (#31).
+pub fn thief_share(amount: u32) -> u32 { amount / 2 }
+
 /// Keeps the body of slay targets that vanished from rtsim, so the title
 /// still names the monster once it is dead.
 pub fn keep_known_targets(old: &[QuestSummary], new: &mut [QuestSummary]) {

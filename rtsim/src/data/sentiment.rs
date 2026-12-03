@@ -66,9 +66,18 @@ impl Sentiments {
     /// - `ALLY`/`RIVAL`: ~3.4 hours
     /// - `FRIEND`/`ENEMY`: ~21 hours
     /// - `HERO`/`VILLAIN`: ~47 hours
-    pub fn decay(&mut self, rng: &mut impl Rng, dt: f32) {
-        self.map.retain(|_, sentiment| {
-            sentiment.decay(rng, dt);
+    ///
+    /// Sentiments for which `lasts` returns `true` do not decay.
+    pub fn decay(
+        &mut self,
+        rng: &mut impl Rng,
+        dt: f32,
+        lasts: impl Fn(&Target, &Sentiment) -> bool,
+    ) {
+        self.map.retain(|target, sentiment| {
+            if !lasts(target, sentiment) {
+                sentiment.decay(rng, dt);
+            }
             // We can eliminate redundant sentiments that don't need remembering
             !sentiment.is_redundant()
         });
@@ -131,6 +140,9 @@ impl Sentiment {
     /// avoid actors associated with the target, insult them, but will not
     /// use physical force.
     pub const RIVAL: f32 = -0.3;
+    /// How far witnessed thefts lower the sentiment (#31): just past `ENEMY`,
+    /// which a cap of exactly `ENEMY` never reaches. Only killings go lower.
+    pub const THEFT_CAP: f32 = Self::ENEMY - 0.05;
     /// Extremely negative sentiments: NPC may aggressively persue or hunt down
     /// the actor, organise others around them to do the same, and will
     /// generally try to harm the actor in any way they can.
@@ -140,17 +152,26 @@ impl Sentiment {
 
     /// Change the sentiment toward the given target by the given amount,
     /// capping out at the given value.
+    ///
+    /// A change never moves the sentiment against its own direction: when the
+    /// sentiment is already past the cap, it stays where it is.
     pub fn change_by(&mut self, change: f32, cap: f32) {
-        // There's a bit of ceremony here for two reasons:
+        // There's a bit of ceremony here for three reasons:
         // 1) Very small changes should not be rounded to 0
         // 2) Sentiment should never (over/under)flow
+        // 3) A negative change past a weaker cap must not raise the sentiment (and the
+        //    reverse for positive changes)
         if change != 0.0 {
             let abs = (change * 126.0).abs().clamp(1.0, 126.0) as i8;
             let cap = (cap.abs().min(1.0) * 126.0) as i8;
             self.positivity = if change > 0.0 {
-                self.positivity.saturating_add(abs).min(cap)
+                self.positivity
+                    .saturating_add(abs)
+                    .min(cap.max(self.positivity))
             } else {
-                self.positivity.saturating_sub(abs).max(-cap)
+                self.positivity
+                    .saturating_sub(abs)
+                    .max((-cap).min(self.positivity))
             };
         }
     }
@@ -190,6 +211,14 @@ impl Sentiment {
     /// anything (i.e: is entirely neutral, the default stance).
     fn is_redundant(&self) -> bool { self.positivity == 0 }
 
+    /// Whether there is any ill feeling at all, even one too weak for
+    /// [`Sentiment::NEGATIVE`]: a single hit (`change_by(-0.1, ..)`) is
+    /// stored as -12/126 and stays just short of it.
+    pub fn holds_grudge(&self) -> bool { self.positivity < 0 }
+
+    /// Drops any ill feeling, back to neutral; good feelings stay.
+    pub fn forget_grudge(&mut self) { self.positivity = self.positivity.max(0); }
+
     /// Returns `true` if the sentiment has reached the given threshold.
     pub fn is(&self, val: f32) -> bool {
         if val > 0.0 {
@@ -197,5 +226,64 @@ impl Sentiment {
         } else {
             self.value() <= val
         }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::Sentiment;
+
+    /// Witnessed thefts (#31) use `change_by(-0.32, ENEMY - 0.05)`: one theft
+    /// must not make an enemy, two must.
+    #[test]
+    fn two_witnessed_thefts_make_an_enemy() {
+        let mut s = Sentiment::DEFAULT;
+        s.change_by(-0.32, Sentiment::THEFT_CAP);
+        assert!(s.is(Sentiment::RIVAL) && !s.is(Sentiment::ENEMY));
+        s.change_by(-0.32, Sentiment::THEFT_CAP);
+        assert!(s.is(Sentiment::ENEMY) && !s.is(Sentiment::VILLAIN));
+    }
+
+    /// A single hit leaves a grudge too weak for `NEGATIVE`, which
+    /// `holds_grudge` still sees (#31); forgetting it makes the sentiment
+    /// neutral and keeps a friend a friend.
+    #[test]
+    fn one_hit_holds_a_grudge_that_can_be_forgotten() {
+        let mut s = Sentiment::DEFAULT;
+        s.change_by(-0.1, Sentiment::ENEMY);
+        assert!(s.holds_grudge() && !s.is(Sentiment::NEGATIVE));
+        s.forget_grudge();
+        assert!(!s.holds_grudge() && !s.is(Sentiment::POSITIVE));
+
+        let mut friend = Sentiment::DEFAULT;
+        friend.change_by(0.7, 1.0);
+        friend.forget_grudge();
+        assert!(friend.is(Sentiment::FRIEND));
+    }
+
+    /// A cap of exactly ENEMY never reaches ENEMY, because the cap truncates.
+    #[test]
+    fn enemy_cap_alone_never_reaches_enemy() {
+        let mut s = Sentiment::DEFAULT;
+        for _ in 0..10 {
+            s.change_by(-0.2, Sentiment::ENEMY);
+        }
+        assert!(!s.is(Sentiment::ENEMY));
+    }
+
+    /// Hitting an NPC uses `change_by(-0.1, ENEMY)`, a weaker cap than two
+    /// thefts reach: the hit must not lift a thief out of ENEMY.
+    #[test]
+    fn a_weaker_cap_never_raises_the_sentiment() {
+        let mut s = Sentiment::DEFAULT;
+        s.change_by(-0.32, Sentiment::THEFT_CAP);
+        s.change_by(-0.32, Sentiment::THEFT_CAP);
+        s.change_by(-0.1, Sentiment::ENEMY);
+        assert!(s.is(Sentiment::ENEMY));
+
+        let mut friend = Sentiment::DEFAULT;
+        friend.change_by(0.9, 1.0);
+        friend.change_by(0.1, Sentiment::FRIEND);
+        assert!(friend.is(Sentiment::HERO));
     }
 }

@@ -49,6 +49,7 @@ hud-quest_tracker-more = +{ $count } more
 
 ## Panel facts
 quest-fact-reward = { $amount } coins
+quest-fact-reward-thief = { $amount } coins (half, as a known thief)
 quest-fact-time_left = { $mins } min
 quest-fact-expired = Expired
 hud-map-quest-escortee-label = Escort { $name }

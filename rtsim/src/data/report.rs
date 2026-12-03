@@ -29,6 +29,19 @@ pub struct Report {
 }
 
 impl Report {
+    /// The in-game seconds left until the report is forgotten.
+    pub fn remaining(&self, now: TimeOfDay) -> f64 {
+        self.remember_for() - (now.0 - self.at_tod.0).max(0.0)
+    }
+
+    /// Who the report accuses of a theft, if it is about one (#31).
+    pub fn thief(&self) -> Option<ActorId> {
+        match self.kind {
+            ReportKind::Theft { thief, .. } => Some(thief),
+            ReportKind::Death { .. } => None,
+        }
+    }
+
     /// The time, in in-game seconds, for which the report will be remembered
     fn remember_for(&self) -> f64 {
         const DAYS: f64 = 60.0 * 60.0 * 24.0;
@@ -72,9 +85,8 @@ impl Reports {
 
     pub fn cleanup(&mut self, current_time: TimeOfDay) {
         // Forget reports that are too old
-        self.reports.retain(|_, report| {
-            (current_time.0 - report.at_tod.0).max(0.0) < report.remember_for()
-        });
+        self.reports
+            .retain(|_, report| report.remaining(current_time) > 0.0);
         // TODO: Limit global number of reports
     }
 }

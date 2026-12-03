@@ -12,7 +12,7 @@ use common::{
     event::{CreateNpcEvent, CreateShipEvent, DeleteEvent, EventBus, NpcBuilder},
     generation::{BodyBuilder, EntityConfig, EntityInfo},
     resources::{DeltaTime, Time, TimeOfDay},
-    rtsim::ActorId,
+    rtsim::{ActorId, NpcAction},
     slowjob::SlowJobPool,
     terrain::CoordinateConversions,
     trade::{Good, SiteInformation},
@@ -25,7 +25,7 @@ use rand::RngExt;
 use rtsim::{
     ai::ActorSystemData,
     data::{
-        Sites,
+        Sentiment, Sites,
         actor::{Actor, Presence, Profession, SimulationMode},
     },
 };
@@ -699,10 +699,29 @@ impl<'a> System<'a> for Sys {
                             agent.rtsim_controller.personality = npc.personality;
                             agent.rtsim_controller.look_dir = npc.controller.look_dir;
                             agent.rtsim_controller.activity = npc.controller.activity;
-                            agent
-                                .rtsim_controller
-                                .actions
-                                .extend(std::mem::take(&mut npc.controller.actions));
+                            // rtsim asks for an attack on every tick that it sees an
+                            // enemy nearby, but the agent only takes one action per
+                            // tick, and none while fighting. Keep at most one attack
+                            // per target, and drop attacks on actors this NPC no
+                            // longer sees as enemies (a forgiven thief, #31), so an
+                            // old order does not restart a finished fight.
+                            let actions = &mut agent.rtsim_controller.actions;
+                            actions.retain(|action| match action {
+                                NpcAction::Attack(target) => {
+                                    npc.sentiments.toward(*target).is(Sentiment::ENEMY)
+                                },
+                                _ => true,
+                            });
+                            for action in std::mem::take(&mut npc.controller.actions) {
+                                if let NpcAction::Attack(target) = &action
+                                    && actions.iter().any(|queued| {
+                                        matches!(queued, NpcAction::Attack(t) if t == target)
+                                    })
+                                {
+                                    continue;
+                                }
+                                actions.push_back(action);
+                            }
                             if let Some(rtsim_outbox) = &mut agent.rtsim_outbox {
                                 npc.inbox.append(rtsim_outbox);
                             }

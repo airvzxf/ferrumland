@@ -22,6 +22,21 @@ use tracing::{error, trace};
 #[cfg(feature = "worldgen")]
 use world::IndexOwned;
 
+#[cfg(feature = "worldgen")]
+/// What traders charge in a trade between these parties: double when one of
+/// them is marked as a thief (#31).
+pub(super) fn theft_markup<'a>(buffs: impl IntoIterator<Item = Option<&'a comp::Buffs>>) -> f32 {
+    if buffs
+        .into_iter()
+        .flatten()
+        .any(|buffs| buffs.contains(comp::BuffKind::Thief))
+    {
+        common::trade::THIEF_MARKUP
+    } else {
+        1.0
+    }
+}
+
 pub fn notify_agent_simple(
     agents: &mut specs::WriteStorage<Agent>,
     entity: EcsEntity,
@@ -47,6 +62,7 @@ fn notify_agent_prices(
         let prices = agent
             .behavior
             .trade_prices(|site_id| index.get_site_prices(site_id))
+            .map(|prices| prices.with_markup(boxval.2.markup))
             .unwrap_or(boxval.2);
         // Box<(tid, pend, _, inventories)>) = event {
         agent
@@ -157,6 +173,12 @@ pub(super) fn handle_process_trade_action(
                         }
                     }
                     drop(agents);
+                    #[cfg(feature = "worldgen")]
+                    {
+                        let buffs = server.state.ecs().read_storage::<comp::Buffs>();
+                        let markup = theft_markup(entities.iter().flatten().map(|e| buffs.get(*e)));
+                        prices = prices.map(|prices| prices.with_markup(markup));
+                    }
                     for party in entities.iter() {
                         if let Some(e) = *party {
                             server.notify_client(

@@ -7,6 +7,7 @@ use super::{
 use crate::ui::fonts::Fonts;
 use client::Client;
 use common::{
+    comp::{BuffKind, Buffs},
     quest_log::{QuestStatus, QuestSummary, QuestSummaryKind},
     resources::Time,
 };
@@ -16,6 +17,7 @@ use conrod_core::{
     widget_ids,
 };
 use i18n::Localization;
+use specs::WorldExt;
 use vek::Vec2;
 
 widget_ids! {
@@ -166,6 +168,13 @@ impl Widget for QuestLogPanel<'_> {
 
         let held = quest_log::held_items(self.client);
         let player = self.client.position().map(|p| p.xy());
+        let thief = self
+            .client
+            .state()
+            .ecs()
+            .read_storage::<Buffs>()
+            .get(self.client.entity())
+            .is_some_and(|buffs| buffs.contains(BuffKind::Thief));
         let selected = self.quest.view.selected;
         let picked = self.quest.view.focus;
         let details = selected
@@ -238,7 +247,10 @@ impl Widget for QuestLogPanel<'_> {
 
             let focus = quest.focus(&held);
             let distance = focus.zip(player).map(|(f, p)| f.as_::<f32>().distance(p));
-            for (k, (style, text)) in quest_log::facts(quest, now, distance).iter().enumerate() {
+            for (k, (style, text)) in quest_log::facts(quest, now, distance, thief)
+                .iter()
+                .enumerate()
+            {
                 let id = state.ids.facts[i * FACTS + k];
                 lines
                     .line(&self.i18n.get_content(text), 12, style.color())

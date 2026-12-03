@@ -1,6 +1,7 @@
 #![expect(non_local_definitions)] // because of WidgetCommon derive
 mod animation;
 mod bag;
+mod buff_time;
 mod buffs;
 mod change_notification;
 mod chat;
@@ -486,6 +487,12 @@ pub enum BuffIconKind {
 impl BuffIconKind {
     pub fn image(&self, imgs: &Imgs) -> conrod_core::image::Id {
         match self {
+            // Lit only while a villager is after the player (#31).
+            Self::Buff {
+                kind: BuffKind::Angry,
+                data,
+                ..
+            } if data.strength < comp::buff::ANGRY_LIT => imgs.debuff_angry_calm_0,
             Self::Buff { kind, .. } => get_buff_image(*kind, imgs),
             Self::Stance(stance) => util::ability_image(imgs, stance.pseudo_ability_id()),
         }
@@ -576,7 +583,7 @@ impl BuffIcon {
 
     pub fn get_buff_time(&self, time: Time) -> String {
         if let Some(end) = self.end_time {
-            format!("{:.0}s", end - time.0)
+            buff_time::format_remaining(end - time.0)
         } else {
             "".to_string()
         }
@@ -5748,6 +5755,9 @@ pub fn get_buff_image(buff: BuffKind, imgs: &Imgs) -> conrod_core::image::Id {
         BuffKind::Poisoned => imgs.debuff_poisoned_0,
         BuffKind::Parried => imgs.debuff_parried_0,
         BuffKind::PotionSickness => imgs.debuff_potionsickness_0,
+        BuffKind::Thief => imgs.debuff_thief_0,
+        BuffKind::Wanted => imgs.debuff_wanted_0,
+        BuffKind::Angry => imgs.debuff_angry_0,
         BuffKind::Polymorphed => imgs.debuff_polymorphed_0,
         BuffKind::Heatstroke => imgs.debuff_heatstroke_0,
         BuffKind::Rooted => imgs.debuff_rooted_0,

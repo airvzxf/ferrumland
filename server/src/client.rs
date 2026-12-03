@@ -206,6 +206,7 @@ impl Client {
                     | ServerGeneral::Gizmos(_)
                     | ServerGeneral::QuestLog(_)
                     | ServerGeneral::QuestGivers(_)
+                    | ServerGeneral::Pursuers(_)
                     | ServerGeneral::Airships(_) => {
                         PreparedMsg::new(2, &g, &self.in_game_stream_params)
                     },

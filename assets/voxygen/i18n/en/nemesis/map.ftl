@@ -9,6 +9,10 @@ hud-map-mage_tower = Mage Tower
 hud-map-quest_givers = Quest givers
 hud-map-quest_giver = Offers quests
 
+# Villagers who are after the player (#51).
+hud-map-pursuers = After you
+hud-map-pursuer = Is after you
+
 # Airship routes and airships on the world map (#5).
 hud-map-airships = Airships
 hud-map-airship = Airship

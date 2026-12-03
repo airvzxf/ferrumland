@@ -3,13 +3,15 @@ pub mod event;
 pub mod quest_givers;
 pub mod quest_log;
 pub mod rule;
+pub mod sight;
 pub mod tick;
+pub mod wanted;
 
 use atomicwrites::{AtomicFile, OverwriteBehavior};
 use common::{
     grid::Grid,
     mounting::VolumePos,
-    rtsim::{ActorId, TerrainResource, WorldSettings},
+    rtsim::{ActorId, SiteId, TerrainResource, WorldSettings},
     terrain::{CoordinateConversions, SpriteKind},
 };
 use common_ecs::{System, dispatch};
@@ -18,7 +20,7 @@ use crossbeam_channel::{Receiver, Sender, unbounded};
 use enum_map::EnumMap;
 use rtsim::{
     RtState,
-    data::{Data, ReadError, actor::SimulationMode},
+    data::{Data, ReadError, actor::SimulationMode, report::ReportKind},
     event::{OnDeath, OnHealthChange, OnHelped, OnMountVolume, OnSetup, OnTheft},
 };
 use specs::DispatcherBuilder;
@@ -32,6 +34,16 @@ use std::{
 use tracing::{debug, error, info, trace, warn};
 use vek::*;
 use world::{IndexRef, World};
+
+/// The town a player last stole from (#31), so dying can settle it there.
+#[derive(Clone, Copy, Debug)]
+pub struct TheftRecord {
+    pub site: Option<SiteId>,
+}
+
+impl specs::Component for TheftRecord {
+    type Storage = specs::HashMapStorage<Self>;
+}
 
 pub struct RtSim {
     file_path: PathBuf,
@@ -169,7 +181,8 @@ impl RtSim {
         sprite: SpriteKind,
         wpos: Vec3<i32>,
         actor: ActorId,
-    ) {
+        witnesses: Vec<ActorId>,
+    ) -> Option<SiteId> {
         let site = world.sim().get(wpos.xy().wpos_to_cpos()).and_then(|chunk| {
             chunk
                 .sites
@@ -183,11 +196,23 @@ impl RtSim {
                 wpos,
                 sprite,
                 site,
+                witnesses,
             },
             &mut (),
             world,
             index,
-        )
+        );
+        site
+    }
+
+    /// Forgets the grudges `actor` earned only by hitting people (#31).
+    pub fn hook_forgive_hits(&mut self, actor: ActorId) {
+        self.state.get_data_mut().forgive_hits(actor);
+    }
+
+    /// Has everyone forgive `actor`, who has just died (#31).
+    pub fn hook_forgive_all(&mut self, actor: ActorId) {
+        self.state.get_data_mut().forgive_all(actor);
     }
 
     pub fn hook_load_chunk(
@@ -354,6 +379,48 @@ impl RtSim {
 
     pub fn state(&self) -> &RtState { &self.state }
 
+    /// Whether `actor` is an NPC (rather than a player or a missing actor).
+    pub fn is_npc(&self, actor: ActorId) -> bool {
+        self.state
+            .data()
+            .actors
+            .get(actor)
+            .is_some_and(|actor| actor.npc().is_some())
+    }
+
+    /// Whether the NPC `npc` sees `target` as an enemy (#31).
+    pub fn npc_sees_enemy(&self, npc: ActorId, target: ActorId) -> bool {
+        self.npc_feels(npc, target, rtsim::data::Sentiment::ENEMY)
+    }
+
+    /// Whether the rtsim NPC `npc` has reached the sentiment `threshold`
+    /// toward `target` (see [`rtsim::data::Sentiment::is`]).
+    pub fn npc_feels(&self, npc: ActorId, target: ActorId, threshold: f32) -> bool {
+        self.state
+            .data()
+            .actors
+            .get(npc)
+            .and_then(|actor| actor.npc())
+            .is_some_and(|npc| npc.sentiments.toward(target).is(threshold))
+    }
+
+    /// The latest theft by `thief` that some NPC knows of (#31): the in-game
+    /// seconds until it is forgotten, and the town it happened in.
+    pub fn latest_known_theft(&self, thief: ActorId) -> Option<(f64, Option<SiteId>)> {
+        let data = self.state.data();
+        let report = data.latest_known_theft(thief)?;
+        let site = match report.kind {
+            ReportKind::Theft { site, .. } => site,
+            ReportKind::Death { .. } => None,
+        };
+        Some((report.remaining(data.time_of_day), site))
+    }
+
+    /// Whether the NPC `npc` knows of a theft by `thief` (#31).
+    pub fn npc_knows_theft(&self, npc: ActorId, thief: ActorId) -> bool {
+        self.state.data().npc_knows_theft(npc, thief)
+    }
+
     pub fn set_should_purge(&mut self, should_purge: bool) {
         self.state.data_mut().should_purge = should_purge;
     }
@@ -386,4 +453,5 @@ pub fn add_server_systems(dispatch_builder: &mut DispatcherBuilder) {
     dispatch::<quest_log::Sys>(dispatch_builder, &[&tick::Sys::sys_name()]);
     dispatch::<quest_givers::Sys>(dispatch_builder, &[&tick::Sys::sys_name()]);
     dispatch::<airships::Sys>(dispatch_builder, &[&tick::Sys::sys_name()]);
+    dispatch::<wanted::Sys>(dispatch_builder, &[&tick::Sys::sys_name()]);
 }

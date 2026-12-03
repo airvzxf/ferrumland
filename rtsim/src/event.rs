@@ -74,6 +74,9 @@ pub struct OnTheft {
     pub wpos: Vec3<i32>,
     pub sprite: SpriteKind,
     pub site: Option<SiteId>,
+    /// The NPCs that saw the theft happen. The simulation knows nothing about
+    /// walls, so the server works out who had the thief in sight (#31).
+    pub witnesses: Vec<ActorId>,
 }
 
 impl Event for OnTheft {

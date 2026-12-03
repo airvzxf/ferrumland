@@ -40,7 +40,7 @@ use common::{
     grid::Grid,
     link::Is,
     lod,
-    map::Marker,
+    map::{Marker, MarkerFlags},
     mounting::{Rider, VolumePos, VolumeRider},
     outcome::Outcome,
     recipe::{ComponentRecipeBook, RecipeBookManifest},
@@ -293,6 +293,7 @@ pub struct Client {
     quest_log: Vec<common::quest_log::QuestSummary>,
     /// NPCs near the player that would offer a quest (nemesis #9).
     quest_givers: Vec<Marker>,
+    pursuers: Vec<Uid>,
     airships: common::map_airships::AirshipMap,
     possible_starting_sites: Vec<SiteId>,
     pois: Vec<PoiInfo>,
@@ -986,6 +987,7 @@ impl Client {
             extra_markers: sites.iter().filter(|m| m.site.is_none()).cloned().collect(),
             quest_log: Vec::new(),
             quest_givers: Vec::new(),
+            pursuers: Vec::new(),
             airships: Default::default(),
             possible_starting_sites,
             pois,
@@ -1688,6 +1690,25 @@ impl Client {
     pub fn quest_log(&self) -> &[common::quest_log::QuestSummary] { &self.quest_log }
 
     pub fn quest_givers(&self) -> &[Marker] { &self.quest_givers }
+
+    /// Map markers of the villagers who are after the player (nemesis #51).
+    /// They follow the villagers, so they are built from where those are now.
+    pub fn pursuers(&self) -> Vec<Marker> {
+        let ecs = self.state.ecs();
+        let positions = ecs.read_storage::<comp::Pos>();
+        let stats = ecs.read_storage::<comp::Stats>();
+        self.pursuers
+            .iter()
+            .filter_map(|uid| {
+                let entity = ecs.entity_from_uid(*uid)?;
+                let mut marker = Marker::at(positions.get(entity)?.0.xy())
+                    .with_id(("pursuer", *uid))
+                    .with_label(stats.get(entity).map(|stats| stats.name.clone()));
+                marker.flags.insert(MarkerFlags::IS_PURSUER);
+                Some(marker)
+            })
+            .collect()
+    }
 
     /// Airship routes and positions for the world map (nemesis #5).
     pub fn airships(&self) -> &common::map_airships::AirshipMap { &self.airships }
@@ -3016,6 +3037,7 @@ impl Client {
             },
             ServerGeneral::Gizmos(gizmos) => frontend_events.push(Event::Gizmos(gizmos)),
             ServerGeneral::QuestGivers(givers) => self.quest_givers = givers,
+            ServerGeneral::Pursuers(pursuers) => self.pursuers = pursuers,
             ServerGeneral::Airships(airships) => self.airships = airships,
             ServerGeneral::QuestLog(mut log) => {
                 common::quest_log::keep_known_targets(&self.quest_log, &mut log);

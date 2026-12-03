@@ -48,11 +48,6 @@ fn on_death(ctx: EventCtx<ReportEvents, OnDeath>) {
 fn on_theft(ctx: EventCtx<ReportEvents, OnTheft>) {
     let data = &mut *ctx.state.data_mut();
 
-    let nearby = data
-        .actors
-        .nearby(None, ctx.event.wpos.as_(), 24.0)
-        .collect::<Vec<_>>();
-
     let report = std::cell::LazyCell::new(|| {
         data.reports.create(Report {
             kind: ReportKind::Theft {
@@ -64,8 +59,8 @@ fn on_theft(ctx: EventCtx<ReportEvents, OnTheft>) {
         })
     });
 
-    for actor_id in nearby {
-        if let Some(actor) = data.actors.get_mut(actor_id)
+    for actor_id in &ctx.event.witnesses {
+        if let Some(actor) = data.actors.get_mut(*actor_id)
             && let Some(npc) = actor.npc_mut()
         {
             npc.inbox.push_back(NpcInput::Report(*report));

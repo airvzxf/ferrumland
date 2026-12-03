@@ -560,9 +560,11 @@ pub struct DestroyEventData<'a> {
     groups: ReadStorage<'a, Group>,
     alignments: ReadStorage<'a, Alignment>,
     stats: ReadStorage<'a, Stats>,
-    agents: ReadStorage<'a, Agent>,
+    agents: WriteStorage<'a, Agent>,
     #[cfg(feature = "worldgen")]
     rtsim_actors: ReadStorage<'a, rtsim::ActorId>,
+    #[cfg(feature = "worldgen")]
+    theft_records: WriteStorage<'a, crate::rtsim::TheftRecord>,
     masses: ReadStorage<'a, comp::Mass>,
     event_buses: DestroyEvents<'a>,
     buffs: ReadStorage<'a, comp::Buffs>,
@@ -1226,6 +1228,43 @@ impl ServerEvent for DestroyEvent {
             };
 
             should_delete &= if data.clients.contains(ev.entity) {
+                // Dying settles what a player did to people (#31). They only pay a
+                // fine when an icon was warning them.
+                #[cfg(feature = "worldgen")]
+                if data.players.contains(ev.entity) {
+                    let actor = data.rtsim_actors.get(ev.entity).copied();
+                    let record = data.theft_records.remove(ev.entity);
+                    if data.buffs.get(ev.entity).is_some_and(|buffs| {
+                        buffs.contains_any(&[BuffKind::Thief, BuffKind::Wanted, BuffKind::Angry])
+                    }) {
+                        // The record is lost when the player logs out.
+                        let site = record.and_then(|record| record.site).or_else(|| {
+                            actor.and_then(|actor| data.rtsim.latest_known_theft(actor)?.1)
+                        });
+                        super::theft_fine::fine_thief(
+                            &data.rtsim,
+                            &data.index,
+                            &data.ability_map,
+                            &data.msm,
+                            data.inventories.get_mut(ev.entity).as_deref_mut(),
+                            data.clients.get(ev.entity),
+                            site,
+                            data.positions.get(ev.entity).map(|pos| pos.0),
+                        );
+                    }
+                    if let Some(actor) = actor {
+                        data.rtsim.hook_forgive_all(actor);
+                        crate::rtsim::wanted::calm_forgiving_npcs(
+                            &data.rtsim,
+                            &mut data.agents,
+                            &mut data.healths,
+                            &data.rtsim_actors,
+                            ev.entity,
+                            actor,
+                            data.uids.get(ev.entity).copied(),
+                        );
+                    }
+                }
                 if let Some(vel) = data.velocities.get_mut(ev.entity) {
                     vel.0 = Vec3::zero();
                 }

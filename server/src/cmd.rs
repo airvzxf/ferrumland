@@ -6000,6 +6000,9 @@ fn build_buff(
             | BuffKind::StormChaser
             | BuffKind::EagleEye
             | BuffKind::Chilled
+            | BuffKind::Thief
+            | BuffKind::Wanted
+            | BuffKind::Angry
             | BuffKind::ArdentHunt
             | BuffKind::IgniteArrow
             | BuffKind::FreezeArrow

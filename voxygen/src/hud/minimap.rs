@@ -709,6 +709,11 @@ impl Widget for MiniMap<'_> {
             }
 
             let quest_markers = self.quest.markers(self.client);
+            let pursuers = if self.global_state.settings.interface.map_show_pursuers {
+                self.client.pursuers()
+            } else {
+                Vec::new()
+            };
             let show_quest_givers = self.global_state.settings.interface.map_show_quest_givers;
             let markers = self
                 .client
@@ -722,6 +727,7 @@ impl Widget for MiniMap<'_> {
                 )
                 .map(|m| (m, None))
                 .chain(quest_markers.iter().map(|(m, icon, _)| (m, Some(*icon))))
+                .chain(pursuers.iter().map(|m| (m, None)))
                 .collect::<Vec<_>>();
 
             // Map icons
@@ -770,7 +776,9 @@ impl Widget for MiniMap<'_> {
             };
 
             for (i, &(marker, quest_icon)) in markers.iter().enumerate() {
-                let quest_img = quest_icon.map(|icon| self.quest.img(icon, self.imgs));
+                let quest_img = quest_icon
+                    .map(|icon| self.quest.img(icon, self.imgs))
+                    .or_else(|| super::map::pursuer_img(marker, self.imgs));
                 let icon_size = super::quest_log::minimap_icon_size(marker);
                 let rpos =
                     match wpos_to_rpos(marker.wpos, marker.flags.contains(MarkerFlags::IS_QUEST)) {

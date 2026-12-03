@@ -30,6 +30,11 @@ use super::Body;
 
 new_key_type! { pub struct BuffKey; }
 
+/// Strength of [`BuffKind::Angry`] while no villager is after the player (#31).
+pub const ANGRY_CALM: f32 = 1.0;
+/// Strength of [`BuffKind::Angry`] while a villager is after the player (#31).
+pub const ANGRY_LIT: f32 = 2.0;
+
 /// De/buff Kind.
 /// This is used to determine what effects a buff will have
 #[derive(
@@ -265,6 +270,16 @@ pub enum BuffKind {
     /// linearly with strength, 1.0 leads to 100% more poise damage.
     /// Provides immunity to Heatstroke.
     Chilled,
+    /// Took something owned by the people of a town. Traders charge double
+    /// and pay half, and quest rewards are halved. Cleared on death.
+    Thief,
+    /// Guards or villagers of a town are hunting this player for hitting
+    /// people. Status only, kept in sync by the server.
+    Wanted,
+    /// Villagers remember a theft by this player. Its strength is
+    /// [`ANGRY_LIT`] while one of them is after the player, and
+    /// [`ANGRY_CALM`] otherwise. Status only, kept in sync by the server.
+    Angry,
     // =================
     //      COMPLEX
     // =================
@@ -345,7 +360,10 @@ impl BuffKind {
             | BuffKind::Winded
             | BuffKind::Amnesia
             | BuffKind::OffBalance
-            | BuffKind::Chilled => BuffDescriptor::SimpleNegative,
+            | BuffKind::Chilled
+            | BuffKind::Thief
+            | BuffKind::Wanted
+            | BuffKind::Angry => BuffDescriptor::SimpleNegative,
             BuffKind::Polymorphed => BuffDescriptor::Complex,
         }
     }
@@ -531,6 +549,8 @@ impl BuffKind {
             ],
             BuffKind::Parried => vec![BuffEffect::PrecisionVulnerabilityOverride(0.75)],
             BuffKind::PotionSickness => vec![BuffEffect::ItemEffectReduction(data.strength)],
+            // Read directly by trading and quests; no stat effects.
+            BuffKind::Thief | BuffKind::Wanted | BuffKind::Angry => vec![],
             BuffKind::Reckless => vec![
                 BuffEffect::DamageReduction(-data.strength),
                 BuffEffect::AttackDamage(1.0 + data.strength),
@@ -753,10 +773,8 @@ impl BuffKind {
     }
 
     fn extend_cat_ids(&self, mut cat_ids: Vec<BuffCategory>) -> Vec<BuffCategory> {
-        // TODO: Remove clippy allow after another buff needs this
-        #[expect(clippy::single_match)]
         match self {
-            BuffKind::PotionSickness => {
+            BuffKind::PotionSickness | BuffKind::Thief | BuffKind::Wanted | BuffKind::Angry => {
                 cat_ids.push(BuffCategory::PersistOnDowned);
             },
             _ => {},

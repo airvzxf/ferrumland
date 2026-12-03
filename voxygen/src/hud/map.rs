@@ -101,6 +101,9 @@ widget_ids! {
         show_quest_givers_img,
         show_quest_givers_box,
         show_quest_givers_text,
+        show_pursuers_img,
+        show_pursuers_box,
+        show_pursuers_text,
         show_airships_img,
         show_airships_box,
         show_airships_text,
@@ -306,6 +309,7 @@ impl Widget for Map<'_> {
         let show_glider_courses = self.global_state.settings.interface.map_show_glider_courses;
         let show_quests = self.global_state.settings.interface.map_show_quests;
         let show_quest_givers = self.global_state.settings.interface.map_show_quest_givers;
+        let show_pursuers = self.global_state.settings.interface.map_show_pursuers;
         let show_airships = self.global_state.settings.interface.map_show_airships;
         // The towns and dungeons boxes are a tree (nemesis #7)
         let filters = filters::Filters {
@@ -1072,9 +1076,43 @@ impl Widget for Map<'_> {
             .graphics_for(state.ids.show_quest_givers_box)
             .color(TEXT_COLOR)
             .set(state.ids.show_quest_givers_text, ui);
+        // Villagers who are after the player (#51)
+        Image::new(self.imgs.debuff_angry_0)
+            .down_from(state.ids.show_quest_givers_img, 10.0)
+            .w_h(20.0, 20.0)
+            .set(state.ids.show_pursuers_img, ui);
+        if Button::image(if show_pursuers {
+            self.imgs.checkbox_checked
+        } else {
+            self.imgs.checkbox
+        })
+        .w_h(18.0, 18.0)
+        .hover_image(if show_pursuers {
+            self.imgs.checkbox_checked_mo
+        } else {
+            self.imgs.checkbox_mo
+        })
+        .press_image(if show_pursuers {
+            self.imgs.checkbox_checked
+        } else {
+            self.imgs.checkbox_press
+        })
+        .right_from(state.ids.show_pursuers_img, 10.0)
+        .set(state.ids.show_pursuers_box, ui)
+        .was_clicked()
+        {
+            events.push(Event::SettingsChange(MapShowPursuers(!show_pursuers)));
+        }
+        Text::new(&i18n.get_msg("hud-map-pursuers"))
+            .right_from(state.ids.show_pursuers_box, 10.0)
+            .font_size(self.fonts.cyri.scale(14))
+            .font_id(self.fonts.cyri.conrod_id)
+            .graphics_for(state.ids.show_pursuers_box)
+            .color(TEXT_COLOR)
+            .set(state.ids.show_pursuers_text, ui);
         // Airships (nemesis #5)
         Image::new(self.imgs.mmap_airship)
-            .down_from(state.ids.show_quest_givers_img, 10.0)
+            .down_from(state.ids.show_pursuers_img, 10.0)
             .w_h(20.0, 20.0)
             .set(state.ids.show_airships_img, ui);
         let airships_check = filters.check(Node::Group(Group::Airships), &places);
@@ -1133,8 +1171,8 @@ impl Widget for Map<'_> {
             &state.filter_open,
             &state.filter_query,
         )
-        .w_h(150.0, 390.0)
-        .top_left_with_margins_on(state.ids.map_settings_align, 395.0, 0.0)
+        .w_h(150.0, 360.0)
+        .top_left_with_margins_on(state.ids.map_settings_align, 425.0, 0.0)
         .set(state.ids.filters_panel, ui)
         {
             match event {
@@ -1219,6 +1257,7 @@ impl Widget for Map<'_> {
         }
 
         let quest_markers = self.quest.markers(self.client);
+        let pursuers = self.client.pursuers();
         let markers = self
             .client
             .markers()
@@ -1230,6 +1269,7 @@ impl Widget for Map<'_> {
                     .iter()
                     .map(|(m, icon, id)| (m, Some((*icon, *id)))),
             )
+            .chain(pursuers.iter().map(|m| (m, None)))
             .collect::<Vec<_>>();
 
         if state.ids.mmap_site_icons.len() < markers.len() {
@@ -1327,7 +1367,9 @@ impl Widget for Map<'_> {
 
         for (i, &(marker, quest)) in markers.iter().enumerate() {
             let quest_icon = quest.map(|(icon, _)| icon);
-            let quest_img = quest_icon.map(|icon| self.quest.img(icon, self.imgs));
+            let quest_img = quest_icon
+                .map(|icon| self.quest.img(icon, self.imgs))
+                .or_else(|| pursuer_img(marker, self.imgs));
             let rside = quest_log::map_icon_size(marker, zoom);
 
             let (rpos, fade) =
@@ -1364,6 +1406,9 @@ impl Widget for Map<'_> {
             let (difficulty, desc) = match &marker.kind {
                 _ if marker.flags.contains(MarkerFlags::IS_QUEST_GIVER) => {
                     (None, i18n.get_msg("hud-map-quest_giver"))
+                },
+                _ if marker.flags.contains(MarkerFlags::IS_PURSUER) => {
+                    (None, i18n.get_msg("hud-map-pursuer"))
                 },
                 MarkerKind::Unknown => (None, i18n.get_msg("hud-map-unknown")),
                 MarkerKind::Town => (None, i18n.get_msg("hud-map-town")),
@@ -1482,6 +1527,7 @@ impl Widget for Map<'_> {
             let show_site = match &marker.kind {
                 _ if marker.flags.contains(MarkerFlags::IS_QUEST) => show_quests,
                 _ if marker.flags.contains(MarkerFlags::IS_QUEST_GIVER) => show_quest_givers,
+                _ if marker.flags.contains(MarkerFlags::IS_PURSUER) => show_pursuers,
                 MarkerKind::Unknown => true,
                 // The towns at the ends of the airship legs drawn (#5)
                 MarkerKind::Town if marker.site.is_some_and(|s| leg_towns.contains(&s)) => true,
@@ -2234,6 +2280,14 @@ impl Widget for Map<'_> {
     }
 }
 
+/// The angry face of a villager who is after the player (#51).
+pub fn pursuer_img(marker: &Marker, imgs: &Imgs) -> Option<conrod_core::image::Id> {
+    marker
+        .flags
+        .contains(MarkerFlags::IS_PURSUER)
+        .then_some(imgs.debuff_angry_0)
+}
+
 pub fn marker_color(marker: &Marker, pulse: f32) -> Option<Color> {
     if marker.flags.contains(MarkerFlags::IS_QUEST) {
         Some(Color::Rgba(
@@ -2242,6 +2296,8 @@ pub fn marker_color(marker: &Marker, pulse: f32) -> Option<Color> {
             1.0,
             0.75 + (pulse * 4.0).sin() * 0.25,
         ))
+    } else if marker.flags.contains(MarkerFlags::IS_PURSUER) {
+        Some(Color::Rgba(1.0, 1.0, 1.0, 1.0))
     } else {
         None
     }
