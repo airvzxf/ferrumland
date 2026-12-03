@@ -40,8 +40,7 @@ mod inventory_manip;
 mod invite;
 mod mounting;
 mod player;
-#[cfg(feature = "worldgen")]
-pub(crate) mod theft_fine;
+#[cfg(feature = "worldgen")] mod theft_fine;
 mod trade;
 
 pub(crate) use event_types::register_event_busses;

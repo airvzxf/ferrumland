@@ -243,6 +243,7 @@ pub struct InviteResponseData<'a> {
     clients: ReadStorage<'a, Client>,
     alignments: ReadStorage<'a, comp::Alignment>,
     map_markers: ReadStorage<'a, comp::MapMarker>,
+    #[cfg(feature = "worldgen")]
     buffs: ReadStorage<'a, comp::Buffs>,
 }
 

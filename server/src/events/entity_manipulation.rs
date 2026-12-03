@@ -1254,7 +1254,7 @@ impl ServerEvent for DestroyEvent {
                     }
                     if let Some(actor) = actor {
                         data.rtsim.hook_forgive_all(actor);
-                        super::theft_fine::calm_forgiving_npcs(
+                        crate::rtsim::wanted::calm_forgiving_npcs(
                             &data.rtsim,
                             &mut data.agents,
                             &mut data.healths,

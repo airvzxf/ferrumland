@@ -122,6 +122,7 @@ pub struct InventoryManipData<'a> {
     masses: ReadStorage<'a, comp::Mass>,
     #[cfg(feature = "worldgen")]
     rtsim_actors: ReadStorage<'a, common::rtsim::ActorId>,
+    #[cfg(feature = "worldgen")]
     theft_records: WriteStorage<'a, crate::rtsim::TheftRecord>,
 }
 
