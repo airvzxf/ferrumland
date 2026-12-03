@@ -345,17 +345,11 @@ fn profession_extra_loadout(
 
 fn profession_agent_mark(profession: Option<&Profession>) -> Option<comp::agent::Mark> {
     match profession {
-        Some(
-            Profession::Merchant
-            | Profession::Farmer
-            | Profession::Herbalist
-            | Profession::Chef
-            | Profession::Blacksmith
-            | Profession::Hunter
-            | Profession::Alchemist,
-        ) => Some(comp::agent::Mark::Merchant),
         Some(Profession::Guard) => Some(comp::agent::Mark::Guard),
-        _ => None,
+        Some(profession) => {
+            common::trader::TraderKind::from_profession(profession).map(comp::agent::Mark::Merchant)
+        },
+        None => None,
     }
 }
 

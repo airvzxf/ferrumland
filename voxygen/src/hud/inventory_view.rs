@@ -4,7 +4,7 @@
 use common::{
     comp::{
         Inventory,
-        inventory::{CustomOrder, InventorySortOrder, trade_pricing::TradePricing},
+        inventory::{CustomOrder, InventorySortOrder},
         item::{Item, TagExampleInfo},
     },
     trade::{Good, SitePrices},
@@ -141,16 +141,10 @@ pub fn keeps_slot(trader_sort: Option<TradeSort>, has_item: bool) -> bool {
 }
 
 /// Coins the trader asks for one `item`: the buy price shown in its tooltip
-/// (`util::price_desc`).
+/// (`util::price_desc`), markup included (#28).
 pub fn unit_price(prices: &SitePrices, item: &Item) -> f32 {
     let coin = prices.values.get(&Good::Coin).copied().unwrap_or(1.0);
-    TradePricing::get_materials(&item.item_definition_id()).map_or(0.0, |materials| {
-        materials
-            .iter()
-            .map(|(amount, good)| prices.values.get(good).copied().unwrap_or_default() * amount)
-            .sum::<f32>()
-            / coin
-    })
+    prices.buy_value(item).map_or(0.0, |value| value / coin)
 }
 
 /// What the trader's window shows: search text, order and direction.

@@ -58,6 +58,7 @@ pub mod terrain;
 pub mod tether;
 pub mod time;
 pub mod trade;
+pub mod trader;
 pub mod util;
 pub mod vol;
 pub mod volumes;

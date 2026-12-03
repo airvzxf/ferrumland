@@ -67,6 +67,7 @@ fn slot(i: u16) -> InvSlotId { InvSlotId::new(0, i) }
 fn prices_with_coin_at(value: f32) -> SitePrices {
     SitePrices {
         values: [(Good::Coin, value)].into_iter().collect(),
+        trader: None,
     }
 }
 
@@ -157,4 +158,21 @@ fn the_balance_is_in_coins_like_the_tooltips() {
     assert_eq!(shown.line, Line::Favor(300));
     // 300 coins in my favour, 200 left to the merchant
     assert_eq!(shown.coins, Some(200));
+}
+
+#[test]
+fn what_i_get_rounds_down_to_a_tenth() {
+    // Bamboo sells for 25.889 × 0.81 = 20.97: 21 coins would be rejected
+    assert_eq!(coins_down(25.889 * 0.81), "20.9");
+    assert_eq!(coins_down(20.0), "20.0");
+    assert_eq!(coins_down(0.3), "0.3");
+}
+
+#[test]
+fn what_i_pay_rounds_up_to_a_tenth() {
+    assert_eq!(coins_up(25.889 * 4.0), "103.6");
+    assert_eq!(coins_up(20.01), "20.1");
+    assert_eq!(coins_up(0.3), "0.3");
+    assert_eq!(coins_up(3.0), "3.0");
+    assert_eq!(coins_up(0.0), "0.0");
 }

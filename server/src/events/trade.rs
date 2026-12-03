@@ -39,13 +39,14 @@ fn notify_agent_prices(
     entity: EcsEntity,
     event: AgentEvent,
 ) {
-    if let Some((site_id, agent)) = agents.get_mut(entity).map(|a| (a.behavior.trade_site(), a))
+    if let Some(agent) = agents.get_mut(entity)
         && let AgentEvent::UpdatePendingTrade(boxval) = event
     {
         // Prefer using this Agent's price data, but use the counterparty's price
         // data if we don't have price data
-        let prices = site_id
-            .and_then(|site_id| index.get_site_prices(site_id))
+        let prices = agent
+            .behavior
+            .trade_prices(|site_id| index.get_site_prices(site_id))
             .unwrap_or(boxval.2);
         // Box<(tid, pend, _, inventories)>) = event {
         agent
@@ -147,10 +148,10 @@ pub(super) fn handle_process_trade_action(
                             #[cfg(feature = "worldgen")]
                             {
                                 prices = prices.or_else(|| {
-                                    agents
-                                        .get(e)
-                                        .and_then(|a| a.behavior.trade_site())
-                                        .and_then(|id| server.index.get_site_prices(id))
+                                    agents.get(e).and_then(|a| {
+                                        a.behavior
+                                            .trade_prices(|id| server.index.get_site_prices(id))
+                                    })
                                 });
                             }
                         }

@@ -114,7 +114,6 @@ use common::{
         inventory::{
             CollectFailedReason, InventorySortOrder,
             slot::{InvSlotId, Slot},
-            trade_pricing::TradePricing,
         },
         item::{
             ItemDefinitionIdOwned, ItemDesc, ItemI18n, MaterialStatManifest, Quality,
@@ -4619,25 +4618,12 @@ impl Hud {
                                             false,
                                         ))
                                     && let Some(item) = inventory.get(slot)
-                                    && let Some(materials) =
-                                        TradePricing::get_materials(&item.item_definition_id())
+                                    && let Some(unit_price) = if ours {
+                                        prices.sell_value(item)
+                                    } else {
+                                        prices.buy_value(item)
+                                    }
                                 {
-                                    let unit_price: f32 = materials
-                                        .iter()
-                                        .map(|e| {
-                                            prices.values.get(&e.1).cloned().unwrap_or_default()
-                                                * e.0
-                                        })
-                                        .sum::<f32>()
-                                        * (if ours {
-                                            TradePricing::good_from_itemdef_id(
-                                                item.item_definition_id(),
-                                            )
-                                            .sell_discount(item.quality())
-                                        } else {
-                                            1.0
-                                        });
-
                                     let mut float_delta = if ours ^ remove {
                                         (balance1 - balance0) / unit_price
                                     } else {
