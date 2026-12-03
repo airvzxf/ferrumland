@@ -72,7 +72,7 @@ impl Rule for CleanUp {
                 .for_each(|(_, site)| site.cleanup(&data.reports));
 
             // Clean up old reports
-            data.reports.cleanup(data.time_of_day);
+            data.cleanup_reports();
         });
 
         Ok(Self)

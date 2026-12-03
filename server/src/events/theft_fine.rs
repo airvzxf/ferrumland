@@ -52,15 +52,14 @@ pub(super) fn items_fine(items: &[(f32, u32)]) -> Vec<(usize, u32)> {
     taken
 }
 
-/// Fines a dead thief and has the town they stole from forgive them.
-pub(super) fn settle_thefts(
-    rtsim: &mut RtSim,
+/// Fines a dead thief, at the prices of the town they stole from.
+pub(super) fn fine_thief(
+    rtsim: &RtSim,
     index: &IndexOwned,
     ability_map: &comp::item::tool::AbilityMap,
     msm: &MaterialStatManifest,
     inventory: Option<&mut Inventory>,
     client: Option<&Client>,
-    actor: Option<ActorId>,
     site: Option<SiteId>,
 ) {
     let message = inventory
@@ -70,9 +69,6 @@ pub(super) fn settle_thefts(
         })
         .unwrap_or_else(|| comp::Content::localized("theft-forgiven"));
 
-    if let Some(actor) = actor {
-        rtsim.hook_forgive_thief(actor, site);
-    }
     if let Some(client) = client {
         client.send_fallible(ServerGeneral::server_msg(comp::ChatType::Meta, message));
     }

@@ -20,7 +20,7 @@ use crossbeam_channel::{Receiver, Sender, unbounded};
 use enum_map::EnumMap;
 use rtsim::{
     RtState,
-    data::{Data, ReadError, actor::SimulationMode},
+    data::{Data, ReadError, actor::SimulationMode, report::ReportKind},
     event::{OnDeath, OnHealthChange, OnHelped, OnMountVolume, OnSetup, OnTheft},
 };
 use specs::DispatcherBuilder;
@@ -210,9 +210,9 @@ impl RtSim {
         self.state.get_data_mut().forgive_hits(actor);
     }
 
-    /// Settles `thief`'s thefts at `site` once they have paid for them (#31).
-    pub fn hook_forgive_thief(&mut self, thief: ActorId, site: Option<SiteId>) {
-        self.state.get_data_mut().forgive_thief(thief, site);
+    /// Has everyone forgive `actor`, who has just died (#31).
+    pub fn hook_forgive_all(&mut self, actor: ActorId) {
+        self.state.get_data_mut().forgive_all(actor);
     }
 
     pub fn hook_load_chunk(
@@ -402,6 +402,18 @@ impl RtSim {
             .get(npc)
             .and_then(|actor| actor.npc())
             .is_some_and(|npc| npc.sentiments.toward(target).is(threshold))
+    }
+
+    /// The latest theft by `thief` that some NPC knows of (#31): the in-game
+    /// seconds until it is forgotten, and the town it happened in.
+    pub fn latest_known_theft(&self, thief: ActorId) -> Option<(f64, Option<SiteId>)> {
+        let data = self.state.data();
+        let report = data.latest_known_theft(thief)?;
+        let site = match report.kind {
+            ReportKind::Theft { site, .. } => site,
+            ReportKind::Death { .. } => None,
+        };
+        Some((report.remaining(data.time_of_day), site))
     }
 
     /// Whether the NPC `npc` knows of a theft by `thief` (#31).

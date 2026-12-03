@@ -485,6 +485,12 @@ pub enum BuffIconKind {
 impl BuffIconKind {
     pub fn image(&self, imgs: &Imgs) -> conrod_core::image::Id {
         match self {
+            // Lit only while a villager is after the player (#31).
+            Self::Buff {
+                kind: BuffKind::Angry,
+                data,
+                ..
+            } if data.strength < comp::buff::ANGRY_LIT => imgs.debuff_angry_calm_0,
             Self::Buff { kind, .. } => get_buff_image(*kind, imgs),
             Self::Stance(stance) => util::ability_image(imgs, stance.pseudo_ability_id()),
         }
@@ -575,7 +581,13 @@ impl BuffIcon {
 
     pub fn get_buff_time(&self, time: Time) -> String {
         if let Some(end) = self.end_time {
-            format!("{:.0}s", end - time.0)
+            let secs = end - time.0;
+            // Long statuses, like Angry (#31), are easier to read in minutes.
+            if secs >= 600.0 {
+                format!("{:.0}m", secs / 60.0)
+            } else {
+                format!("{secs:.0}s")
+            }
         } else {
             "".to_string()
         }

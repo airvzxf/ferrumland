@@ -87,34 +87,37 @@ impl fmt::Debug for ReadError {
 pub type WriteError = rmp_serde::encode::Error;
 
 impl Data {
-    /// Settles `thief`'s thefts at `site` (#31): the people who live there no
-    /// longer dislike them, and the thefts nobody has heard of yet are
-    /// forgotten.
-    pub fn forgive_thief(&mut self, thief: ActorId, site: Option<SiteId>) {
-        if site.is_some() {
-            for actor in self.actors.values_mut() {
-                if actor.home == site
-                    && let Some(npc) = actor.npc_mut()
-                {
-                    npc.sentiments
-                        .toward_mut(thief)
-                        .limit_below(Sentiment::NEGATIVE);
-                }
+    /// Dying settles everything `actor` did to people (#31): nobody holds a
+    /// grudge against them any more, and their thefts are forgotten.
+    pub fn forgive_all(&mut self, actor: ActorId) {
+        for npc in self.actors.values_mut().filter_map(|a| a.npc_mut()) {
+            if npc.sentiments.toward(actor).holds_grudge() {
+                npc.sentiments.toward_mut(actor).forget_grudge();
             }
         }
-        self.reports.reports.retain(|_, report| {
-            !matches!(
-                report.kind,
-                ReportKind::Theft { thief: t, site: s, .. } if t == thief && s == site
-            )
-        });
+        self.reports
+            .reports
+            .retain(|_, report| report.thief() != Some(actor));
     }
 
     /// Calms the grudges `actor` earned by hitting people (#31), once they are
     /// no longer wanted: everyone who does not know of a theft of theirs goes
-    /// back to neutral. Grudges over thefts stay until the thief dies.
+    /// back to neutral. Grudges over thefts last until the theft is forgotten,
+    /// and those over killings until `actor` dies.
     pub fn forgive_hits(&mut self, actor: ActorId) {
         forgive_hits(&mut self.actors, &self.reports, actor);
+    }
+
+    /// The latest theft by `thief` that some NPC knows of (#31).
+    pub fn latest_known_theft(&self, thief: ActorId) -> Option<&Report> {
+        latest_known_theft(&self.actors, &self.reports, thief)
+    }
+
+    /// Forgets the reports that are too old, along with the grudges over the
+    /// thefts among them (#31).
+    pub fn cleanup_reports(&mut self) {
+        forget_old_thefts(&mut self.actors, &self.reports, self.time_of_day);
+        self.reports.cleanup(self.time_of_day);
     }
 
     /// Whether the NPC `npc` knows of a theft by `thief` (#31).
@@ -206,10 +209,12 @@ fn rugged_de_enum_map<
 /// See [`Data::forgive_hits`].
 fn forgive_hits(actors: &mut Actors, reports: &Reports, actor: ActorId) {
     for npc in actors.values_mut().filter_map(|a| a.npc_mut()) {
-        if !npc.sentiments.toward(actor).holds_grudge() {
-            continue;
-        }
-        if !knows_theft(npc, reports, actor) {
+        let sentiment = npc.sentiments.toward(actor);
+        // Hits alone never make an enemy, so without a theft this is a killing.
+        if sentiment.holds_grudge()
+            && !sentiment.is(Sentiment::ENEMY)
+            && !knows_theft(npc, reports, actor)
+        {
             npc.sentiments.toward_mut(actor).forget_grudge();
         }
     }
@@ -217,11 +222,56 @@ fn forgive_hits(actors: &mut Actors, reports: &Reports, actor: ActorId) {
 
 fn knows_theft(npc: &actor::Npc, reports: &Reports, thief: ActorId) -> bool {
     npc.known_reports.iter().any(|id| {
-        matches!(
-            reports.get(*id).map(|report| &report.kind),
-            Some(ReportKind::Theft { thief: t, .. }) if *t == thief
-        )
+        reports
+            .get(*id)
+            .is_some_and(|report| report.thief() == Some(thief))
     })
+}
+
+/// See [`Data::latest_known_theft`].
+fn latest_known_theft<'a>(
+    actors: &Actors,
+    reports: &'a Reports,
+    thief: ActorId,
+) -> Option<&'a Report> {
+    let mut thefts = reports
+        .iter()
+        .filter(|(_, report)| report.thief() == Some(thief))
+        .collect::<Vec<_>>();
+    thefts.sort_by(|(_, a), (_, b)| b.at_tod.0.total_cmp(&a.at_tod.0));
+    thefts
+        .into_iter()
+        .find(|(id, _)| {
+            actors
+                .values()
+                .filter_map(|actor| actor.npc())
+                .any(|npc| npc.known_reports.contains(id))
+        })
+        .map(|(_, report)| report)
+}
+
+/// Drops the grudges over thefts that are about to be forgotten, from the NPCs
+/// that know of no later theft by the same thief. Killings stay.
+fn forget_old_thefts(actors: &mut Actors, reports: &Reports, now: TimeOfDay) {
+    let old = reports
+        .iter()
+        .filter(|(_, report)| report.remaining(now) <= 0.0)
+        .filter_map(|(id, report)| Some((id, report.thief()?)))
+        .collect::<Vec<_>>();
+    if old.is_empty() {
+        return;
+    }
+    for npc in actors.values_mut().filter_map(|a| a.npc_mut()) {
+        for (id, thief) in &old {
+            if npc.known_reports.remove(id)
+                && !knows_theft(npc, reports, *thief)
+                // Thefts and hits stop at this cap: anything worse is a killing.
+                && !npc.sentiments.toward(*thief).is(Sentiment::THEFT_CAP)
+            {
+                npc.sentiments.toward_mut(*thief).forget_grudge();
+            }
+        }
+    }
 }
 
 #[cfg(test)]
@@ -278,7 +328,7 @@ mod tests {
         robbed_npc
             .sentiments
             .toward_mut(player)
-            .change_by(-0.32, Sentiment::ENEMY - 0.05);
+            .change_by(-0.32, Sentiment::THEFT_CAP);
 
         // Only the robbed NPC makes the player Angry; the other one, Wanted.
         let knows = |id| {
@@ -304,5 +354,75 @@ mod tests {
         };
         assert!(!feels(hit));
         assert!(feels(robbed));
+    }
+    /// A grudge over a theft ends when the theft is forgotten, 1.5 days later
+    /// (#31), unless the NPC also saw a killing, which hits do not settle.
+    #[test]
+    fn forgotten_thefts_end_grudges_but_killings_stay() {
+        const DAY: f64 = 60.0 * 60.0 * 24.0;
+        let mut actors = Actors::default();
+        let mut reports = Reports::default();
+        let player = actors.create_actor(Actor::new_character(
+            CharacterId(1),
+            1,
+            Vec3::zero(),
+            human(),
+            actor::SimulationMode::Loaded,
+        ));
+        let mut theft = |at_tod| {
+            reports.create(Report {
+                kind: ReportKind::Theft {
+                    thief: player,
+                    site: None,
+                    sprite: SpriteKind::Apple,
+                },
+                at_tod: TimeOfDay(at_tod),
+            })
+        };
+        // The last theft is the newest, but nobody saw it.
+        let (old, new, _unseen) = (theft(0.0), theft(DAY), theft(2.0 * DAY));
+        let mut npc = |seed, known: &[ReportId], killing: bool| {
+            let id = actors.create_actor(Actor::new_npc(
+                seed,
+                Vec3::zero(),
+                human(),
+                Role::Civilised(None),
+            ));
+            let npc = actors.get_mut(id).and_then(|a| a.npc_mut()).unwrap();
+            npc.known_reports.extend(known.iter().copied());
+            let sentiment = npc.sentiments.toward_mut(player);
+            for _ in 0..2 * known.len() {
+                sentiment.change_by(-0.32, Sentiment::THEFT_CAP);
+            }
+            if killing {
+                sentiment.change_by(-0.75, Sentiment::VILLAIN);
+            }
+            id
+        };
+        let robbed_once = npc(2, &[old], false);
+        let robbed_again = npc(3, &[old, new], false);
+        let robbed_and_bereaved = npc(4, &[old], true);
+        let bereaved = npc(5, &[], true);
+
+        let latest = latest_known_theft(&actors, &reports, player).unwrap();
+        assert_eq!(latest.at_tod.0, DAY);
+        assert_eq!(latest.remaining(TimeOfDay(2.0 * DAY)), 0.5 * DAY);
+
+        forget_old_thefts(&mut actors, &reports, TimeOfDay(1.6 * DAY));
+        forgive_hits(&mut actors, &reports, player);
+
+        let enemy = |id| {
+            actors
+                .get(id)
+                .and_then(|a| a.npc())
+                .unwrap()
+                .sentiments
+                .toward(player)
+                .is(Sentiment::ENEMY)
+        };
+        assert!(!enemy(robbed_once));
+        assert!(enemy(robbed_again));
+        assert!(enemy(robbed_and_bereaved));
+        assert!(enemy(bereaved));
     }
 }

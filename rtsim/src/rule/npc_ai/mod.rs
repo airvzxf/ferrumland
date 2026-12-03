@@ -1409,7 +1409,7 @@ fn check_inbox<S: State>(ctx: &mut NpcCtx) -> Option<impl Action<S> + use<S>> {
                             // stops at -0.595: neither ever passes `is(ENEMY)`.
                             ctx.sentiments
                                 .toward_mut(thief)
-                                .change_by(-0.32, Sentiment::ENEMY - 0.05);
+                                .change_by(-0.32, Sentiment::THEFT_CAP);
                             ctx.known_reports.insert(*report_id);
 
                             let phrase =

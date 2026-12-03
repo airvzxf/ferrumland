@@ -5,7 +5,7 @@ buff-thief = Thief
 buff-wanted = Wanted
     .desc = Someone you hit is hunting you. They calm down once you stay out of sight for a while.
 buff-angry = Angry
-    .desc = A villager who knows about your thefts can see you. They will not calm down: if you die, you pay a fine and the town forgives you.
+    .desc = Villagers remember your thefts until the time runs out. The face lights up when one of them is after you. If you die, you pay a fine and they forgive you.
 
 theft-marked = You are marked as a thief for { $minutes } minutes.
 theft-reward-halved = As a known thief, you only get { $amount } of the reward. The rest stays with them.

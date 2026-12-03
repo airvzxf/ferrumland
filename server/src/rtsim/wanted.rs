@@ -1,7 +1,9 @@
-//! Shows players which villagers are after them (#31). A loaded villager that
-//! is hunting the player, or that sees them as an enemy and is close enough to
-//! attack, marks them **Angry** when it knows of a theft of theirs, and
-//! **Wanted** otherwise. Both can show at once. When Wanted runs out, the
+//! Shows players where they stand with the villagers (#31).
+//!
+//! **Angry** lasts for as long as some villager remembers a theft of theirs,
+//! and lights up while one who does is hunting them, or sees them as an enemy
+//! and is close enough to attack. **Wanted** means that a villager who knows of
+//! no theft is doing so. Both can show at once. When Wanted runs out, the
 //! grudges earned only by hitting people are forgotten; Angry calms nobody.
 
 use super::{RtSim, sight::SIGHT_RANGE};
@@ -9,25 +11,29 @@ use crate::events::theft_fine::calm_forgiving_npcs;
 use common::{
     comp::{
         Agent, Alignment, Buffs, Health, Mass, Player, Pos, Stats,
-        buff::{Buff, BuffChange, BuffData, BuffKind, BuffSource, DestInfo},
+        buff::{ANGRY_CALM, ANGRY_LIT, Buff, BuffChange, BuffData, BuffKind, BuffSource, DestInfo},
     },
     event::{BuffEvent, EmitExt},
     event_emitters,
     resources::{Secs, Time},
     rtsim::ActorId,
+    shared_server_config::ServerConstants,
     uid::Uid,
 };
 use common_ecs::{Job, Origin, Phase, System};
 use hashbrown::HashMap;
 use specs::{
-    Entities, Entity, Join, LendJoin, Read, ReadStorage, SystemData, WriteExpect, WriteStorage,
-    shred,
+    Entities, Entity, Join, LendJoin, Read, ReadExpect, ReadStorage, SystemData, WriteExpect,
+    WriteStorage, shred,
 };
 
 const CHECK_INTERVAL_SECS: f64 = 2.0;
-/// How long a status lasts after the last check that found a hostile villager:
-/// long enough that a check that lands while they pick a target again does not
-/// make the status flicker.
+/// How far the countdown of Angry may drift from the theft's before it is
+/// corrected.
+const ANGRY_DRIFT_SECS: f64 = 5.0;
+/// How long Wanted lasts, and Angry stays lit, after the last check that found
+/// a hostile villager: long enough that a check that lands while they pick a
+/// target again does not make the status flicker.
 const STATUS_SECS: f64 = 12.0;
 
 event_emitters! {
@@ -39,6 +45,8 @@ event_emitters! {
 #[derive(Default)]
 pub struct Sys {
     next_check: f64,
+    /// When the Angry status of each player stops being lit.
+    lit_until: HashMap<ActorId, f64>,
     /// The players marked wanted, and when their status runs out.
     wanted_until: HashMap<ActorId, (Entity, f64)>,
 }
@@ -48,6 +56,7 @@ pub struct ReadData<'a> {
     entities: Entities<'a>,
     events: Events<'a>,
     time: Read<'a, Time>,
+    server_constants: ReadExpect<'a, ServerConstants>,
     rtsim: WriteExpect<'a, RtSim>,
     actor_ids: ReadStorage<'a, ActorId>,
     positions: ReadStorage<'a, Pos>,
@@ -75,6 +84,9 @@ impl<'a> System<'a> for Sys {
         }
         this.next_check = data.time.0 + CHECK_INTERVAL_SECS;
 
+        let now = data.time.0;
+        this.lit_until.retain(|_, until| *until > now);
+
         let mut emitters = data.events.get_emitters();
         // Bandits, cultists and monsters attack everyone: only villagers count.
         let npcs = (
@@ -97,7 +109,7 @@ impl<'a> System<'a> for Sys {
             })
             .collect::<Vec<_>>();
 
-        for (entity, player, pos, _, _) in (
+        for (entity, player, pos, buffs, _) in (
             &data.entities,
             &data.actor_ids,
             &data.positions,
@@ -126,40 +138,67 @@ impl<'a> System<'a> for Sys {
                     wanted = true;
                 }
             }
-            if wanted {
-                this.wanted_until
-                    .insert(*player, (entity, data.time.0 + STATUS_SECS));
-            }
-            for (kind, on) in [(BuffKind::Angry, angry), (BuffKind::Wanted, wanted)] {
-                if !on {
-                    continue;
-                }
-                // Restart the timer: the status ends STATUS_SECS after the last
-                // hostile villager gave up on the player.
+            let mut set_buff = |kind, strength, secs: Option<f64>| {
                 emitters.emit(BuffEvent {
                     entity,
                     buff_change: BuffChange::RemoveByKind(kind),
                 });
-                emitters.emit(BuffEvent {
-                    entity,
-                    buff_change: BuffChange::Add(Buff::new(
-                        kind,
-                        BuffData::new(1.0, Some(Secs(STATUS_SECS))),
-                        Vec::new(),
-                        BuffSource::World,
-                        *data.time,
-                        DestInfo {
-                            stats: data.stats.get(entity),
-                            mass: data.masses.get(entity),
-                        },
-                        None,
-                        None,
-                    )),
-                });
+                if let Some(secs) = secs {
+                    emitters.emit(BuffEvent {
+                        entity,
+                        buff_change: BuffChange::Add(Buff::new(
+                            kind,
+                            BuffData::new(strength, Some(Secs(secs))),
+                            Vec::new(),
+                            BuffSource::World,
+                            *data.time,
+                            DestInfo {
+                                stats: data.stats.get(entity),
+                                mass: data.masses.get(entity),
+                            },
+                            None,
+                            None,
+                        )),
+                    });
+                }
+            };
+
+            if wanted {
+                this.wanted_until
+                    .insert(*player, (entity, now + STATUS_SECS));
+                // Restart the timer: the status ends STATUS_SECS after the last
+                // hostile villager gave up on the player.
+                set_buff(BuffKind::Wanted, 1.0, Some(STATUS_SECS));
+            }
+
+            if angry {
+                this.lit_until.insert(*player, now + STATUS_SECS);
+            }
+            let strength = if this.lit_until.contains_key(player) {
+                ANGRY_LIT
+            } else {
+                ANGRY_CALM
+            };
+            let secs = data
+                .rtsim
+                .latest_known_theft(*player)
+                .map(|(remaining, _)| remaining / data.server_constants.day_cycle_coefficient)
+                .filter(|secs| *secs > 0.0);
+            let current = buffs
+                .iter_kind(BuffKind::Angry)
+                .next()
+                .map(|(_, buff)| (buff.data.strength, buff.end_time.map_or(0.0, |end| end.0)));
+            let up_to_date = match (current, secs) {
+                (Some((shown, end)), Some(secs)) => {
+                    shown == strength && (end - now - secs).abs() < ANGRY_DRIFT_SECS
+                },
+                (current, secs) => current.is_none() && secs.is_none(),
+            };
+            if !up_to_date {
+                set_buff(BuffKind::Angry, strength, secs);
             }
         }
 
-        let now = data.time.0;
         let expired = this
             .wanted_until
             .extract_if(|_, (_, until)| *until <= now)

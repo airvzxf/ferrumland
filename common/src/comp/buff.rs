@@ -30,6 +30,11 @@ use super::Body;
 
 new_key_type! { pub struct BuffKey; }
 
+/// Strength of [`BuffKind::Angry`] while no villager is after the player (#31).
+pub const ANGRY_CALM: f32 = 1.0;
+/// Strength of [`BuffKind::Angry`] while a villager is after the player (#31).
+pub const ANGRY_LIT: f32 = 2.0;
+
 /// De/buff Kind.
 /// This is used to determine what effects a buff will have
 #[derive(
@@ -271,8 +276,9 @@ pub enum BuffKind {
     /// Guards or villagers of a town are hunting this player for hitting
     /// people. Status only, kept in sync by the server.
     Wanted,
-    /// A villager who hates this player for a theft can see them. Status
-    /// only, kept in sync by the server.
+    /// Villagers remember a theft by this player. Its strength is
+    /// [`ANGRY_LIT`] while one of them is after the player, and
+    /// [`ANGRY_CALM`] otherwise. Status only, kept in sync by the server.
     Angry,
     // =================
     //      COMPLEX

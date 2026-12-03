@@ -1228,35 +1228,38 @@ impl ServerEvent for DestroyEvent {
             };
 
             should_delete &= if data.clients.contains(ev.entity) {
-                // Dying settles a thief's thefts (#31).
+                // Dying settles what a player did to people (#31). They only pay a
+                // fine when an icon was warning them.
                 #[cfg(feature = "worldgen")]
-                if data.players.contains(ev.entity)
-                    && data.buffs.get(ev.entity).is_some_and(|buffs| {
+                if data.players.contains(ev.entity) {
+                    let actor = data.rtsim_actors.get(ev.entity).copied();
+                    let record = data.theft_records.remove(ev.entity);
+                    if data.buffs.get(ev.entity).is_some_and(|buffs| {
                         buffs.contains_any(&[BuffKind::Thief, BuffKind::Wanted, BuffKind::Angry])
-                    })
-                {
-                    let site = data
-                        .theft_records
-                        .remove(ev.entity)
-                        .and_then(|record| record.site);
-                    super::theft_fine::settle_thefts(
-                        &mut data.rtsim,
-                        &data.index,
-                        &data.ability_map,
-                        &data.msm,
-                        data.inventories.get_mut(ev.entity).as_deref_mut(),
-                        data.clients.get(ev.entity),
-                        data.rtsim_actors.get(ev.entity).copied(),
-                        site,
-                    );
-                    if let Some(thief) = data.rtsim_actors.get(ev.entity).copied() {
+                    }) {
+                        // The record is lost when the player logs out.
+                        let site = record.and_then(|record| record.site).or_else(|| {
+                            actor.and_then(|actor| data.rtsim.latest_known_theft(actor)?.1)
+                        });
+                        super::theft_fine::fine_thief(
+                            &data.rtsim,
+                            &data.index,
+                            &data.ability_map,
+                            &data.msm,
+                            data.inventories.get_mut(ev.entity).as_deref_mut(),
+                            data.clients.get(ev.entity),
+                            site,
+                        );
+                    }
+                    if let Some(actor) = actor {
+                        data.rtsim.hook_forgive_all(actor);
                         super::theft_fine::calm_forgiving_npcs(
                             &data.rtsim,
                             &mut data.agents,
                             &mut data.healths,
                             &data.rtsim_actors,
                             ev.entity,
-                            thief,
+                            actor,
                             data.uids.get(ev.entity).copied(),
                         );
                     }

@@ -131,6 +131,9 @@ impl Sentiment {
     /// avoid actors associated with the target, insult them, but will not
     /// use physical force.
     pub const RIVAL: f32 = -0.3;
+    /// How far witnessed thefts lower the sentiment (#31): just past `ENEMY`,
+    /// which a cap of exactly `ENEMY` never reaches. Only killings go lower.
+    pub const THEFT_CAP: f32 = Self::ENEMY - 0.05;
     /// Extremely negative sentiments: NPC may aggressively persue or hunt down
     /// the actor, organise others around them to do the same, and will
     /// generally try to harm the actor in any way they can.
@@ -226,9 +229,9 @@ mod tests {
     #[test]
     fn two_witnessed_thefts_make_an_enemy() {
         let mut s = Sentiment::DEFAULT;
-        s.change_by(-0.32, Sentiment::ENEMY - 0.05);
+        s.change_by(-0.32, Sentiment::THEFT_CAP);
         assert!(s.is(Sentiment::RIVAL) && !s.is(Sentiment::ENEMY));
-        s.change_by(-0.32, Sentiment::ENEMY - 0.05);
+        s.change_by(-0.32, Sentiment::THEFT_CAP);
         assert!(s.is(Sentiment::ENEMY) && !s.is(Sentiment::VILLAIN));
     }
 
@@ -249,22 +252,6 @@ mod tests {
         assert!(friend.is(Sentiment::FRIEND));
     }
 
-    /// Dying settles thefts (#31) with `limit_below(NEGATIVE)`: an enemy goes
-    /// back to neutral, and a friend stays a friend.
-    #[test]
-    fn forgiving_a_thief_makes_them_neutral() {
-        let mut s = Sentiment::DEFAULT;
-        s.change_by(-0.32, Sentiment::ENEMY - 0.05);
-        s.change_by(-0.32, Sentiment::ENEMY - 0.05);
-        s.limit_below(Sentiment::NEGATIVE);
-        assert!(!s.is(Sentiment::NEGATIVE) && !s.is(Sentiment::POSITIVE));
-
-        let mut friend = Sentiment::DEFAULT;
-        friend.change_by(0.7, 1.0);
-        friend.limit_below(Sentiment::NEGATIVE);
-        assert!(friend.is(Sentiment::FRIEND));
-    }
-
     /// A cap of exactly ENEMY never reaches ENEMY, because the cap truncates.
     #[test]
     fn enemy_cap_alone_never_reaches_enemy() {
@@ -280,8 +267,8 @@ mod tests {
     #[test]
     fn a_weaker_cap_never_raises_the_sentiment() {
         let mut s = Sentiment::DEFAULT;
-        s.change_by(-0.32, Sentiment::ENEMY - 0.05);
-        s.change_by(-0.32, Sentiment::ENEMY - 0.05);
+        s.change_by(-0.32, Sentiment::THEFT_CAP);
+        s.change_by(-0.32, Sentiment::THEFT_CAP);
         s.change_by(-0.1, Sentiment::ENEMY);
         assert!(s.is(Sentiment::ENEMY));
 
