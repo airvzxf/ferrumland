@@ -1075,7 +1075,13 @@ impl ServerEvent for InventoryManipEvent {
                         CraftEvent::Repair(item) => {
                             let sprite = get_craft_sprite(craft_sprite);
                             if matches!(sprite, Some(SpriteKind::RepairBench)) {
-                                inventory.repair_item_at_slot(item, &data.ability_map, &data.msm);
+                                // Repairing costs coins (nemesis #29)
+                                common::comp::inventory::repair_cost::pay_and_repair(
+                                    &mut inventory,
+                                    item,
+                                    &data.ability_map,
+                                    &data.msm,
+                                );
                             }
                             None
                         },

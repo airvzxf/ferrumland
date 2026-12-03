@@ -24,6 +24,7 @@ mod quest_log;
 mod quest_log_panel;
 mod quest_tracker;
 mod quest_view;
+mod repair_cost;
 mod settings_window;
 mod skillbar;
 mod slot_grid;

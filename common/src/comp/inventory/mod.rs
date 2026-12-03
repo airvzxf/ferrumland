@@ -35,6 +35,7 @@ pub mod item;
 pub mod loadout;
 pub mod loadout_builder;
 pub mod recipe_book;
+pub mod repair_cost;
 pub mod slot;
 #[cfg(test)] mod test;
 #[cfg(test)] mod test_helpers;

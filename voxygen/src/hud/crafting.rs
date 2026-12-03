@@ -28,6 +28,7 @@ use common::{
             modular::{self, ModularComponent},
             tool::{AbilityMap, ToolKind},
         },
+        repair_cost,
         slot::{InvSlotId, Slot},
     },
     mounting::VolumePos,
@@ -105,6 +106,7 @@ widget_ids! {
         dismantle_img,
         dismantle_txt,
         repair_buttons[],
+        repair_cost,
         craft_slots[],
         modular_art,
         modular_desc_txt,
@@ -1856,8 +1858,30 @@ impl Widget for Crafting<'_> {
                             });
                     }
 
-                    let can_perform =
-                        repair_slot.item(self.inventory).is_some_and(can_repair) && can_perform;
+                    // Repair prices and coins left (nemesis #30)
+                    let coins = repair_cost::coins(self.inventory);
+                    let selected_cost = repair_slot
+                        .item(self.inventory)
+                        .map_or(0, repair_cost::item_cost);
+                    super::repair_cost::RepairCost::new(
+                        coins,
+                        [
+                            selected_cost,
+                            repair_cost::equipped_cost(self.inventory),
+                            repair_cost::all_cost(self.inventory),
+                        ],
+                        [state.ids.repair_buttons[0], state.ids.repair_buttons[1]],
+                        state.ids.align_ing,
+                        self.fonts,
+                        self.localized_strings,
+                    )
+                    .w_h(0.0, 0.0)
+                    .top_left_of(state.ids.align_ing)
+                    .set(state.ids.repair_cost, ui);
+
+                    let can_perform = repair_slot.item(self.inventory).is_some_and(can_repair)
+                        && can_perform
+                        && coins >= u64::from(selected_cost);
 
                     (repair_slot.slot, None, can_perform, true)
                 },
