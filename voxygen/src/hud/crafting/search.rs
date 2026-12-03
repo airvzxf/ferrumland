@@ -79,8 +79,8 @@ pub fn toggle(text: &str, mode: SearchMode) -> (String, SearchMode) {
     (text.to_string(), shown.toggled())
 }
 
-/// Dropping the item called `name` on the window: search the recipes that
-/// use it (#19).
+/// Dropping the item called `name` on the window (#19) or clicking it as a
+/// recipe's output (#50): search the recipes that use it.
 pub fn dropped(name: &str) -> (String, SearchMode) { (name.to_string(), SearchMode::Ingredient) }
 
 /// Whether releasing a drag searches for the dragged item: an inventory item

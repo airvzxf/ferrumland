@@ -1633,12 +1633,16 @@ impl Widget for Crafting<'_> {
                     .set(state.ids.output_img, ui)
                     .was_clicked()
                     {
-                        // Like an ingredient: search the recipes by this item (#50)
+                        // Search the recipes that use this item (#50)
+                        let (name, _) = util::item_text(
+                            &*recipe.output.0,
+                            self.localized_strings,
+                            self.item_i18n,
+                        );
+                        let (key, mode) = search::dropped(&name);
                         events.push(Event::ChangeCraftingTab(CraftingTab::All));
-                        #[expect(deprecated)]
-                        events.push(Event::SearchRecipe(Some(
-                            recipe.output.0.legacy_name().to_string(),
-                        )));
+                        events.push(Event::SearchRecipe(Some(key)));
+                        events.push(Event::SearchMode(mode));
                     }
 
                     // Tags
@@ -2314,6 +2318,8 @@ impl Widget for Crafting<'_> {
                         .was_clicked()
                     {
                         events.push(Event::ChangeCraftingTab(CraftingTab::All));
+                        // The output icon leaves the search by ingredient on (#50)
+                        events.push(Event::SearchMode(SearchMode::Result));
 
                         #[expect(deprecated)]
                         // TODO: what on earth are we doing here?
