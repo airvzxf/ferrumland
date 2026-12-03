@@ -355,6 +355,74 @@ mod tests {
         assert!(!feels(hit));
         assert!(feels(robbed));
     }
+    /// Time does not wear down the grudges over known thefts or killings by a
+    /// player (#31); it does wear down the ones over hits, and those against
+    /// other NPCs.
+    #[test]
+    fn only_thefts_and_killings_by_players_hold_against_time() {
+        let mut actors = Actors::default();
+        let mut reports = Reports::default();
+        let player = actors.create_actor(Actor::new_character(
+            CharacterId(1),
+            1,
+            Vec3::zero(),
+            human(),
+            actor::SimulationMode::Loaded,
+        ));
+        let mut npc = || {
+            actors.create_actor(Actor::new_npc(
+                2,
+                Vec3::zero(),
+                human(),
+                Role::Civilised(None),
+            ))
+        };
+        let (robbed, bereaved, hit, other) = (npc(), npc(), npc(), npc());
+        let theft = reports.create(Report {
+            kind: ReportKind::Theft {
+                thief: player,
+                site: None,
+                sprite: SpriteKind::Apple,
+            },
+            at_tod: TimeOfDay(0.0),
+        });
+        let mut feel = |id, target: ActorId, change, cap| {
+            let npc = actors.get_mut(id).and_then(|a| a.npc_mut()).unwrap();
+            npc.sentiments.toward_mut(target).change_by(change, cap);
+        };
+        feel(robbed, player, -0.32, Sentiment::THEFT_CAP);
+        feel(bereaved, player, -0.75, Sentiment::VILLAIN);
+        feel(bereaved, other, -0.75, Sentiment::VILLAIN);
+        feel(hit, player, -0.1, Sentiment::ENEMY);
+        actors
+            .get_mut(robbed)
+            .and_then(|a| a.npc_mut())
+            .unwrap()
+            .known_reports
+            .insert(theft);
+
+        let players = actors.players();
+        // Far longer than any of these grudges takes to fade.
+        for _ in 0..100_000 {
+            for npc in actors.values_mut().filter_map(|a| a.npc_mut()) {
+                npc.decay_sentiments(&reports, &players, &mut rand::rng(), 1.0);
+            }
+        }
+
+        let feels = |id, target: ActorId| {
+            *actors
+                .get(id)
+                .and_then(|a| a.npc())
+                .unwrap()
+                .sentiments
+                .toward(target)
+        };
+        assert!(feels(robbed, player).is(Sentiment::RIVAL));
+        assert!(feels(bereaved, player).is(Sentiment::ENEMY));
+        assert!(!feels(bereaved, other).holds_grudge());
+        assert!(!feels(hit, player).holds_grudge());
+    }
+
     /// A grudge over a theft ends when the theft is forgotten, 1.5 days later
     /// (#31), unless the NPC also saw a killing, which hits do not settle.
     #[test]

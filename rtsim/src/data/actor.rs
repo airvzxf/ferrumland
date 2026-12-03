@@ -1,6 +1,6 @@
 use crate::{
     ai::Action,
-    data::{Reports, Sentiments, quest::Quest},
+    data::{Reports, Sentiment, Sentiments, quest::Quest, sentiment::Target},
     generate::name,
 };
 pub use common::rtsim::{ActorId, Profession};
@@ -360,6 +360,35 @@ pub enum Job {
 pub struct Presence {
     /// The current health of the NPC, < 0.0 is dead and 1.0 is max.
     pub health_fraction: f32,
+}
+
+impl Npc {
+    /// Decays this NPC's sentiments.
+    ///
+    /// Two kinds of grudge do not fade with time (#31): those against a thief
+    /// last until the theft is forgotten, and those that make a player an enemy
+    /// over a killing last until that player dies.
+    pub fn decay_sentiments(
+        &mut self,
+        reports: &Reports,
+        players: &HashSet<ActorId>,
+        rng: &mut impl Rng,
+        dt: f32,
+    ) {
+        let thieves = self
+            .known_reports
+            .iter()
+            .filter_map(|id| reports.get(*id)?.thief())
+            .collect::<Vec<_>>();
+        self.sentiments
+            .decay(rng, dt, |target, sentiment| match target {
+                Target::Actor(actor) => {
+                    (sentiment.is(Sentiment::ENEMY) && players.contains(actor))
+                        || (sentiment.holds_grudge() && thieves.contains(actor))
+                },
+                Target::Faction(_) => false,
+            });
+    }
 }
 
 impl Clone for Actor {
@@ -810,6 +839,14 @@ pub enum MountingError {
 
 impl Actors {
     pub fn create_actor(&mut self, actor: Actor) -> ActorId { self.actors.insert(actor) }
+
+    /// The actors that are player characters.
+    pub fn players(&self) -> HashSet<ActorId> {
+        self.iter()
+            .filter(|(_, actor)| actor.character().is_some())
+            .map(|(id, _)| id)
+            .collect()
+    }
 
     /// Queries nearby npcs, not garantueed to work if radius > 32.0
     // TODO: Find a more efficient way to implement this, it's currently

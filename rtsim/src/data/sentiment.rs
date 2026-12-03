@@ -66,9 +66,18 @@ impl Sentiments {
     /// - `ALLY`/`RIVAL`: ~3.4 hours
     /// - `FRIEND`/`ENEMY`: ~21 hours
     /// - `HERO`/`VILLAIN`: ~47 hours
-    pub fn decay(&mut self, rng: &mut impl Rng, dt: f32) {
-        self.map.retain(|_, sentiment| {
-            sentiment.decay(rng, dt);
+    ///
+    /// Sentiments for which `lasts` returns `true` do not decay.
+    pub fn decay(
+        &mut self,
+        rng: &mut impl Rng,
+        dt: f32,
+        lasts: impl Fn(&Target, &Sentiment) -> bool,
+    ) {
+        self.map.retain(|target, sentiment| {
+            if !lasts(target, sentiment) {
+                sentiment.decay(rng, dt);
+            }
             // We can eliminate redundant sentiments that don't need remembering
             !sentiment.is_redundant()
         });

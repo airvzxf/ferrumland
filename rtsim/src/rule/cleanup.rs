@@ -23,12 +23,13 @@ impl Rule for CleanUp {
             // TODO: Use `.into_par_iter()` for these by implementing rayon traits in upstream slotmap.
 
             // Decay NPC sentiments
+            let players = data.actors.players();
             data.actors
                 .values_mut()
                 // Only every few ticks
                 .filter(|actor| (actor.seed as u64 + ctx.event.tick).is_multiple_of(NPC_SENTIMENT_TICK_SKIP))
                 .filter_map(|a| a.npc_mut())
-                .for_each(|npc| npc.sentiments.decay(&mut rng, ctx.event.dt * NPC_SENTIMENT_TICK_SKIP as f32));
+                .for_each(|npc| npc.decay_sentiments(&data.reports, &players, &mut rng, ctx.event.dt * NPC_SENTIMENT_TICK_SKIP as f32));
 
             // Remove dead NPCs. Never remove dead players, since they can respawn.
             // TODO: Don't do this every tick, find a sensible way to gradually remove dead NPCs after they've been
