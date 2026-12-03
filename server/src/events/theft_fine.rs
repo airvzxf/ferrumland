@@ -2,7 +2,10 @@
 
 use crate::{client::Client, rtsim::RtSim};
 use common::{
-    comp::{self, Agent, Health, Inventory, item::MaterialStatManifest},
+    comp::{
+        self, Agent, Content, Health, Inventory,
+        item::{ItemDesc, ItemI18n, MaterialStatManifest},
+    },
     rtsim::{ActorId, ItemResource, NpcAction, SiteId},
     trade::SitePrices,
     uid::Uid,
@@ -28,7 +31,8 @@ pub(super) fn coin_fine(coins: u64) -> u64 {
 
 /// Picks the items fined from a thief with no coins: from the most valuable
 /// down, the units that still fit in a tenth of what the whole backpack sells
-/// for. `items` holds the unit sale value and the amount of each stack; the
+/// for. If not even one fits, the fine is a single unit of the cheapest item.
+/// `items` holds the unit sale value and the amount of each stack; the
 /// result holds the index of each stack and how many units to take from it.
 pub(super) fn items_fine(items: &[(f32, u32)]) -> Vec<(usize, u32)> {
     let total: f32 = items
@@ -41,13 +45,18 @@ pub(super) fn items_fine(items: &[(f32, u32)]) -> Vec<(usize, u32)> {
         .collect::<Vec<_>>();
     order.sort_by(|a, b| items[*b].0.total_cmp(&items[*a].0));
     let mut taken = Vec::new();
-    for i in order {
+    for &i in &order {
         let (value, amount) = items[i];
         let units = ((left / value).floor() as u32).min(amount);
         if units > 0 {
             left -= value * units as f32;
             taken.push((i, units));
         }
+    }
+    if taken.is_empty()
+        && let Some(cheapest) = order.last()
+    {
+        taken.push((*cheapest, 1));
     }
     taken
 }
@@ -67,7 +76,7 @@ pub(super) fn fine_thief(
             let prices = site.and_then(|site| site_prices(rtsim, index, site));
             fine(inventory, prices.as_ref(), ability_map, msm)
         })
-        .unwrap_or_else(|| comp::Content::localized("theft-forgiven"));
+        .unwrap_or_else(|| Content::localized("theft-forgiven"));
 
     if let Some(client) = client {
         client.send_fallible(ServerGeneral::server_msg(comp::ChatType::Meta, message));
@@ -137,12 +146,12 @@ fn fine(
     prices: Option<&SitePrices>,
     ability_map: &comp::item::tool::AbilityMap,
     msm: &MaterialStatManifest,
-) -> Option<comp::Content> {
+) -> Option<Content> {
     let coin = ItemResource::Coin.to_equivalent_item_def();
     let coins = coin_fine(inventory.item_count(&coin));
     if coins > 0 {
         inventory.remove_item_amount(&coin, coins as u32, ability_map, msm)?;
-        return Some(comp::Content::localized_with_args("theft-fine-coins", [(
+        return Some(Content::localized_with_args("theft-fine-coins", [(
             "amount", coins,
         )]));
     }
@@ -156,28 +165,40 @@ fn fine(
         })
         .collect::<Vec<_>>();
     let values = stacks.iter().map(|(_, stack)| *stack).collect::<Vec<_>>();
+    let item_i18n = ItemI18n::new_expect();
     let names = items_fine(&values)
         .into_iter()
         .filter_map(|(i, units)| {
             let item =
                 inventory.take_amount(stacks[i].0, NonZeroU32::new(units)?, ability_map, msm)?;
+            // One untranslated name would turn the whole message into English.
             #[expect(deprecated)]
-            let name = item.legacy_name().into_owned();
+            let english = Content::Plain(item.legacy_name().into_owned());
+            let name = Content::WithFallback(Box::new(item.i18n(&item_i18n).0), Box::new(english));
             Some(if units > 1 {
-                format!("{units}× {name}")
+                Content::localized("theft-fine-stack")
+                    .with_arg("amount", u64::from(units))
+                    .with_arg("item", name)
             } else {
                 name
             })
         })
         .collect::<Vec<_>>();
-    (!names.is_empty()).then(|| {
-        comp::Content::localized_with_args("theft-fine-items", [("items", names.join(", "))])
+    item_list(names)
+        .map(|items| Content::localized_with_args("theft-fine-items", [("items", items)]))
+}
+
+/// Joins item names into one list that each client reads in its own language.
+fn item_list(names: impl IntoIterator<Item = Content>) -> Option<Content> {
+    names.into_iter().reduce(|items, item| {
+        Content::localized_with_args("theft-fine-list", [("items", items), ("item", item)])
     })
 }
 
 #[cfg(test)]
 mod tests {
-    use super::{coin_fine, items_fine};
+    use super::{coin_fine, item_list, items_fine};
+    use common::comp::Content;
 
     #[test]
     fn coin_fine_is_a_tenth_and_at_least_one() {
@@ -199,6 +220,26 @@ mod tests {
     fn items_fine_takes_nothing_from_an_empty_or_worthless_backpack() {
         assert!(items_fine(&[]).is_empty());
         assert!(items_fine(&[(0.0, 3)]).is_empty());
-        assert!(items_fine(&[(50.0, 1)]).is_empty());
+    }
+
+    /// The backpack sells for at most 80, so nothing fits in the tenth.
+    #[test]
+    fn items_fine_takes_one_of_the_cheapest_when_nothing_fits() {
+        assert_eq!(items_fine(&[(50.0, 1)]), vec![(0, 1)]);
+        assert_eq!(items_fine(&[(50.0, 1), (10.0, 3), (0.0, 1)]), vec![(1, 1)]);
+    }
+
+    #[test]
+    fn item_list_nests_one_name_at_a_time() {
+        let name = |name: &str| Content::Key(name.to_owned());
+        assert_eq!(item_list([]), None);
+        assert_eq!(item_list([name("a")]), Some(name("a")));
+
+        let Some(Content::Localized { key, args, .. }) = item_list([name("a"), name("b")]) else {
+            panic!("two items must be joined by a localized list");
+        };
+        assert_eq!(key, "theft-fine-list");
+        assert_eq!(args["items"], name("a").into());
+        assert_eq!(args["item"], name("b").into());
     }
 }
