@@ -205,11 +205,11 @@ pub fn marker_size(zoom: f64) -> f32 { (zoom as f32 * 8.0 * 1.2).clamp(MARKER_MI
 /// (quest icons, "last known location" of someone) use `marker_size`; site
 /// icons keep growing with the zoom. Courier quests hand out character
 /// markers without the quest flag, so a person is always capped too, and so
-/// is every NPC that would offer a quest (#9).
+/// is every NPC that would offer a quest (#9) or is after the player (#51).
 pub fn map_icon_size(marker: &Marker, zoom: f64) -> f32 {
     if marker
         .flags
-        .intersects(MarkerFlags::IS_QUEST | MarkerFlags::IS_QUEST_GIVER)
+        .intersects(MarkerFlags::IS_QUEST | MarkerFlags::IS_QUEST_GIVER | MarkerFlags::IS_PURSUER)
         || marker.kind == MarkerKind::Character
     {
         marker_size(zoom)
@@ -220,12 +220,16 @@ pub fn map_icon_size(marker: &Marker, zoom: f64) -> f32 {
 
 /// Side of a minimap icon, in pixels.
 pub const MINIMAP_ICON_SIZE: f64 = 20.0;
-/// Quest givers crowd a town, so their minimap icon is smaller (#9).
+/// Quest givers and pursuers (#51) crowd a town, so their minimap icon is
+/// smaller (#9).
 pub const MINIMAP_GIVER_SIZE: f64 = 14.0;
 
 /// Side of any marker on the minimap, in pixels.
 pub fn minimap_icon_size(marker: &Marker) -> f64 {
-    if marker.flags.contains(MarkerFlags::IS_QUEST_GIVER) {
+    if marker
+        .flags
+        .intersects(MarkerFlags::IS_QUEST_GIVER | MarkerFlags::IS_PURSUER)
+    {
         MINIMAP_GIVER_SIZE
     } else {
         MINIMAP_ICON_SIZE

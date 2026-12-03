@@ -704,6 +704,14 @@ fn quest_givers_are_smaller_than_other_minimap_icons() {
 }
 
 #[test]
+fn pursuer_markers_are_sized_like_quest_givers() {
+    let mut marker = Marker::at(Vec2::zero());
+    marker.flags.insert(common::map::MarkerFlags::IS_PURSUER);
+    assert_eq!(map_icon_size(&marker, 16.0), MARKER_MAX);
+    assert_eq!(minimap_icon_size(&marker), MINIMAP_GIVER_SIZE);
+}
+
+#[test]
 fn other_minimap_icons_keep_their_size() {
     let town = Marker::at(Vec2::zero()).with_kind(common::map::MarkerKind::Town);
     assert_eq!(minimap_icon_size(&town), MINIMAP_ICON_SIZE);

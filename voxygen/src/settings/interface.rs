@@ -52,6 +52,8 @@ pub struct InterfaceSettings {
     pub map_show_voxel_map: bool,
     pub map_show_quests: bool,
     pub map_show_quest_givers: bool,
+    /// Villagers who are after the player (nemesis #51).
+    pub map_show_pursuers: bool,
     /// Airship routes and airships on the world map (nemesis #5).
     pub map_show_airships: bool,
     /// Dungeon types of the map filter tree shown differently from the
@@ -130,6 +132,7 @@ impl Default for InterfaceSettings {
             map_show_voxel_map: true,
             map_show_quests: true,
             map_show_quest_givers: true,
+            map_show_pursuers: true,
             map_show_airships: true,
             map_flipped_dungeon_kinds: HashSet::new(),
             map_flipped_sites: HashSet::new(),

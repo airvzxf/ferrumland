@@ -1,4 +1,5 @@
-//! Shows players where they stand with the villagers (#31).
+//! Shows players where they stand with the villagers (#31), and which of them
+//! are after the player (#51).
 //!
 //! **Angry** lasts for as long as some villager remembers a theft of theirs,
 //! and lights up while one who does is hunting them, or sees them as an enemy
@@ -7,7 +8,7 @@
 //! grudges earned only by hitting people are forgotten; Angry calms nobody.
 
 use super::{RtSim, sight::SIGHT_RANGE};
-use crate::events::theft_fine::calm_forgiving_npcs;
+use crate::{client::Client, events::theft_fine::calm_forgiving_npcs};
 use common::{
     comp::{
         Agent, Alignment, Buffs, Health, Mass, Player, Pos, Stats,
@@ -21,6 +22,7 @@ use common::{
     uid::Uid,
 };
 use common_ecs::{Job, Origin, Phase, System};
+use common_net::msg::ServerGeneral;
 use hashbrown::HashMap;
 use specs::{
     Entities, Entity, Join, LendJoin, Read, ReadExpect, ReadStorage, SystemData, WriteExpect,
@@ -49,6 +51,8 @@ pub struct Sys {
     lit_until: HashMap<ActorId, f64>,
     /// The players marked wanted, and when their status runs out.
     wanted_until: HashMap<ActorId, (Entity, f64)>,
+    /// The villagers each player was last told are after them.
+    last_sent: HashMap<Entity, Vec<Uid>>,
 }
 
 #[derive(SystemData)]
@@ -68,6 +72,7 @@ pub struct ReadData<'a> {
     buffs: ReadStorage<'a, Buffs>,
     stats: ReadStorage<'a, Stats>,
     masses: ReadStorage<'a, Mass>,
+    clients: ReadStorage<'a, Client>,
 }
 
 impl<'a> System<'a> for Sys {
@@ -86,26 +91,29 @@ impl<'a> System<'a> for Sys {
 
         let now = data.time.0;
         this.lit_until.retain(|_, until| *until > now);
+        this.last_sent
+            .retain(|entity, _| data.entities.is_alive(*entity) && data.clients.contains(*entity));
 
         let mut emitters = data.events.get_emitters();
         // Bandits, cultists and monsters attack everyone: only villagers count.
         let npcs = (
             &data.actor_ids,
+            &data.uids,
             &data.positions,
             &data.alignments,
             data.agents.maybe(),
             !&data.players,
         )
             .join()
-            .filter(|(actor_id, _, alignment, ..)| {
+            .filter(|(actor_id, _, _, alignment, ..)| {
                 **alignment == Alignment::Npc && data.rtsim.is_npc(**actor_id)
             })
-            .map(|(actor_id, pos, _, agent, _)| {
+            .map(|(actor_id, uid, pos, _, agent, _)| {
                 let hostile_target = agent
                     .and_then(|agent| agent.target)
                     .filter(|target| target.hostile)
                     .map(|target| target.target);
-                (*actor_id, pos.0, hostile_target)
+                (*actor_id, *uid, pos.0, hostile_target)
             })
             .collect::<Vec<_>>();
 
@@ -119,10 +127,8 @@ impl<'a> System<'a> for Sys {
             .join()
         {
             let (mut angry, mut wanted) = (false, false);
-            for (npc, npc_pos, hostile_target) in &npcs {
-                if angry && wanted {
-                    break;
-                }
+            let mut pursuers = Vec::new();
+            for (npc, uid, npc_pos, hostile_target) in &npcs {
                 // Villagers also attack without any grudge, to defend themselves
                 // or a neighbour, so a hunt counts whatever they feel. Enemies
                 // are attacked within this range, even through walls.
@@ -132,11 +138,18 @@ impl<'a> System<'a> for Sys {
                 if !hostile {
                     continue;
                 }
+                pursuers.push(*uid);
                 if data.rtsim.npc_knows_theft(*npc, *player) {
                     angry = true;
                 } else {
                     wanted = true;
                 }
+            }
+            if let Some(client) = data.clients.get(entity)
+                && this.last_sent.get(&entity) != Some(&pursuers)
+            {
+                client.send_fallible(ServerGeneral::Pursuers(pursuers.clone()));
+                this.last_sent.insert(entity, pursuers);
             }
             let mut set_buff = |kind, strength, secs: Option<f64>| {
                 emitters.emit(BuffEvent {

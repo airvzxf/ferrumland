@@ -197,6 +197,7 @@ pub enum Interface {
     MapShowVoxelMap(bool),
     MapShowQuests(bool),
     MapShowQuestGivers(bool),
+    MapShowPursuers(bool),
     /// The towns, dungeons and airships boxes of the map filter tree
     /// (nemesis #5, #7).
     MapFilterTree {
@@ -855,6 +856,9 @@ impl SettingsChange {
                     },
                     Interface::MapShowQuestGivers(map_show_quest_givers) => {
                         settings.interface.map_show_quest_givers = map_show_quest_givers;
+                    },
+                    Interface::MapShowPursuers(map_show_pursuers) => {
+                        settings.interface.map_show_pursuers = map_show_pursuers;
                     },
                     Interface::MapFilterTree {
                         towns,

@@ -9,6 +9,10 @@ hud-map-mage_tower = Torre de mago
 hud-map-quest_givers = Dan misiones
 hud-map-quest_giver = Ofrece misiones
 
+# Aldeanos que persiguen al jugador (#51).
+hud-map-pursuers = Te persiguen
+hud-map-pursuer = Te persigue
+
 # Rutas de los dirigibles y los dirigibles en el mapa (#5).
 hud-map-airships = Dirigibles
 hud-map-airship = Dirigible
