@@ -1612,7 +1612,7 @@ impl Widget for Crafting<'_> {
 
                     let output_text = format!("x{}", recipe.output.1);
                     // Output Image
-                    Button::image(animate_by_pulse(
+                    if Button::image(animate_by_pulse(
                         &self
                             .item_imgs
                             .img_ids_or_not_found_img((&*recipe.output.0).into()),
@@ -1632,7 +1632,20 @@ impl Widget for Crafting<'_> {
                         &None,
                         &item_tooltip,
                     )
-                    .set(state.ids.output_img, ui);
+                    .set(state.ids.output_img, ui)
+                    .was_clicked()
+                    {
+                        // Search the recipes that use this item (#50)
+                        let (name, _) = util::item_text(
+                            &*recipe.output.0,
+                            self.localized_strings,
+                            self.item_i18n,
+                        );
+                        let (key, mode) = search::dropped(&name);
+                        events.push(Event::ChangeCraftingTab(CraftingTab::All));
+                        events.push(Event::SearchRecipe(Some(key)));
+                        events.push(Event::SearchMode(mode));
+                    }
 
                     // Tags
                     if state.ids.tags_ing.len() < CraftingTab::iter().len() {
@@ -2329,6 +2342,8 @@ impl Widget for Crafting<'_> {
                         .was_clicked()
                     {
                         events.push(Event::ChangeCraftingTab(CraftingTab::All));
+                        // The output icon leaves the search by ingredient on (#50)
+                        events.push(Event::SearchMode(SearchMode::Result));
 
                         #[expect(deprecated)]
                         // TODO: what on earth are we doing here?
