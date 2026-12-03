@@ -83,7 +83,10 @@ pub fn coins_down(coins: f32) -> String {
 }
 
 /// `coins` with one decimal, rounded up: what the player pays.
-pub fn coins_up(coins: f32) -> String { format!("{:.1}", ((coins * 10.0) - 1e-3).ceil() / 10.0) }
+pub fn coins_up(coins: f32) -> String {
+    // An empty offer rounds up to -0.0: adding 0.0 drops the sign
+    format!("{:.1}", ((coins * 10.0) - 1e-3).ceil() / 10.0 + 0.0)
+}
 
 /// The coins the merchant can still add: those in its inventory and not yet
 /// in its offer.
