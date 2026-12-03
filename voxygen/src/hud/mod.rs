@@ -1,6 +1,7 @@
 #![expect(non_local_definitions)] // because of WidgetCommon derive
 mod animation;
 mod bag;
+mod buff_time;
 mod buffs;
 mod change_notification;
 mod chat;
@@ -581,13 +582,7 @@ impl BuffIcon {
 
     pub fn get_buff_time(&self, time: Time) -> String {
         if let Some(end) = self.end_time {
-            let secs = end - time.0;
-            // Long statuses, like Angry (#31), are easier to read in minutes.
-            if secs >= 600.0 {
-                format!("{:.0}m", secs / 60.0)
-            } else {
-                format!("{secs:.0}s")
-            }
+            buff_time::format_remaining(end - time.0)
         } else {
             "".to_string()
         }
