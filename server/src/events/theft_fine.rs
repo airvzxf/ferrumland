@@ -83,9 +83,9 @@ pub(super) fn settle_thefts(
 /// orders to attack them, so they do not pick the fight up again later.
 ///
 /// Agents also defend themselves and their friends from whoever last hurt
-/// them, for as long as that stays their last health change, and NPCs do not
-/// heal on their own: a forgiving NPC forgets that the thief hurt it, or it
-/// would attack them again the next time it sees them.
+/// them, for as long as that stays their last health change. An NPC only heals
+/// with food or potions, so one without them would attack the thief again the
+/// next time it sees them: a forgiving NPC forgets that the thief hurt it.
 pub(crate) fn calm_forgiving_npcs(
     rtsim: &RtSim,
     agents: &mut WriteStorage<Agent>,
