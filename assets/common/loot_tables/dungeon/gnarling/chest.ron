@@ -26,5 +26,7 @@
         (0.75, Item("common.items.recipes.food")),
         (0.75, Item("common.items.recipes.utility")),
         (0.75, Item("common.items.recipes.potions")),
+        (0.75, Item("common.items.recipes.lanterns")),
+        (0.75, Item("common.items.recipes.equipment.basic")),
     ]), 2, 3)),
 ]

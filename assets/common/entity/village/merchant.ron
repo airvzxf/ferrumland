@@ -14,11 +14,7 @@
                 (2, ModularWeapon(tool: Staff, material: Ironwood, hands: None)),
             ]), None)),
         )),
-        items: [
-            (1, "common.items.recipes.equipment.basic"),
-            (1, "common.items.recipes.armor.leather"),
-            (1, "common.items.recipes.weapons.bamboo"),
-        ],
+        items: [],
     ),
     meta: [
         SkillSetAsset("common.skillset.preset.rank3.fullskill"),

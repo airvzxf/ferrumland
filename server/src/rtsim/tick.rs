@@ -74,11 +74,8 @@ pub fn trader_loadout(
         })
         .or_insert(1_000_000.0);
 
-    // econsim doesn't produce recipes at all
-    stockmap
-        .entry(Good::Recipe)
-        .and_modify(|e| *e = e.max(10_000.0))
-        .or_insert(10_000.0);
+    // Recipe books are not for sale: only dungeons give them (#25).
+    stockmap.remove(&Good::Recipe);
 
     // TODO: currently econsim spends all its food on population, resulting in none
     // for the players to buy; the `.max` is temporary to ensure that there's some
