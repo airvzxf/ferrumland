@@ -1,37 +1,33 @@
-//! Shows players who hostile NPCs are after (#31). A loaded NPC that can see
-//! the player and sees them as an enemy, or holds a grudge and is chasing them,
-//! marks them **Angry** when it knows of a theft of theirs, and **Wanted**
-//! otherwise. Both can show at once. When Wanted runs out, the grudges earned
-//! only by hitting people are forgotten; Angry calms nobody.
+//! Shows players which villagers are after them (#31). A loaded villager that
+//! is hunting the player, or that sees them as an enemy and is close enough to
+//! attack, marks them **Angry** when it knows of a theft of theirs, and
+//! **Wanted** otherwise. Both can show at once. When Wanted runs out, the
+//! grudges earned only by hitting people are forgotten; Angry calms nobody.
 
-use super::{
-    RtSim,
-    sight::{can_see, eye_pos},
-};
+use super::{RtSim, sight::SIGHT_RANGE};
 use crate::events::theft_fine::calm_forgiving_npcs;
 use common::{
     comp::{
-        Agent, Body, Buffs, Health, Mass, Player, Pos, Scale, Stats,
+        Agent, Alignment, Buffs, Health, Mass, Player, Pos, Stats,
         buff::{Buff, BuffChange, BuffData, BuffKind, BuffSource, DestInfo},
     },
     event::{BuffEvent, EmitExt},
     event_emitters,
     resources::{Secs, Time},
     rtsim::ActorId,
-    terrain::TerrainGrid,
     uid::Uid,
 };
 use common_ecs::{Job, Origin, Phase, System};
 use hashbrown::HashMap;
 use specs::{
-    Entities, Entity, Join, LendJoin, Read, ReadExpect, ReadStorage, SystemData, WriteExpect,
-    WriteStorage, shred,
+    Entities, Entity, Join, LendJoin, Read, ReadStorage, SystemData, WriteExpect, WriteStorage,
+    shred,
 };
 
 const CHECK_INTERVAL_SECS: f64 = 2.0;
-/// How long a status lasts after the last check that found a hostile NPC
-/// watching: long enough that losing sight for a moment, or a check that lands
-/// between two hits, does not make the status flicker.
+/// How long a status lasts after the last check that found a hostile villager:
+/// long enough that a check that lands while they pick a target again does not
+/// make the status flicker.
 const STATUS_SECS: f64 = 12.0;
 
 event_emitters! {
@@ -53,11 +49,9 @@ pub struct ReadData<'a> {
     events: Events<'a>,
     time: Read<'a, Time>,
     rtsim: WriteExpect<'a, RtSim>,
-    terrain: ReadExpect<'a, TerrainGrid>,
     actor_ids: ReadStorage<'a, ActorId>,
     positions: ReadStorage<'a, Pos>,
-    bodies: ReadStorage<'a, Body>,
-    scales: ReadStorage<'a, Scale>,
+    alignments: ReadStorage<'a, Alignment>,
     agents: WriteStorage<'a, Agent>,
     healths: WriteStorage<'a, Health>,
     uids: ReadStorage<'a, Uid>,
@@ -82,23 +76,24 @@ impl<'a> System<'a> for Sys {
         this.next_check = data.time.0 + CHECK_INTERVAL_SECS;
 
         let mut emitters = data.events.get_emitters();
-        // Only loaded NPCs can see the player, and only they have a position.
+        // Bandits, cultists and monsters attack everyone: only villagers count.
         let npcs = (
             &data.actor_ids,
             &data.positions,
-            data.bodies.maybe(),
-            data.scales.maybe(),
+            &data.alignments,
             data.agents.maybe(),
             !&data.players,
         )
             .join()
-            .filter(|(actor_id, ..)| data.rtsim.is_npc(**actor_id))
-            .map(|(actor_id, pos, body, scale, agent, _)| {
+            .filter(|(actor_id, _, alignment, ..)| {
+                **alignment == Alignment::Npc && data.rtsim.is_npc(**actor_id)
+            })
+            .map(|(actor_id, pos, _, agent, _)| {
                 let hostile_target = agent
                     .and_then(|agent| agent.target)
                     .filter(|target| target.hostile)
                     .map(|target| target.target);
-                (*actor_id, eye_pos(pos, body, scale), hostile_target)
+                (*actor_id, pos.0, hostile_target)
             })
             .collect::<Vec<_>>();
 
@@ -111,18 +106,18 @@ impl<'a> System<'a> for Sys {
         )
             .join()
         {
-            let player_eye = eye_pos(pos, data.bodies.get(entity), data.scales.get(entity));
             let (mut angry, mut wanted) = (false, false);
-            for (npc, npc_eye, hostile_target) in &npcs {
+            for (npc, npc_pos, hostile_target) in &npcs {
                 if angry && wanted {
                     break;
                 }
-                // A single hit leaves a grudge too weak for `NEGATIVE`, yet the
-                // NPC already chases the player: any grudge is enough then.
-                let hostile = data.rtsim.npc_sees_enemy(*npc, *player)
-                    || (*hostile_target == Some(entity)
-                        && data.rtsim.npc_holds_grudge(*npc, *player));
-                if !hostile || !can_see(&data.terrain, *npc_eye, player_eye) {
+                // Villagers also attack without any grudge, to defend themselves
+                // or a neighbour, so a hunt counts whatever they feel. Enemies
+                // are attacked within this range, even through walls.
+                let hostile = *hostile_target == Some(entity)
+                    || (npc_pos.distance_squared(pos.0) <= SIGHT_RANGE.powi(2)
+                        && data.rtsim.npc_sees_enemy(*npc, *player));
+                if !hostile {
                     continue;
                 }
                 if data.rtsim.npc_knows_theft(*npc, *player) {
@@ -140,7 +135,7 @@ impl<'a> System<'a> for Sys {
                     continue;
                 }
                 // Restart the timer: the status ends STATUS_SECS after the last
-                // hostile NPC lost sight of the player.
+                // hostile villager gave up on the player.
                 emitters.emit(BuffEvent {
                     entity,
                     buff_change: BuffChange::RemoveByKind(kind),
