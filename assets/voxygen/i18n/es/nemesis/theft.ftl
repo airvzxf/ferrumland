@@ -9,8 +9,8 @@ buff-angry = Enojado
 
 theft-marked = Quedas marcado como ladrón durante { $minutes } minutos.
 theft-reward-halved = Como te saben ladrón, solo recibes { $amount } de la recompensa. El resto se lo quedan.
-theft-fine-coins = Pagaste una multa de { $amount } monedas por tus robos. El pueblo te perdona.
-theft-fine-items = No tenías monedas, así que te quitaron esto como multa por tus robos: { $items }. El pueblo te perdona.
+theft-fine-coins = Pagaste una multa de { $amount } monedas por lo que hiciste. El pueblo te perdona.
+theft-fine-items = No tenías monedas, así que te quitaron esto como multa por lo que hiciste: { $items }. El pueblo te perdona.
 theft-fine-stack = { $amount }× { $item }
 theft-fine-list = { $items }, { $item }
-theft-forgiven = El pueblo te perdona tus robos.
+theft-forgiven = El pueblo te perdona lo que hiciste.

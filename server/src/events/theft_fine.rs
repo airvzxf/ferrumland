@@ -13,6 +13,7 @@ use common::{
 use common_net::msg::ServerGeneral;
 use specs::{Entity, LendJoin, ReadStorage, WriteStorage};
 use std::num::NonZeroU32;
+use vek::Vec3;
 use world::IndexOwned;
 
 /// The share of a thief's coins, or of the sale value of their backpack, that
@@ -61,7 +62,8 @@ pub(super) fn items_fine(items: &[(f32, u32)]) -> Vec<(usize, u32)> {
     taken
 }
 
-/// Fines a dead thief, at the prices of the town they stole from.
+/// Fines a dead thief, at the prices of the town they stole from, or of the
+/// nearest one to `pos` if they only hurt people.
 pub(super) fn fine_thief(
     rtsim: &RtSim,
     index: &IndexOwned,
@@ -70,10 +72,13 @@ pub(super) fn fine_thief(
     inventory: Option<&mut Inventory>,
     client: Option<&Client>,
     site: Option<SiteId>,
+    pos: Option<Vec3<f32>>,
 ) {
     let message = inventory
         .and_then(|inventory| {
-            let prices = site.and_then(|site| site_prices(rtsim, index, site));
+            let prices = site
+                .and_then(|site| site_prices(rtsim, index, site))
+                .or_else(|| nearest_prices(rtsim, index, pos?));
             fine(inventory, prices.as_ref(), ability_map, msm)
         })
         .unwrap_or_else(|| Content::localized("theft-forgiven"));
@@ -138,6 +143,22 @@ fn site_prices(rtsim: &RtSim, index: &IndexOwned, site: SiteId) -> Option<SitePr
             .as_ref()?
             .get_site_prices(),
     )
+}
+
+fn nearest_prices(rtsim: &RtSim, index: &IndexOwned, pos: Vec3<f32>) -> Option<SitePrices> {
+    let pos = pos.xy().as_::<i64>();
+    let site = {
+        let data = rtsim.state().data();
+        data.sites
+            .iter()
+            .filter(|(_, site)| {
+                site.world_site
+                    .is_some_and(|site| index.sites.get(site).economy.is_some())
+            })
+            .min_by_key(|(_, site)| site.wpos.as_::<i64>().distance_squared(pos))
+            .map(|(id, _)| id)?
+    };
+    site_prices(rtsim, index, site)
 }
 
 /// Takes the fine out of `inventory`; `None` when there was nothing to take.

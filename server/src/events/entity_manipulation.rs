@@ -1249,6 +1249,7 @@ impl ServerEvent for DestroyEvent {
                             data.inventories.get_mut(ev.entity).as_deref_mut(),
                             data.clients.get(ev.entity),
                             site,
+                            data.positions.get(ev.entity).map(|pos| pos.0),
                         );
                     }
                     if let Some(actor) = actor {
