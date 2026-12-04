@@ -43,8 +43,20 @@ pages:
       when: manual
       allow_failure: true
 
-# `code-quality` and `unittests` run on MRs as upstream defines them. `security`
-# stays off: `cargo audit` fails on advisories in upstream's dependencies.
+# `code-quality` and `unittests` run on MRs as upstream defines them, but on
+# GitLab's hosted runners instead of the fork's own machine. Those have fewer
+# cores, so the jobs need more than the project's one hour timeout. No retries:
+# each one would spend the monthly compute minutes again.
+.nemesis-hosted: &nemesis-hosted
+  tags: [saas-linux-medium-amd64]
+  timeout: 3h
+  retry: 0
+
+code-quality: *nemesis-hosted
+unittests: *nemesis-hosted
+
+# `security` stays off: `cargo audit` fails on advisories in upstream's
+# dependencies.
 security:
   rules:
     - when: never
