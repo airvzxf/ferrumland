@@ -1,7 +1,5 @@
 sprite-carrot-carrot = Zanahoria
     .desc = Una raíz vegetal naranja. ¡Dicen que mejora la visión!
-sprite-cabbage-cabbage = Lechuga
-    .desc = Verdura de color verde brillante. ¡Con la lechuga se hacen ensaladas!
 sprite-food-salad_plain = Ensalada sencilla
     .desc = Esta ensalada es tan solo lechuga cortada a trozos. ¿En serio esto se considera una ensalada?
 sprite-tomato-tomato = Tomate
