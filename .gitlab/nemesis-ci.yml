@@ -45,8 +45,10 @@ pages:
 
 # `code-quality` and `unittests` run on MRs as upstream defines them, but on
 # GitLab's hosted runners instead of the fork's own machine. Those have fewer
-# cores, so the jobs need more than the project's one hour timeout. No retries:
-# each one would spend the monthly compute minutes again.
+# cores, so the jobs may need more than the project's one hour timeout. No
+# retries: upstream runs failed tests three times before reporting them.
+# Public forks of Veloren get a discount that makes this almost free: an hour
+# of jobs cost less than one of the 400 compute minutes of the free plan.
 .nemesis-hosted: &nemesis-hosted
   tags: [saas-linux-medium-amd64]
   timeout: 3h
