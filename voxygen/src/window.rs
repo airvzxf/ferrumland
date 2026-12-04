@@ -1,3 +1,5 @@
+mod held_keys;
+
 use crate::{
     error::Error,
     game_input::GameInput,
@@ -233,6 +235,7 @@ pub struct Window {
     scale_factor: f64,
     needs_refresh_resize: bool,
     keypress_map: HashMap<GameInput, winit::event::ElementState>,
+    held_keys: held_keys::HeldKeys,
     pub remapping_mode: RemappingMode,
     events: Vec<Event>,
     pub focused: bool,
@@ -349,6 +352,7 @@ impl Window {
             resized: false,
             needs_refresh_resize: false,
             keypress_map,
+            held_keys: Default::default(),
             remapping_mode: RemappingMode::None,
             events: Vec::new(),
             focused: true,
@@ -865,10 +869,12 @@ impl Window {
                                             event.state,
                                         );
                                     },
-                                    _ => self.events.push(Event::InputUpdate(
-                                        *game_input,
-                                        event.state == winit::event::ElementState::Pressed,
-                                    )),
+                                    _ => {
+                                        let pressed =
+                                            event.state == winit::event::ElementState::Pressed;
+                                        self.held_keys.update(*game_input, pressed);
+                                        self.events.push(Event::InputUpdate(*game_input, pressed));
+                                    },
                                 }
                             }
                         },
@@ -877,7 +883,11 @@ impl Window {
             },
             WindowEvent::Focused(state) => {
                 self.focused = state;
-                self.events.push(Event::Focused(state));
+                if state {
+                    self.events.push(Event::Focused(true));
+                } else {
+                    self.events.extend(self.held_keys.focus_lost());
+                }
             },
             WindowEvent::CursorMoved { position, .. } => {
                 if self.cursor_grabbed {
