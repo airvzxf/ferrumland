@@ -1,4 +1,4 @@
-weapon-modular-comp-fallback-template = { $material-fragment } { $component }
+weapon-modular-comp-fallback-template = { $component } de { $material-fragment }
 weapon-component-sword-greatsword-iron = Hoja de espadón de hierro
     .desc = { "" }
 weapon-component-sword-katana-iron = Hoja de catana de hierro
