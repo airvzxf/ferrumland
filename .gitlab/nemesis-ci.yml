@@ -43,38 +43,8 @@ pages:
       when: manual
       allow_failure: true
 
-# Veloren's CI images (registry.gitlab.com/veloren/veloren-docker-ci) can no
-# longer be pulled by the fork (#47), so these jobs fail before running any
-# code. The runner is the owner's PC (#2), and a public image would rebuild
-# the whole workspace from scratch on every MR, so MRs get the light check
-# below instead; clippy and tests run locally before each MR.
-code-quality:
-  rules:
-    - when: never
-
+# `code-quality` and `unittests` run on MRs as upstream defines them. `security`
+# stays off: `cargo audit` fails on advisories in upstream's dependencies.
 security:
   rules:
     - when: never
-
-unittests:
-  rules:
-    - when: never
-
-# Formatting and LFS pointers: the parts of code-quality that need no build.
-nemesis-quality:
-  extends: .run-on-code-changes
-  stage: check
-  image: rust:1-bookworm
-  tags: ["veloren/veloren", "check"]
-  variables:
-    # The LFS check needs the history down to the target branch, but not the
-    # LFS files themselves.
-    GIT_DEPTH: 0
-    GIT_LFS_SKIP_SMUDGE: "1"
-  before_script:
-    - apt-get update -qq && apt-get install -y -qq git-lfs > /dev/null
-    - rustup toolchain install "$(cat rust-toolchain)" --profile minimal --component rustfmt
-  script:
-    - cargo fmt --all -- --check
-    - git fetch origin ${CI_MERGE_REQUEST_TARGET_BRANCH_NAME}:refs/remotes/origin/${CI_MERGE_REQUEST_TARGET_BRANCH_NAME}
-    - git lfs fsck --pointers origin/${CI_MERGE_REQUEST_TARGET_BRANCH_NAME}..HEAD
