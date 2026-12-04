@@ -82,6 +82,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Fish no longer walk on land.
 - Panic related to lag spikes
 - Keys held while switching to another window (such as Alt in Alt+Tab) no longer stay pressed.
+- Plugins now properly initialize on clients and don't abort during first download due to Outcome messages
 
 ## [0.18.0] - 2026-01-23
 
