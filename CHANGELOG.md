@@ -81,6 +81,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Mounted NPC can now properly utilize their free will.
 - Fish no longer walk on land.
 - Panic related to lag spikes
+- Keys held while switching to another window (such as Alt in Alt+Tab) no longer stay pressed.
 
 ## [0.18.0] - 2026-01-23
 
