@@ -12,6 +12,13 @@ use std::{
 };
 use veloren_query_server::server::Metrics as RawQueryServerMetrics;
 
+/// The stats of the ECS systems are expensive to generate, so they are only
+/// sampled once every this many ticks.
+///
+/// This is a prime number so that work that systems do every N ticks is neither
+/// always sampled nor always missed.
+const SYSTEM_STATS_INTERVAL: u64 = 7;
+
 /// This system exports metrics
 #[derive(Default)]
 pub struct Sys;
@@ -64,37 +71,39 @@ impl<'a> System<'a> for Sys {
 
         let start = Instant::now();
 
-        let mut state = sys_metrics.stats.lock().unwrap();
-        //this system hasn't run yet
-        state.remove(Self::NAME);
+        if tick.0.is_multiple_of(SYSTEM_STATS_INTERVAL) {
+            let mut state = sys_metrics.stats.lock().unwrap();
+            //this system hasn't run yet
+            state.remove(Self::NAME);
 
-        for (name, stat) in common_ecs::gen_stats(
-            &state,
-            tick_start.0,
-            hw_stats.rayon_threads,
-            hw_stats.hardware_threads,
-        ) {
-            export_ecs
-                .system_start_time
-                .with_label_values(&[&name])
-                .set(stat.start_ns() as i64);
-            export_ecs
-                .system_thread_avg
-                .with_label_values(&[&name])
-                .set(stat.avg_threads() as f64);
-            let len = stat.length_ns();
-            export_ecs
-                .system_length_time
-                .with_label_values(&[&name])
-                .set(len as i64);
-            export_ecs
-                .system_length_count
-                .with_label_values(&[&name])
-                .inc_by(len);
-            export_ecs
-                .system_length_hist
-                .with_label_values(&[&name])
-                .observe(len as f64 / NANOSEC_PER_SEC);
+            for (name, stat) in common_ecs::gen_stats(
+                &state,
+                tick_start.0,
+                hw_stats.rayon_threads,
+                hw_stats.hardware_threads,
+            ) {
+                export_ecs
+                    .system_start_time
+                    .with_label_values(&[&name])
+                    .set(stat.start_ns() as i64);
+                export_ecs
+                    .system_thread_avg
+                    .with_label_values(&[&name])
+                    .set(stat.avg_threads() as f64);
+                let len = stat.length_ns();
+                export_ecs
+                    .system_length_time
+                    .with_label_values(&[&name])
+                    .set(len as i64);
+                export_ecs
+                    .system_length_count
+                    .with_label_values(&[&name])
+                    .inc_by(len * SYSTEM_STATS_INTERVAL);
+                export_ecs
+                    .system_length_hist
+                    .with_label_values(&[&name])
+                    .observe(len as f64 / NANOSEC_PER_SEC);
+            }
         }
 
         // Report other info
