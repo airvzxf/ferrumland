@@ -221,6 +221,11 @@ impl<'a> System<'a> for Sys {
                     region.entities(),
                     deleted_entities_in_region,
                 );
+                // Empty packages are not sent.
+                let entity_sync_package =
+                    (!entity_sync_package.is_empty()).then_some(entity_sync_package);
+                let comp_sync_package =
+                    (!comp_sync_package.is_empty()).then_some(comp_sync_package);
                 // We lazily initialize the the synchronization messages in case there are no
                 // clients.
                 let mut entity_comp_sync = Either::Left((entity_sync_package, comp_sync_package));
@@ -228,18 +233,28 @@ impl<'a> System<'a> for Sys {
                     let msg = entity_comp_sync.right_or_else(
                         |(entity_sync_package, comp_sync_package)| {
                             (
-                                client.prepare(ServerGeneral::EntitySync(entity_sync_package)),
-                                client.prepare(ServerGeneral::CompSync(
-                                    comp_sync_package,
-                                    force_updates.get(*client_entity).map_or(0, |f| f.counter()),
-                                )),
+                                entity_sync_package.map(|package| {
+                                    client.prepare(ServerGeneral::EntitySync(package))
+                                }),
+                                // NOTE: This message is shared by all subscribers, so the force
+                                // update counter is only right for the first one. The last
+                                // `CompSync` of the tick (see below) corrects it.
+                                comp_sync_package.map(|package| {
+                                    client.prepare(ServerGeneral::CompSync(
+                                        package,
+                                        force_updates
+                                            .get(*client_entity)
+                                            .map_or(0, |f| f.counter()),
+                                    ))
+                                }),
                             )
                         },
                     );
                     // We don't care much about stream errors here since they could just represent
                     // network disconnection, which is handled elsewhere.
-                    let _ = client.send_prepared(&msg.0);
-                    let _ = client.send_prepared(&msg.1);
+                    for msg in [&msg.0, &msg.1].into_iter().flatten() {
+                        let _ = client.send_prepared(msg);
+                    }
                     entity_comp_sync = Either::Right(msg);
                 }
 
@@ -307,15 +322,12 @@ impl<'a> System<'a> for Sys {
                         );
                     }
 
-                    // TODO: force update counter only needs to be sent once per frame (and only if
-                    // it changed, although it might not be worth having a separate message for
-                    // optionally sending it since individual messages may have a bandwidth
-                    // overhead), however, here we send it potentially 2 times per subscribed
-                    // region by including it in the `CompSync` message.
-                    client.send_fallible(ServerGeneral::CompSync(
-                        comp_sync_package,
-                        force_updates.get(*client_entity).map_or(0, |f| f.counter()),
-                    ));
+                    if !comp_sync_package.is_empty() {
+                        client.send_fallible(ServerGeneral::CompSync(
+                            comp_sync_package,
+                            force_updates.get(*client_entity).map_or(0, |f| f.counter()),
+                        ));
+                    }
                 }
             },
         );
@@ -336,7 +348,7 @@ impl<'a> System<'a> for Sys {
             // Include additional components for clients that aren't in a region (e.g. due
             // to having no position or have sync_me as `false`) since those
             // won't be synced above.
-            let include_all_comps = region_map.in_region_map(entity);
+            let include_all_comps = !region_map.in_region_map(entity);
 
             let mut comp_sync_package = trackers.create_sync_from_client_package(
                 &tracked_storages,
@@ -364,7 +376,10 @@ impl<'a> System<'a> for Sys {
                 );
             }
 
-            if !comp_sync_package.is_empty() {
+            // In-game clients always get this message, even when it is empty. It carries
+            // the force update counter, and the server ignores the physics sent by a client
+            // that has the wrong one.
+            if !comp_sync_package.is_empty() || presences.contains(entity) {
                 client.send_fallible(ServerGeneral::CompSync(
                     comp_sync_package,
                     force_updates.get(entity).map_or(0, |f| f.counter()),

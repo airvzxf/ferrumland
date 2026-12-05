@@ -65,6 +65,10 @@ impl<'a> System<'a> for Sys {
     ) {
         let mut emitters = events.get_emitters();
 
+        // Nothing that is synced to clients changes here (the PID controller of
+        // `Object::Crux` is not serialized), so don't mark every object as modified.
+        objects.set_event_emission(false);
+
         // Objects
         for (entity, pos, vel, object, body) in (
             &entities,
@@ -192,5 +196,7 @@ impl<'a> System<'a> for Sys {
                 },
             }
         }
+
+        objects.set_event_emission(true);
     }
 }

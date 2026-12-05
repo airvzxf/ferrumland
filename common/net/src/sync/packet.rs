@@ -129,6 +129,12 @@ impl EntitySyncPackage {
             deleted_entities,
         }
     }
+
+    /// Returns whether this package is empty, useful for not sending an empty
+    /// message.
+    pub fn is_empty(&self) -> bool {
+        self.created_entities.is_empty() && self.deleted_entities.is_empty()
+    }
 }
 
 #[derive(Clone, Debug, Serialize, Deserialize)]
