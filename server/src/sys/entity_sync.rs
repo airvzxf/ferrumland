@@ -267,7 +267,7 @@ impl<'a> System<'a> for Sys {
                         uids,
                         (&positions, last_pos.mask().maybe()),
                         (&velocities, last_vel.mask().maybe()).maybe(),
-                        (&orientations, last_vel.mask().maybe()).maybe(),
+                        (&orientations, last_ori.mask().maybe()).maybe(),
                         colliders.maybe(),
                     )
                         .join()
@@ -341,7 +341,7 @@ impl<'a> System<'a> for Sys {
             uids,
             (positions.maybe(), last_pos.mask().maybe()),
             (&velocities, last_vel.mask().maybe()).maybe(),
-            (&orientations, last_vel.mask().maybe()).maybe(),
+            (&orientations, last_ori.mask().maybe()).maybe(),
         )
             .join()
         {
