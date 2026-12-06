@@ -463,6 +463,9 @@ impl Server {
 
         // Region map (spatial structure for entity synchronization)
         state.ecs_mut().insert(RegionMap::new());
+        state
+            .ecs_mut()
+            .insert(sys::sync_change_tracker::SyncChangeTracker::default());
 
         // Server-only components
         state.ecs_mut().register::<RegionSubscription>();

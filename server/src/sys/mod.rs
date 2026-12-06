@@ -13,6 +13,7 @@ pub mod pets;
 pub mod sentinel;
 pub mod server_info;
 pub mod subscription;
+pub mod sync_change_tracker;
 pub mod teleporter;
 pub mod terrain;
 pub mod terrain_sync;
