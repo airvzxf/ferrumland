@@ -1,6 +1,7 @@
 pub mod interactable;
 pub mod settings_change;
 mod target;
+mod trade_input;
 
 use std::{cell::RefCell, collections::HashSet, rc::Rc, result::Result, time::Duration};
 
@@ -902,6 +903,10 @@ impl PlayState for SessionState {
                                 self.key_state.swim_up = state;
                             },
                             GameInput::SwimDown => {
+                                let is_trading = self.client.borrow().is_trading();
+                                if trade_input::blocked_while_trading(input, state, is_trading) {
+                                    continue;
+                                }
                                 self.key_state.swim_down = state;
                             },
                             GameInput::Sit => {
@@ -935,6 +940,10 @@ impl PlayState for SessionState {
                                 }
                             },
                             GameInput::CancelClimb => {
+                                let is_trading = self.client.borrow().is_trading();
+                                if trade_input::blocked_while_trading(input, state, is_trading) {
+                                    continue;
+                                }
                                 if state && controlling_char {
                                     self.client.borrow_mut().cancel_climb();
                                 }
