@@ -78,6 +78,8 @@ impl ImageSpec {
 
 pub type ItemImagesSpec = Ron<HashMap<ItemKey, ImageSpec>>;
 
+#[cfg(test)] mod tests;
+
 // TODO: when there are more images don't load them all into memory
 pub struct ItemImgs {
     map: HashMap<ItemKey, Id>,

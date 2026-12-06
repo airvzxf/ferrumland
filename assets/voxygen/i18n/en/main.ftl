@@ -74,6 +74,7 @@ main-login-kicked = You have been kicked with the following reason: { $reason }
 main-login-select_language = Select a language
 main-login-client_version = Client version
 main-login-server_version = Server version
+main-login-title = Login
 main-login-enter-credentials = Enter credentials for auth server: { $server }
 main-login-enter-username = Enter Username to join
 main-login-trust-auth-server-warning = The server you are connecting to uses the authentication server '{ $server }' but you have not previously indicated that you trust it. While the auth server will not be able to determine your password, it may still be able to impersonate you.

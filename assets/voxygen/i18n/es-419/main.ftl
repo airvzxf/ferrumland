@@ -51,6 +51,7 @@ main-login-kicked = Has sido expulsado por la siguiente razón: { $reason }
 main-login-select_language = Selecciona un idioma
 main-login-client_version = Versión del cliente
 main-login-server_version = Versión del servidor
+main-login-title = Iniciar sesión
 main-login-enter-credentials = Ingresa las credenciales para el servidor de autenticación: { $server }
 main-login-enter-username = Ingresa un nombre de usuario para unirte
 main-login-trust-auth-server-warning = El servidor al que te estás conectando usa el servidor de autenticación «{ $server }», pero no has indicado antes que confías en él. Aunque el servidor de autenticación no podrá averiguar tu contraseña, aún podría hacerse pasar por ti.
