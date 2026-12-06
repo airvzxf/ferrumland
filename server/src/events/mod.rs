@@ -38,6 +38,7 @@ mod information;
 mod interaction;
 mod inventory_manip;
 mod invite;
+mod knockback_cap;
 mod mounting;
 mod player;
 #[cfg(feature = "worldgen")] mod theft_fine;

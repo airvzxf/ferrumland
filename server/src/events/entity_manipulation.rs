@@ -434,18 +434,20 @@ impl ServerEvent for KnockbackEvent {
         ReadStorage<'a, PhysicsState>,
         ReadStorage<'a, comp::Mass>,
         WriteStorage<'a, comp::Vel>,
+        ReadStorage<'a, Body>,
     );
 
     fn handle(
         events: impl ExactSizeIterator<Item = Self>,
-        (entities, clients, physic_states, mass, mut velocities): Self::SystemData<'_>,
+        (entities, clients, physic_states, mass, mut velocities, bodies): Self::SystemData<'_>,
     ) {
         for ev in events {
-            if let Some((physics, mass, vel, client)) = (
+            if let Some((physics, mass, vel, client, body)) = (
                 &physic_states,
                 mass.maybe(),
                 &mut velocities,
                 clients.maybe(),
+                bodies.maybe(),
             )
                 .lend_join()
                 .get(ev.entity, &entities)
@@ -460,6 +462,10 @@ impl ServerEvent for KnockbackEvent {
 
                 // we go easy on the little ones (because they fly so far)
                 impulse /= mass.map_or(0.0, |m| m.0).max(40.0);
+                impulse = super::knockback_cap::cap_flyer_impulse(
+                    impulse,
+                    body.is_some_and(|b| b.fly_thrust().is_some()),
+                );
 
                 vel.0 += impulse;
                 if let Some(client) = client {
