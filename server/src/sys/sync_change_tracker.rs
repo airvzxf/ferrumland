@@ -22,6 +22,17 @@ pub const SEND_AFTER_CHANGE_TICKS: u64 = 96;
 /// correct any drift in the clients.
 pub const REFRESH_TICKS: u64 = 64;
 
+/// Speed, in blocks per second, below which an entity counts as standing still.
+///
+/// When an entity stops, friction shrinks its velocity by a fixed factor every
+/// tick. The velocity then goes on changing for about 10 seconds, through ever
+/// smaller values down to subnormal numbers, while the position stopped
+/// changing long before. A change between two velocities
+/// below this speed is therefore not a change. By the time the updates stop,
+/// 96 ticks later, the velocity sent to the clients is many orders of magnitude
+/// smaller still, so their extrapolation from the last two values stays still.
+pub const STILL_SPEED: f32 = 1e-3;
+
 /// The tick of the last physics change of each entity.
 #[derive(Default)]
 pub struct SyncChangeTracker {
@@ -56,7 +67,8 @@ impl SyncChangeTracker {
 }
 
 /// Whether any physics component differs from its value on the previous tick.
-/// A component without a previous value counts as changed.
+/// A component without a previous value counts as changed, and a velocity that
+/// stays below [`STILL_SPEED`] does not.
 pub fn physics_changed(
     pos: &Pos,
     vel: Option<&Vel>,
@@ -69,8 +81,15 @@ pub fn physics_changed(
         current.is_some_and(|current| last != Some(current))
     }
 
+    fn is_still(vel: &Vel) -> bool { vel.0.magnitude_squared() < STILL_SPEED.powi(2) }
+
+    let vel_changed = match (vel, last_vel) {
+        (Some(vel), Some(Last(last))) => vel != last && !(is_still(vel) && is_still(last)),
+        (vel, _) => vel.is_some(),
+    };
+
     differs(Some(pos), last_pos.map(|l| &l.0))
-        || differs(vel, last_vel.map(|l| &l.0))
+        || vel_changed
         || differs(ori, last_ori.map(|l| &l.0))
 }
 
@@ -184,5 +203,42 @@ mod tests {
             None,
             None
         ));
+    }
+
+    #[test]
+    fn friction_settles_after_a_few_ticks() {
+        let pos = Pos(Vec3::new(15_000.0, 16_000.0, 400.0));
+        let changed = |last: Vel, vel: Vel| {
+            physics_changed(
+                &pos,
+                Some(&vel),
+                None,
+                Some(&Last(pos)),
+                Some(&Last(last)),
+                None,
+            )
+        };
+
+        // Friction shrinks the velocity of an entity that stopped walking, and the
+        // velocity goes on changing for hundreds of ticks without reaching zero.
+        let mut vel = Vel(Vec3::new(3.0, -2.0, 0.0));
+        let mut ticks_changed = 0;
+        for _ in 0..400 {
+            let last = vel;
+            vel = Vel(last.0 * 0.72);
+            if changed(last, vel) {
+                ticks_changed += 1;
+            }
+        }
+        assert!(vel.0 != Vec3::zero());
+        assert!(ticks_changed < 30, "changed on {ticks_changed} ticks");
+
+        // Starting to move, or slowing down from a real speed, is a change.
+        let still = Vel(Vec3::new(1e-4, 0.0, 0.0));
+        let slow = Vel(Vec3::new(0.0, 0.01, 0.0));
+        assert!(changed(still, slow));
+        assert!(changed(slow, still));
+        assert!(!changed(still, Vel(Vec3::zero())));
+        assert!(!changed(Vel(Vec3::zero()), still));
     }
 }
