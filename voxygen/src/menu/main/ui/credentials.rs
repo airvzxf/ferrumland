@@ -34,7 +34,7 @@ impl Prompt {
         i18n: &Localization,
         button_style: style::button::Style,
     ) -> Element<'_, Message> {
-        let title_text = Text::new("Login").size(fonts.cyri.scale(25));
+        let title_text = Text::new(i18n.get_msg("main-login-title")).size(fonts.cyri.scale(25));
         let password_required = auth_server.is_some();
         let msg = if let Some(auth_server) = auth_server {
             i18n.get_msg_ctx("main-login-enter-credentials", &i18n::fluent_args! {
