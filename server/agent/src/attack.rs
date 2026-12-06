@@ -6,12 +6,13 @@ use crate::{
 use common::{
     combat::{self, AttackSource},
     comp::{
-        Ability, AbilityInput, Agent, CharacterAbility, CharacterState, ControlAction,
+        Ability, AbilityInput, Agent, Body, CharacterAbility, CharacterState, ControlAction,
         ControlEvent, Controller, Fluid, InputKind,
         ability::{
             AbilityReqItem, ActiveAbilities, AuxiliaryAbility, BASE_ABILITY_LIMIT, BowStance,
             Stance, SwordStance,
         },
+        bird_medium,
         buff::BuffKind,
         fluid_dynamics::LiquidKind,
         skills::{AxeSkill, BowSkill, HammerSkill, SceptreSkill, Skill, StaffSkill, SwordSkill},
@@ -31,6 +32,34 @@ use rand::{RngExt, seq::IndexedRandom};
 use std::{f32::consts::PI, time::Duration};
 use vek::*;
 use world::util::CARDINALS;
+
+/// Height above the ground at which a crow fights, so that the player's
+/// weapon reaches it.
+const CROW_FIGHT_ALTITUDE: f32 = 1.5;
+/// Horizontal distance from its target at which a crow wants to stop.
+const CROW_STOP_DIST: f32 = 1.5;
+/// Closing speed a crow allows per metre left to its stop distance.
+const CROW_SPEED_PER_METRE: f32 = 2.0;
+/// How much a crow brakes its vertical speed (input per m/s) to hold its
+/// altitude: about critical damping for its thrust and gravity.
+const CROW_ALTITUDE_DAMPING: f32 = 0.4;
+
+/// Thrust (0 to 1) of a crow flying to a melee target.
+///
+/// Birds only thrust forwards and air drag is what slows them down, so a
+/// crow at full thrust flies past its target and only gets one peck in
+/// as it crosses. Instead, the crow stops thrusting when it closes in
+/// faster than it can stop, and stays next to its target. It keeps a
+/// little thrust so that it still turns to face the target.
+fn crow_thrust(to_target: Vec2<f32>, vel: Vec2<f32>) -> f32 {
+    let dist = to_target.magnitude();
+    let Some(dir) = to_target.try_normalized() else {
+        return 0.01;
+    };
+    let closing_speed = vel.dot(dir);
+    let wanted_speed = (dist - CROW_STOP_DIST).max(0.0) * CROW_SPEED_PER_METRE;
+    ((wanted_speed - closing_speed) * 0.25).clamp(0.01, 1.0)
+}
 
 // ground-level max range from projectile speed and launch height
 fn projectile_flat_range(speed: f32, height: f32) -> f32 {
@@ -92,11 +121,19 @@ impl AgentData<'_> {
         read_data: &ReadData,
         _rng: &mut impl RngExt,
     ) {
+        let is_crow = matches!(
+            self.body,
+            Some(Body::BirdMedium(bird)) if bird.species == bird_medium::Species::Crow
+        );
         // Fly to target
         let dir_to_target = ((tgt_data.pos.0 + Vec3::unit_z() * 1.5) - self.pos.0)
             .try_normalized()
             .unwrap_or_else(Vec3::zero);
-        let speed = 1.0;
+        let speed = if is_crow {
+            crow_thrust((tgt_data.pos.0 - self.pos.0).xy(), self.vel.0.xy())
+        } else {
+            1.0
+        };
         controller.inputs.move_dir = dir_to_target.xy() * speed;
 
         // Always fly! If the floor can't touch you, it can't hurt you...
@@ -117,12 +154,20 @@ impl AgentData<'_> {
                     .cast()
                     .0;
                 let error = set_point - alt;
-                controller.inputs.move_z = error;
+                // Crows also brake their vertical speed, or they bob up and down
+                // around the set point and spend half the time out of reach
+                let damping = if is_crow {
+                    self.vel.0.z * CROW_ALTITUDE_DAMPING
+                } else {
+                    0.0
+                };
+                controller.inputs.move_z = error - damping;
             };
             if (tgt_data.pos.0 - self.pos.0).xy().magnitude_squared() > (5.0_f32).powi(2) {
                 maintain_altitude(5.0);
             } else {
-                maintain_altitude(2.0);
+                // Crows come down to the target's chest, within reach of its weapon
+                maintain_altitude(if is_crow { CROW_FIGHT_ALTITUDE } else { 2.0 });
 
                 // Attack if in range
                 if attack_data.dist_sqrd < 3.5_f32.powi(2) && attack_data.angle < 150.0 {
@@ -9073,5 +9118,33 @@ impl AgentData<'_> {
             Path::AtTarget,
             None,
         );
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn crow_thrust_is_full_when_far_and_slow() {
+        assert_eq!(crow_thrust(Vec2::new(20.0, 0.0), Vec2::zero()), 1.0);
+    }
+
+    #[test]
+    fn crow_thrust_stops_when_closing_in_too_fast() {
+        // 4 m from its target at 15 m/s: it would fly past, so it coasts
+        assert_eq!(crow_thrust(Vec2::new(4.0, 0.0), Vec2::new(15.0, 0.0)), 0.01);
+    }
+
+    #[test]
+    fn crow_thrust_keeps_turning_when_next_to_target() {
+        assert_eq!(crow_thrust(Vec2::new(1.0, 0.0), Vec2::zero()), 0.01);
+        assert_eq!(crow_thrust(Vec2::zero(), Vec2::zero()), 0.01);
+    }
+
+    #[test]
+    fn crow_thrust_chases_a_target_moving_away() {
+        // 3 m away and the target pulls away at 5 m/s
+        assert_eq!(crow_thrust(Vec2::new(0.0, 3.0), Vec2::new(0.0, -5.0)), 1.0);
     }
 }

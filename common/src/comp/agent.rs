@@ -431,7 +431,8 @@ impl<'a> From<&'a Body> for Psyche {
                     bird_medium::Species::Peacock => 0.3,
                     bird_medium::Species::Eagle => 0.2,
                     bird_medium::Species::Parrot => 0.8,
-                    bird_medium::Species::Crow => 0.4,
+                    // Crows fight back instead of flying off after the first hit
+                    bird_medium::Species::Crow => 0.1,
                     bird_medium::Species::Dodo => 0.8,
                     bird_medium::Species::Parakeet => 0.8,
                     bird_medium::Species::Puffin => 0.8,
