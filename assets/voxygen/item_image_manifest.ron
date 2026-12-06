@@ -1570,10 +1570,6 @@
         "voxel.lantern.black-0",
         (0.0, 0.0, 0.0), (-75.0, 20.0, 5.0), 0.9,
     ),
-    Simple("common.items.lantern.starter"): VoxTrans(
-        "voxel.lantern.black-0",
-        (0.0, 0.0, 0.0), (-75.0, 20.0, 5.0), 0.9,
-    ),
     Simple("common.items.lantern.green_0"): VoxTrans(
         "voxel.lantern.green-0",
         (0.0, 0.0, 0.0), (-75.0, 20.0, 5.0), 0.9,

@@ -16,10 +16,6 @@
           vox_spec: ("lantern.black-0", (-2.5, -2.0, -8.5)),
           color: None
       ),
-      "common.items.lantern.starter": (
-          vox_spec: ("lantern.black-0", (-2.5, -2.0, -8.5)),
-          color: None
-      ),
       "common.items.lantern.red_0": (
           vox_spec: ("lantern.red-0", (-2.0, -2.0, -7.0)),
           color: None

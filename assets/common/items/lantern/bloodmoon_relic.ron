@@ -4,7 +4,7 @@ ItemDef(
     kind: Lantern(
         (
             color: (r: 220, g: 20, b: 40),
-            strength_thousandths: 8000,
+            strength_thousandths: 32000,
             flicker_thousandths: 600,
         ),
     ),
