@@ -353,6 +353,9 @@ impl Body {
             },
             Body::BirdLarge(_) => Some(GRAVITY * self.mass().0 * 0.5),
             Body::Dragon(_) => Some(200_000.0),
+            Body::Ship(ship::Body::DefaultAirship) => {
+                Some(crate::comp::body::airship_speed::boosted_thrust(390_000.0))
+            },
             Body::Ship(ship) if ship.can_fly() => Some(390_000.0),
             Body::Object(object::Body::Crux) => Some(1_000.0),
             _ => None,

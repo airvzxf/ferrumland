@@ -1,3 +1,4 @@
+pub mod airship_speed;
 pub mod arthropod;
 pub mod biped_large;
 pub mod biped_small;
