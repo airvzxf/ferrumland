@@ -1,4 +1,7 @@
-use super::sentinel::{DeletedEntities, TrackedStorages, UpdateTrackers};
+use super::{
+    sentinel::{DeletedEntities, TrackedStorages, UpdateTrackers},
+    sync_change_tracker::{SyncChangeTracker, physics_changed},
+};
 use crate::{EditableSettings, Tick, client::Client, presence::RegionSubscription};
 use common::{
     calendar::Calendar,
@@ -41,6 +44,7 @@ impl<'a> System<'a> for Sys {
         Write<'a, DeletedEntities>,
         Read<'a, EventBus<Outcome>>,
         ReadExpect<'a, EditableSettings>,
+        Write<'a, SyncChangeTracker>,
         (
             ReadStorage<'a, Pos>,
             ReadStorage<'a, Vel>,
@@ -78,6 +82,7 @@ impl<'a> System<'a> for Sys {
             mut deleted_entities,
             outcomes,
             editable_settings,
+            mut change_tracker,
             (
                 positions,
                 velocities,
@@ -120,6 +125,24 @@ impl<'a> System<'a> for Sys {
         // 4. Iterate through entities in that region
         // 5. Inform clients of the component changes for that entity
         //     - Throttle update rate base on distance to each client
+
+        // Remember which entities moved this tick, before `Last` is updated at the end.
+        for (entity, pos, vel, ori, last_pos, last_vel, last_ori) in (
+            &entities,
+            &positions,
+            velocities.maybe(),
+            orientations.maybe(),
+            last_pos.maybe(),
+            last_vel.maybe(),
+            last_ori.maybe(),
+        )
+            .join()
+        {
+            if physics_changed(pos, vel, ori, last_pos, last_vel, last_ori) {
+                change_tracker.record_change(entity.id(), tick);
+            }
+        }
+        let change_tracker = &*change_tracker;
 
         // Sync physics and other components
         // via iterating through regions (in parallel)
@@ -287,6 +310,10 @@ impl<'a> System<'a> for Sys {
                             // stable physics so we always send updated
                             // for these where we can.
                             true
+                        } else if !change_tracker.changed_recently(entity.id(), tick) {
+                            // Entities that stand still: every client already got their final
+                            // physics at least twice, so only send a periodic refresh.
+                            SyncChangeTracker::is_refresh_tick(entity.id(), tick)
                         } else {
                             // Throttle update rates for all other entities based on distance to
                             // client
