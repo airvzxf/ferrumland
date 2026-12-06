@@ -213,7 +213,7 @@ impl Body {
     /// airship is the only Ship in use.
     pub fn get_speed(&self) -> f32 {
         match self {
-            Body::DefaultAirship => 23.0,
+            Body::DefaultAirship => super::airship_speed::boosted_speed(23.0),
             Body::AirBalloon => 8.0,
             Body::SailBoat => 5.0,
             Body::Galleon => 6.0,
