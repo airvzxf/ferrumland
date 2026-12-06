@@ -29,6 +29,10 @@ hud-trade-sell = Sell Price: { $coin_num ->
     [1] one coin
     *[other] { $coin_formatted } coins
 }
+hud-trade-approx_value = Value (approx.): { $coin_num ->
+    [1] one coin
+    *[other] { $coin_formatted } coins
+}
 hud-trade-tooltip_hint_1 = <Shift-Click to Add/Remove from trade.>
 hud-trade-tooltip_hint_2 = <Ctrl-Click to Auto-Balance with this.>
 hud-trade-your_offer = Your offer

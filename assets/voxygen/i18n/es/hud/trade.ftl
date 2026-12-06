@@ -31,6 +31,11 @@ hud-trade-sell =
         [one] una moneda
        *[other] { $coin_formatted } monedas
     }
+hud-trade-approx_value =
+    Valor aprox.: { $coin_num ->
+        [one] una moneda
+       *[other] { $coin_formatted } monedas
+    }
 hud-confirm-trade-for-nothing = ¿Seguro que quieres regalar estos objetos a cambio de nada?
 hud-trade-invite-accepted = { $target } aceptó tu solicitud de comercio.
 hud-trade-invite-declined = { $target } declinó tu solicitud de comercio.

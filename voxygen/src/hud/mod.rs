@@ -19,6 +19,7 @@ mod overhead;
 mod overitem;
 mod pets;
 mod popup;
+pub mod price_reference;
 mod prompt_dialog;
 mod quest;
 mod quest_log;
