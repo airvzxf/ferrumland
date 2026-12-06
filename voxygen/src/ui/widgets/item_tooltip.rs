@@ -3,7 +3,7 @@ use crate::hud::{
     HudInfo, get_quality_col,
     img_ids::Imgs,
     item_imgs::{ItemImgs, animate_by_pulse},
-    util,
+    price_reference, util,
 };
 use client::Client;
 use common::{
@@ -1309,6 +1309,25 @@ impl Widget for ItemTooltip<'_> {
             .down_from(state.ids.prices_sell, V_PAD_STATS)
             .w(text_w)
             .set(state.ids.tooltip_hints, ui);
+        } else if let Some(value) = price_reference::approx_value_desc(item, i18n) {
+            widget::Text::new(&value)
+                .x_align_to(state.ids.item_frame, conrod_core::position::Align::Start)
+                .graphics_for(id)
+                .parent(id)
+                .with_style(self.style.desc)
+                .color(Color::Rgba(1.0, 1.0, 1.0, 1.0))
+                .down_from(
+                    if !desc.is_empty() {
+                        state.ids.desc
+                    } else if stats_count > 0 {
+                        state.ids.stats[state.ids.stats.len() - 1]
+                    } else {
+                        state.ids.item_frame
+                    },
+                    V_PAD,
+                )
+                .w(text_w)
+                .set(state.ids.prices_buy, ui);
         }
     }
 
@@ -1362,6 +1381,14 @@ impl Widget for ItemTooltip<'_> {
             let tt_hint_2 = self.localized_strings.get_msg("hud-trade-tooltip_hint_2");
 
             widget::Text::new(&format!("{}\n{}\n{}\n{}", buy, sell, tt_hint_1, tt_hint_2))
+                .with_style(self.style.desc)
+                .w(text_w)
+                .get_h(ui)
+                .unwrap_or(0.0)
+                + V_PAD * 2.0
+        } else if let Some(value) = price_reference::approx_value_desc(item, self.localized_strings)
+        {
+            widget::Text::new(&value)
                 .with_style(self.style.desc)
                 .w(text_w)
                 .get_h(ui)

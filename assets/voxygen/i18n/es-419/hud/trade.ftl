@@ -26,6 +26,11 @@ hud-trade-sell =
         [one] una moneda
        *[other] { $coin_formatted } monedas
     }
+hud-trade-approx_value =
+    Valor aprox.: { $coin_num ->
+        [one] una moneda
+       *[other] { $coin_formatted } monedas
+    }
 hud-trade-tooltip_hint_1 = <Shift-Click para Añadir/Retirar del comercio.>
 hud-trade-tooltip_hint_2 = <Ctrl-Click para Auto-Balancear el valor del comercio.>
 hud-trade-your_offer = Tu oferta
