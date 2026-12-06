@@ -3736,6 +3736,9 @@
             "common.items.lantern.black_0",
         ): "lantern-black",
         Simple(
+            "common.items.lantern.starter",
+        ): "lantern-starter",
+        Simple(
             "common.items.lantern.blue_0",
         ): "lantern-blue",
         Simple(

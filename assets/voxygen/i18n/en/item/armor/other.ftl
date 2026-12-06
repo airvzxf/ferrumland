@@ -3,6 +3,8 @@ lantern-magic_lantern = Magic Lantern
 
 lantern-black = Black Lantern
     .desc = Quite common due to popular use of budding adventurers!
+lantern-starter = Adventurer's Lantern
+    .desc = Given to every new adventurer; it lights further than a common lantern.
 
 lantern-blue = Cool Blue Lantern
     .desc = This lantern is surprisingly cold when lit.

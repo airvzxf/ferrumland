@@ -379,6 +379,7 @@
     Simple("common.items.weapons.shield.starter_shield"): "voxel.weapon.shield.wood-1",
     // Lanterns
     Simple("common.items.lantern.black_0"): "voxel.lantern.black-0",
+    Simple("common.items.lantern.starter"): "voxel.lantern.black-0",
     Simple("common.items.lantern.green_0"): "voxel.lantern.green-0",
     Simple("common.items.boss_drops.lantern"): "voxel.lantern.magic_lantern",
     Simple("common.items.lantern.blue_0"): "voxel.lantern.blue-0",

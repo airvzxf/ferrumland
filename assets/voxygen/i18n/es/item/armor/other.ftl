@@ -1,5 +1,7 @@
 lantern-black = Linterna negra
     .desc = ¡Una elección popular entre aventureros novatos!
+lantern-starter = Linterna de aventurero
+    .desc = La recibe todo aventurero novato; alumbra más lejos que una linterna común.
 lantern-geode_purp = Geoda morada
     .desc = Emite un brillo calmante que te ayuda a relajarte.
 lantern-red = Linterna roja
