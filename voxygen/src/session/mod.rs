@@ -874,8 +874,10 @@ impl PlayState for SessionState {
                             },
                             GameInput::Respawn => {
                                 self.walking_speed = false;
-                                self.stop_auto_walk();
                                 if state && self.client.borrow_mut().respawn() {
+                                    // Respawn shares its key with Jump: only a
+                                    // real respawn stops auto-walk (nemesis #152).
+                                    self.stop_auto_walk();
                                     global_state.profile.tutorial.event_respawn();
                                     self.scene.screen_fade = -0.5;
                                 }
@@ -976,9 +978,7 @@ impl PlayState for SessionState {
                                 self.walking_speed = false;
                                 let is_trading = self.client.borrow().is_trading();
                                 if state && !is_trading && controlling_char {
-                                    if global_state.settings.gameplay.stop_auto_walk_on_input {
-                                        self.stop_auto_walk();
-                                    }
+                                    // Auto-walk goes on as auto-glide (nemesis #152).
                                     self.client.borrow_mut().toggle_glide();
                                     global_state.profile.tutorial.event_open_glider();
                                 }
