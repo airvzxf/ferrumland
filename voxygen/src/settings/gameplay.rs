@@ -24,6 +24,10 @@ pub struct GameplaySettings {
     pub aim_offset_x: f32,
     pub aim_offset_y: f32,
     pub show_all_recipes: bool,
+    /// Start climbing on walking into a wall in the air. When off, the
+    /// character climbs only while the hold-to-climb key is down (nemesis
+    /// #80).
+    pub auto_climb: bool,
 }
 
 impl Default for GameplaySettings {
@@ -48,6 +52,7 @@ impl Default for GameplaySettings {
             aim_offset_x: 0.6,
             aim_offset_y: 0.0,
             show_all_recipes: false,
+            auto_climb: true,
         }
     }
 }

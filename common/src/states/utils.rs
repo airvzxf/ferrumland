@@ -1034,6 +1034,11 @@ pub fn attempt_sneak(data: &JoinData<'_>, update: &mut StateUpdate) {
 
 /// Checks that player can `Climb` and updates `CharacterState` if so
 pub fn handle_climb(data: &JoinData<'_>, update: &mut StateUpdate) -> bool {
+    // The player let go of the wall or turned automatic climbing off (nemesis
+    // #80).
+    if data.inputs.climb_blocked {
+        return false;
+    }
     let Some(wall_dir) = data.physics.on_wall else {
         return false;
     };
