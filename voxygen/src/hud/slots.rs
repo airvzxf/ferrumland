@@ -1,4 +1,5 @@
 use super::{
+    durability_tint,
     hotbar::{self, Slot as HotbarSlot},
     img_ids,
     item_imgs::ItemImgs,
@@ -45,7 +46,9 @@ impl SlotKey<Inventory, ItemImgs> for InventorySlot {
     type ImageKey = ItemKey;
 
     fn image_key(&self, source: &Inventory) -> Option<(Self::ImageKey, Option<Color>)> {
-        source.get_slot(self.slot).map(|i| (i.into(), None))
+        source
+            .get_slot(self.slot)
+            .map(|i| (i.into(), durability_tint::item_tint(i)))
     }
 
     fn amount(&self, source: &Inventory) -> Option<u32> {
@@ -65,7 +68,7 @@ impl SlotKey<Inventory, ItemImgs> for EquipSlot {
 
     fn image_key(&self, source: &Inventory) -> Option<(Self::ImageKey, Option<Color>)> {
         let item = source.equipped(*self);
-        item.map(|i| (i.into(), None))
+        item.map(|i| (i.into(), durability_tint::item_tint(i)))
     }
 
     fn amount(&self, _: &Inventory) -> Option<u32> { None }
@@ -161,7 +164,10 @@ impl<'a> SlotKey<HotbarSource<'a>, HotbarImageSource<'a>> for HotbarSlot {
             hotbar::SlotContents::Inventory(item_hash, item_key) => {
                 let item = inventory.get_by_hash(item_hash);
                 match item {
-                    Some(item) => Some((HotbarImage::Item(item.into()), None)),
+                    Some(item) => Some((
+                        HotbarImage::Item(item.into()),
+                        durability_tint::item_tint(item),
+                    )),
                     None => Some((HotbarImage::Item(item_key), Some(GREYED_OUT))),
                 }
             },

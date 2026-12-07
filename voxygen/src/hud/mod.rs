@@ -7,6 +7,8 @@ mod change_notification;
 mod chat;
 mod crafting;
 mod diary;
+mod durability_row;
+mod durability_tint;
 mod esc_menu;
 mod glider_hint;
 mod group;
@@ -328,6 +330,7 @@ widget_ids! {
         quest,
         diary,
         skillbar,
+        durability_row,
         buttons,
         buffs,
         esc_menu,
@@ -3359,6 +3362,8 @@ impl Hud {
                 buffs.get(entity),
             )
             .set(self.ids.skillbar, ui_widgets);
+            durability_row::DurabilityRow::new(inventory, &self.item_imgs)
+                .set(self.ids.durability_row, ui_widgets);
 
             for event in skillbar_events {
                 match event {
