@@ -510,6 +510,11 @@ fn handle_exp_gain(
     add_tool_from_slot(EquipSlot::ActiveOffhand);
     add_tool_from_slot(EquipSlot::InactiveMainhand);
     add_tool_from_slot(EquipSlot::InactiveOffhand);
+    // Complete skill trees get no experience; the rest share the reward.
+    super::skill_cap::retain_open_trees(skill_set, &mut xp_pools);
+    if xp_pools.is_empty() {
+        return;
+    }
     let num_pools = xp_pools.len() as f32;
     for pool in xp_pools.iter() {
         if let Some(level_outcome) =
