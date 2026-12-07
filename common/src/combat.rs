@@ -1111,6 +1111,10 @@ pub fn permit_pvp(
     let attacker_owner = owner_if_pet(attacker);
     let target_owner = owner_if_pet(target);
 
+    if crate::npc_shield::protects(players.contains(attacker_owner), alignments.get(target)) {
+        return false;
+    }
+
     // If both players are in the same ForcePvP aura, allow them to harm eachother
     if let (Some(attacker_auras), Some(target_auras)) = (
         entered_auras.get(attacker_owner),
