@@ -893,7 +893,9 @@ impl AgentData<'_> {
             &read_data.time,
         ) {
             self.unstuck_if(stuck, controller);
-            self.traverse(controller, bearing, speed.min(MAX_FLEE_SPEED));
+            let wounded =
+                crate::wounded_flee::speed_factor(self.damage, agent.psyche.flee_health, self.body);
+            self.traverse(controller, bearing, speed.min(MAX_FLEE_SPEED) * wounded);
         }
     }
 
