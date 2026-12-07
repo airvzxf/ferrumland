@@ -1,5 +1,9 @@
 use super::*;
-use common::terrain::SpriteKind;
+use common::{
+    combat::{DamageContributor, DamageSource},
+    terrain::SpriteKind,
+    uid::Uid,
+};
 use std::num::NonZeroU64;
 use vek::Rgb;
 
@@ -122,34 +126,79 @@ fn standing_on_the_surface_is_detected() {
     assert!(standing_pos(spot).distance(pos) < ON_SURFACE_DIST);
 }
 
-const ME: Uid = Uid(NonZeroU64::MIN);
-const FOE: Uid = Uid(NonZeroU64::new(2).unwrap());
+const FOE: Uid = Uid(NonZeroU64::MIN);
 const NOW: Time = Time(1000.0);
 const HERE: Vec3<f32> = Vec3::new(0.0, 0.0, 0.0);
 
 #[test]
-fn recent_damage_from_others_is_combat() {
-    assert!(in_combat(ME, HERE, NOW, [(FOE, Time(990.0))], []));
+fn recent_damage_is_combat() {
+    assert!(in_combat(HERE, NOW, [Time(990.0)], []));
 }
 
 #[test]
 fn old_damage_is_not_combat() {
-    assert!(!in_combat(ME, HERE, NOW, [(FOE, Time(980.0))], []));
-}
-
-#[test]
-fn own_damage_is_not_combat() {
-    assert!(!in_combat(ME, HERE, NOW, [(ME, Time(999.0))], []));
+    assert!(!in_combat(HERE, NOW, [Time(980.0)], []));
 }
 
 #[test]
 fn close_chaser_is_combat() {
-    assert!(in_combat(ME, HERE, NOW, [], [Vec3::new(40.0, 0.0, 0.0)]));
+    assert!(in_combat(HERE, NOW, [], [Vec3::new(40.0, 0.0, 0.0)]));
 }
 
 #[test]
 fn far_chaser_is_not_combat() {
-    assert!(!in_combat(ME, HERE, NOW, [], [Vec3::new(60.0, 0.0, 0.0)]));
+    assert!(!in_combat(HERE, NOW, [], [Vec3::new(60.0, 0.0, 0.0)]));
+}
+
+fn hurt(health: &mut comp::Health, by: Option<Uid>, cause: DamageSource, time: f64) {
+    health.change_by(comp::HealthChange {
+        amount: -10.0,
+        by: by.map(DamageContributor::Solo),
+        cause: Some(cause),
+        time: Time(time),
+        precise: false,
+        instance: 0,
+    });
+}
+
+fn fresh_health() -> comp::Health {
+    comp::Health::new(comp::Body::Humanoid(comp::humanoid::Body::random()))
+}
+
+#[test]
+fn fall_damage_is_combat() {
+    let mut health = fresh_health();
+    hurt(&mut health, None, DamageSource::Falling, 995.0);
+    assert!(in_combat(HERE, NOW, damage_times(&health), []));
+}
+
+#[test]
+fn damage_from_a_creature_is_remembered() {
+    let mut health = fresh_health();
+    hurt(&mut health, Some(FOE), DamageSource::Other, 995.0);
+    health.change_by(comp::HealthChange {
+        amount: 5.0,
+        by: None,
+        cause: None,
+        time: Time(996.0),
+        precise: false,
+        instance: 1,
+    });
+    assert!(in_combat(HERE, NOW, damage_times(&health), []));
+}
+
+#[test]
+fn healing_is_not_combat() {
+    let mut health = fresh_health();
+    health.change_by(comp::HealthChange {
+        amount: 5.0,
+        by: None,
+        cause: None,
+        time: Time(999.0),
+        precise: false,
+        instance: 0,
+    });
+    assert!(!in_combat(HERE, NOW, damage_times(&health), []));
 }
 
 const HERO: CharacterId = CharacterId(7);

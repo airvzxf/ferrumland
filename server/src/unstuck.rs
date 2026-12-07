@@ -16,7 +16,6 @@ use common::{
     comp::{self, ChatType, Content},
     resources::Time,
     terrain::{Block, BlockKind, TerrainGrid},
-    uid::Uid,
     vol::ReadVol,
 };
 use common_net::msg::ServerGeneral;
@@ -29,7 +28,7 @@ use vek::{Vec2, Vec3};
 
 /// Seconds between two uses of the command by the same character.
 pub const COOLDOWN_SECS: f64 = 15.0 * 60.0;
-/// Damage from another entity within this many seconds means combat.
+/// Any damage taken within this many seconds means combat.
 pub const COMBAT_DAMAGE_SECS: f64 = 15.0;
 /// A hostile creature targeting the player within this many blocks means
 /// combat.
@@ -100,21 +99,29 @@ pub fn nearest_surface(world: &impl Columns, from: Vec3<f32>) -> Option<Vec3<i32
 /// Where a character stands on the block spot `spot`: its horizontal center.
 pub fn standing_pos(spot: Vec3<i32>) -> Vec3<f32> { spot.as_::<f32>() + Vec3::new(0.5, 0.5, 0.0) }
 
-/// Returns true when the character at `pos` is in combat: another entity
-/// damaged it within [`COMBAT_DAMAGE_SECS`], or a hostile creature that
-/// targets it is within [`CHASE_RANGE`]. Damage with no entity behind it
-/// (falls, drowning, lava) does not count, so a trap that hurts does not
-/// lock the command.
+/// When the character last took damage: from each entity that hurt it, and
+/// from the last health change when it was damage with no entity behind it
+/// (falls, drowning, lava).
+pub fn damage_times(health: &comp::Health) -> Vec<Time> {
+    let last = &health.last_change;
+    health
+        .recent_damagers()
+        .map(|(_, time)| time)
+        .chain((last.amount < 0.0).then_some(last.time))
+        .collect()
+}
+
+/// Returns true when the character at `pos` is in combat: it took any damage
+/// within [`COMBAT_DAMAGE_SECS`] (see [`damage_times`]), or a hostile
+/// creature that targets it is within [`CHASE_RANGE`].
 pub fn in_combat(
-    me: Uid,
     pos: Vec3<f32>,
     now: Time,
-    damagers: impl IntoIterator<Item = (Uid, Time)>,
+    hits: impl IntoIterator<Item = Time>,
     chasers: impl IntoIterator<Item = Vec3<f32>>,
 ) -> bool {
-    damagers
-        .into_iter()
-        .any(|(uid, time)| uid != me && now.0 - time.0 < COMBAT_DAMAGE_SECS)
+    hits.into_iter()
+        .any(|time| now.0 - time.0 < COMBAT_DAMAGE_SECS)
         || chasers
             .into_iter()
             .any(|chaser| chaser.distance(pos) <= CHASE_RANGE)
@@ -175,12 +182,8 @@ pub fn handle_unstuck(
         .get(target)
         .map(|pos| pos.0)
         .ok_or_else(|| Content::localized("command-unstuck-no_character"))?;
-    let me = ecs.read_storage::<Uid>().get(target).copied();
     let healths = ecs.read_storage::<comp::Health>();
-    let damagers = healths
-        .get(target)
-        .map(|health| health.recent_damagers().collect::<Vec<_>>())
-        .unwrap_or_default();
+    let hits = healths.get(target).map(damage_times).unwrap_or_default();
     let chasers = (
         &ecs.read_storage::<comp::Agent>(),
         &ecs.read_storage::<comp::Pos>(),
@@ -196,7 +199,7 @@ pub fn handle_unstuck(
         .map(|(_, pos, _)| pos.0)
         .collect::<Vec<_>>();
     drop(healths);
-    if me.is_some_and(|me| in_combat(me, pos, now, damagers, chasers)) {
+    if in_combat(pos, now, hits, chasers) {
         return Err(Content::localized("command-unstuck-in_combat"));
     }
 
