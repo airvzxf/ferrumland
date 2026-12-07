@@ -2,9 +2,9 @@ use super::img_ids;
 use common::{
     comp::{
         BuffData, BuffKind,
-        inventory::trade_pricing::TradePricing,
+        inventory::{durability_tier::max_durability, trade_pricing::TradePricing},
         item::{
-            Effects, Item, ItemDesc, ItemI18n, ItemKind, MaterialKind, MaterialStatManifest,
+            Effects, ItemDesc, ItemI18n, ItemKind, MaterialKind, MaterialStatManifest,
             armor::{Armor, ArmorKind, Protection},
             tool::{Hands, Tool, ToolKind},
         },
@@ -512,7 +512,7 @@ pub fn item_durability(item: &dyn ItemDesc) -> Option<u32> {
     let durability = item
         .durability_lost()
         .or_else(|| item.has_durability().then_some(0));
-    durability.map(|d| Item::MAX_DURABILITY - d)
+    durability.map(|d| max_durability(item).saturating_sub(d))
 }
 
 pub fn ability_image(imgs: &img_ids::Imgs, ability_id: &str) -> image::Id {

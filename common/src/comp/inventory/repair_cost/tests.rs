@@ -30,30 +30,31 @@ fn inventory_with(coins: u32, items: Vec<Item>) -> Inventory {
 #[test]
 fn broken_main_part_costs_twice_the_tier_price() {
     for (t, price) in FULL_REPAIR_COST.iter().enumerate() {
-        assert_eq!(
-            cost(t, Part::Main, Item::MAX_DURABILITY),
-            price * BROKEN_SURCHARGE
-        );
+        let max = durability_tier::max_for_tier(t);
+        assert_eq!(cost(t, Part::Main, max), price * BROKEN_SURCHARGE);
+        assert!(cost(t, Part::Main, max - 1) <= *price);
     }
 }
 
 #[test]
 fn surcharge_only_applies_when_broken() {
-    assert_eq!(cost(2, Part::Main, Item::MAX_DURABILITY - 1), 138); // 150 * 11 / 12
-    assert_eq!(cost(2, Part::Main, Item::MAX_DURABILITY), 300);
-    assert_eq!(cost(2, Part::Main, Item::MAX_DURABILITY + 5), 300);
+    assert_eq!(cost(0, Part::Main, 11), 19); // 20 * 11 / 12 = 18.3 -> 19
+    assert_eq!(cost(2, Part::Main, 17), 142); // 150 * 17 / 18 = 141.7 -> 142
+    assert_eq!(cost(2, Part::Main, 18), 300);
+    assert_eq!(cost(2, Part::Main, 18 + 5), 300);
 }
 
 #[test]
 fn minor_parts_cost_half() {
-    assert_eq!(cost(2, Part::Minor, Item::MAX_DURABILITY), 150);
-    assert_eq!(cost(5, Part::Minor, Item::MAX_DURABILITY), 1200);
-    assert_eq!(cost(2, Part::Minor, 6), 38); // 150 * 6 / 24 = 37.5 -> 38
+    assert_eq!(cost(2, Part::Minor, 18), 150);
+    assert_eq!(cost(5, Part::Minor, 27), 1200);
+    assert_eq!(cost(2, Part::Minor, 6), 25); // 150 * 6 / 36
 }
 
 #[test]
 fn price_follows_lost_durability_rounded_up() {
-    assert_eq!(cost(2, Part::Main, 6), 75);
+    assert_eq!(cost(2, Part::Main, 6), 50); // 150 * 6 / 18
+    assert_eq!(cost(0, Part::Main, 6), 10); // 20 * 6 / 12
     assert_eq!(cost(0, Part::Minor, 1), 1); // 20 / 24 = 0.83 -> 1
     assert_eq!(cost(3, Part::Main, 0), 0);
 }
@@ -69,9 +70,10 @@ fn metal_decides_the_tier_otherwise_quality() {
 
 #[test]
 fn real_items_have_the_expected_price() {
-    assert_eq!(item_cost(&damaged(STEEL_CHEST, 12)), 300);
-    assert_eq!(item_cost(&damaged(STEEL_CHEST, 11)), 138);
-    assert_eq!(item_cost(&damaged(STEEL_SHOULDER, 12)), 150);
+    assert_eq!(item_cost(&damaged(STEEL_CHEST, 18)), 300);
+    assert_eq!(item_cost(&damaged(STEEL_CHEST, 17)), 142);
+    assert_eq!(item_cost(&damaged(STEEL_CHEST, 12)), 100); // 150 * 12 / 18
+    assert_eq!(item_cost(&damaged(STEEL_SHOULDER, 18)), 150);
     assert_eq!(item_cost(&damaged(LINEN_CHEST, 12)), 40);
     assert_eq!(item_cost(&damaged(STEEL_CHEST, 0)), 0);
     assert_eq!(item_cost(&Item::new_from_asset_expect(COIN_ITEM)), 0);
@@ -80,8 +82,8 @@ fn real_items_have_the_expected_price() {
 #[test]
 fn totals_add_every_damaged_item() {
     let inv = inventory_with(0, vec![
-        damaged(STEEL_CHEST, 12),
-        damaged(STEEL_SHOULDER, 12),
+        damaged(STEEL_CHEST, 18),
+        damaged(STEEL_SHOULDER, 18),
         damaged(LINEN_CHEST, 0),
     ]);
     assert_eq!(all_cost(&inv), 450);
@@ -92,7 +94,7 @@ fn totals_add_every_damaged_item() {
 fn repair_charges_the_price() {
     let ability_map = &AbilityMap::load().read();
     let msm = &MaterialStatManifest::load().read();
-    let chest = damaged(STEEL_CHEST, 12);
+    let chest = damaged(STEEL_CHEST, 18);
     let mut inv = inventory_with(350, vec![chest.clone()]);
     let slot = Slot::Inventory(inv.get_slot_of_item(&chest).unwrap());
 
@@ -106,7 +108,7 @@ fn repair_charges_the_price() {
 fn no_repair_without_enough_coins() {
     let ability_map = &AbilityMap::load().read();
     let msm = &MaterialStatManifest::load().read();
-    let chest = damaged(STEEL_CHEST, 12);
+    let chest = damaged(STEEL_CHEST, 18);
     let mut inv = inventory_with(299, vec![chest.clone()]);
     let slot = Slot::Inventory(inv.get_slot_of_item(&chest).unwrap());
 

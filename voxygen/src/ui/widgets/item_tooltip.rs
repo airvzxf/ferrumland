@@ -9,6 +9,7 @@ use client::Client;
 use common::{
     comp::{
         Energy, Inventory,
+        inventory::durability_tier::max_durability,
         item::{
             Item, ItemDesc, ItemI18n, ItemKind, ItemTag, MaterialStatManifest, Quality,
             armor::Protection, item_key::ItemKey, modular::ModularComponent,
@@ -699,13 +700,14 @@ impl Widget for ItemTooltip<'_> {
                 );
 
                 if item.has_durability() {
-                    let durability = Item::MAX_DURABILITY - item.durability_lost().unwrap_or(0);
+                    let max = max_durability(item);
+                    let durability = max.saturating_sub(item.durability_lost().unwrap_or(0));
                     stat_text(
                         format!(
                             "{} : {}/{}",
                             i18n.get_msg("common-stats-durability"),
                             durability,
-                            Item::MAX_DURABILITY
+                            max
                         ),
                         6,
                     )
@@ -733,9 +735,9 @@ impl Widget for ItemTooltip<'_> {
                     );
 
                     let tool_durability =
-                        util::item_durability(item).unwrap_or(Item::MAX_DURABILITY);
-                    let equipped_durability =
-                        util::item_durability(equipped_item).unwrap_or(Item::MAX_DURABILITY);
+                        util::item_durability(item).unwrap_or(max_durability(item));
+                    let equipped_durability = util::item_durability(equipped_item)
+                        .unwrap_or(max_durability(equipped_item));
                     let durability_diff = util::comparison(tool_durability, equipped_durability);
 
                     let mut diff_text = |text: String, color, id_index| {
@@ -919,7 +921,7 @@ impl Widget for ItemTooltip<'_> {
                             "{} : {}/{}",
                             i18n.get_msg("common-stats-durability"),
                             durability,
-                            Item::MAX_DURABILITY
+                            max_durability(item)
                         ),
                         index,
                     );
@@ -1021,8 +1023,8 @@ impl Widget for ItemTooltip<'_> {
                     index += armor_stats.stealth.is_some() as usize;
 
                     if armor_durability != equipped_durability && item.has_durability() {
-                        let diff = armor_durability.unwrap_or(Item::MAX_DURABILITY) as i32
-                            - equipped_durability.unwrap_or(Item::MAX_DURABILITY) as i32;
+                        let diff = armor_durability.unwrap_or(max_durability(item)) as i32
+                            - equipped_durability.unwrap_or(max_durability(equipped_item)) as i32;
                         let text = format!("{} {}", durability_diff.0, diff);
                         diff_text(text, durability_diff.1, index);
                     }
