@@ -1,4 +1,5 @@
 #![expect(non_local_definitions)] // because of WidgetCommon derive
+mod ability_stats;
 mod animation;
 mod bag;
 mod buff_time;

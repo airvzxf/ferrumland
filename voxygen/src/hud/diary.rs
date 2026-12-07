@@ -1,6 +1,6 @@
 use super::{
     BLACK, CRITICAL_HP_COLOR, HP_COLOR, Position, PositionSpecifier, Show, TEXT_COLOR,
-    UI_HIGHLIGHT_0, UI_MAIN, XP_COLOR,
+    UI_HIGHLIGHT_0, UI_MAIN, XP_COLOR, ability_stats,
     img_ids::{Imgs, ImgsRot},
     item_imgs::{ItemImgs, animate_by_pulse},
 };
@@ -899,24 +899,35 @@ impl Widget for Diary<'_> {
                 };
 
                 for i in 0..BASE_ABILITY_LIMIT {
-                    let ability_id = self
-                        .active_abilities
-                        .get_ability(
-                            AbilityInput::Auxiliary(i),
-                            Some(self.inventory),
-                            Some(self.skill_set),
-                            self.stats,
-                        )
-                        .ability_id(
-                            Some(self.char_state),
-                            Some(self.inventory),
-                            Some(self.skill_set),
+                    let slot_ability = self.active_abilities.get_ability(
+                        AbilityInput::Auxiliary(i),
+                        Some(self.inventory),
+                        Some(self.skill_set),
+                        self.stats,
+                    );
+                    let ability_id = slot_ability.ability_id(
+                        Some(self.char_state),
+                        Some(self.inventory),
+                        Some(self.skill_set),
+                        self.stance,
+                        self.combo,
+                        self.buffs,
+                    );
+                    let (ability_title, ability_desc) = if let Some(ability_id) = ability_id {
+                        // Fork (#86): the real numbers under the description.
+                        let character_ability = ability_stats::auxiliary_ability(
+                            slot_ability,
+                            self.inventory,
+                            self.skill_set,
                             self.stance,
                             self.combo,
                             self.buffs,
                         );
-                    let (ability_title, ability_desc) = if let Some(ability_id) = ability_id {
-                        util::ability_description(ability_id, self.localized_strings)
+                        ability_stats::ability_description_with_stats(
+                            ability_id,
+                            character_ability.as_ref(),
+                            self.localized_strings,
+                        )
                     } else {
                         (
                             Cow::Borrowed("Drag an ability here to use it."),
@@ -1125,8 +1136,21 @@ impl Widget for Diary<'_> {
                     .take(ABILITIES_PER_PAGE)
                     .enumerate()
                 {
+                    // Fork (#86): the real numbers under the description.
+                    let character_ability = ability_stats::auxiliary_ability(
+                        Ability::from(*ability),
+                        self.inventory,
+                        self.skill_set,
+                        self.stance,
+                        self.combo,
+                        self.buffs,
+                    );
                     let (ability_title, ability_desc) =
-                        util::ability_description(ability_id.unwrap_or(""), self.localized_strings);
+                        ability_stats::ability_description_with_stats(
+                            ability_id.unwrap_or(""),
+                            character_ability.as_ref(),
+                            self.localized_strings,
+                        );
 
                     let (align_state, image_offsets) = if id_index < 6 {
                         (state.ids.sb_page_left_align, 120.0 * id_index as f64)

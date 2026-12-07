@@ -1,7 +1,7 @@
 use super::{
     BLACK, BarNumbers, CRITICAL_HP_COLOR, HP_COLOR, HudInfo, LOW_HP_COLOR, POISE_COLOR,
     POISEBAR_TICK_COLOR, QUALITY_EPIC, QUALITY_LEGENDARY, STAMINA_COLOR, ShortcutNumbers,
-    TEXT_COLOR, TEXT_VELORITE, UI_HIGHLIGHT_0, XP_COLOR, hotbar,
+    TEXT_COLOR, TEXT_VELORITE, UI_HIGHLIGHT_0, XP_COLOR, ability_stats, hotbar,
     img_ids::{Imgs, ImgsRot},
     item_imgs::ItemImgs,
     slots, util,
@@ -1115,17 +1115,30 @@ impl<'a> Skillbar<'a> {
                         a.auxiliary_set(Some(inventory), Some(skill_set))
                             .get(i)
                             .and_then(|a| {
-                                Ability::from(*a).ability_id(
-                                    self.char_state,
-                                    Some(inventory),
-                                    Some(skill_set),
-                                    stance,
-                                    combo,
-                                    buffs,
-                                )
+                                let ability = Ability::from(*a);
+                                ability
+                                    .ability_id(
+                                        self.char_state,
+                                        Some(inventory),
+                                        Some(skill_set),
+                                        stance,
+                                        combo,
+                                        buffs,
+                                    )
+                                    .map(|id| (id, ability))
                             })
                     })
-                    .map(|id| util::ability_description(id, self.localized_strings)),
+                    .map(|(id, ability)| {
+                        // Fork (#86): the real numbers under the description.
+                        let character_ability = ability_stats::auxiliary_ability(
+                            ability, inventory, skill_set, stance, combo, buffs,
+                        );
+                        ability_stats::ability_description_with_stats(
+                            id,
+                            character_ability.as_ref(),
+                            self.localized_strings,
+                        )
+                    }),
             })
         };
 
@@ -1273,8 +1286,27 @@ impl<'a> Skillbar<'a> {
             )
         });
 
+        // Fork (#86): the real numbers under the description.
+        let primary_character_ability = self.active_abilities.and_then(|a| {
+            a.activate_ability(
+                AbilityInput::Primary,
+                Some(self.inventory),
+                self.skillset,
+                Some(self.body),
+                self.char_state,
+                self.stance,
+                self.combo,
+                self.stats,
+                self.buffs,
+            )
+            .map(|(ability, _, _)| ability)
+        });
         let (primary_ability_title, primary_ability_desc) =
-            util::ability_description(primary_ability_id.unwrap_or(""), self.localized_strings);
+            ability_stats::ability_description_with_stats(
+                primary_ability_id.unwrap_or(""),
+                primary_character_ability.as_ref(),
+                self.localized_strings,
+            );
 
         Button::image(
             primary_ability_id.map_or(self.imgs.nothing, |id| util::ability_image(self.imgs, id)),
@@ -1306,8 +1338,27 @@ impl<'a> Skillbar<'a> {
             )
         });
 
+        // Fork (#86): the real numbers under the description.
+        let secondary_character_ability = self.active_abilities.and_then(|a| {
+            a.activate_ability(
+                AbilityInput::Secondary,
+                Some(self.inventory),
+                self.skillset,
+                Some(self.body),
+                self.char_state,
+                self.stance,
+                self.combo,
+                self.stats,
+                self.buffs,
+            )
+            .map(|(ability, _, _)| ability)
+        });
         let (secondary_ability_title, secondary_ability_desc) =
-            util::ability_description(secondary_ability_id.unwrap_or(""), self.localized_strings);
+            ability_stats::ability_description_with_stats(
+                secondary_ability_id.unwrap_or(""),
+                secondary_character_ability.as_ref(),
+                self.localized_strings,
+            );
 
         Button::image(
             secondary_ability_id.map_or(self.imgs.nothing, |id| util::ability_image(self.imgs, id)),
