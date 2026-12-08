@@ -1,4 +1,5 @@
 pub mod cave;
+pub mod moonbell;
 pub mod rock;
 pub mod scatter;
 pub mod shrub;
