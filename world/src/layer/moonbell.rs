@@ -1,8 +1,9 @@
 //! How often Moonbell grows on the surface.
 //!
-//! Moonbell is a high tier plant: where it grows best it is only about twice
-//! as dense as Frostwood logs where they grow best, so it cannot be gathered
-//! everywhere and sold with no effort. Count both in a world with the
+//! Moonbell is a high tier plant, so it cannot grow everywhere and be sold
+//! with no effort: in the whole world there are as many Moonbells as Frostwood
+//! logs, or a few more. It only grows on grass inside its patches, so where it
+//! does grow it is much denser than Frostwood. Count both in a world with the
 //! `count_sprites` example after any change.
 
 use crate::{CONFIG, util::close};
@@ -10,7 +11,7 @@ use crate::{CONFIG, util::close};
 /// The highest chance that a grass column grows a Moonbell: in a cold, humid
 /// forest, inside one of its patches. Caves and caverns grow their own
 /// Moonbell and do not use it.
-pub const MOONBELL_DENSITY: f32 = 1.2e-4;
+pub const MOONBELL_DENSITY: f32 = 1.15e-3;
 
 /// The chance that a grass column with this temperature and humidity grows a
 /// Moonbell, inside one of its patches (outside them it never grows).

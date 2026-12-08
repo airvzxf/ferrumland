@@ -19,13 +19,17 @@ fn the_ideal_climate_reaches_the_highest_density() {
 #[test]
 fn moonbell_is_much_rarer_than_before() {
     assert!(ideal_density() > 0.0);
-    assert!(ideal_density() <= OLD_MOONBELL_DENSITY / 10.0);
+    assert!(ideal_density() <= OLD_MOONBELL_DENSITY / 2.0);
 }
 
+/// Only grass inside Moonbell's patches can grow it, so its highest density
+/// must be well above Frostwood's for the world to hold as many of each. The
+/// band comes from `count_sprites 4` (65 536 chunks of the default world);
+/// count again if this test fails.
 #[test]
-fn at_their_best_moonbell_is_a_little_denser_than_frostwood() {
+fn at_their_best_moonbell_is_denser_than_frostwood_to_match_its_world_count() {
     let ratio = ideal_density() / frostwood_density();
-    assert!((1.0..=3.0).contains(&ratio), "ratio {ratio}");
+    assert!((12.0..=20.0).contains(&ratio), "ratio {ratio}");
 }
 
 #[test]
