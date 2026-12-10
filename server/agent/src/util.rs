@@ -193,6 +193,9 @@ pub(crate) fn get_attacker(entity: EcsEntity, read_data: &ReadData) -> Option<Ec
         .filter(|health| health.last_change.amount < 0.0)
         .and_then(|health| health.last_change.damage_by())
         .and_then(|damage_contributor| get_entity_by_id(damage_contributor.uid(), read_data))
+        // Hurting yourself, for example with your own bomb, attacks nobody: those
+        // who defend you must not turn on you (nemesis #104)
+        .filter(|attacker| *attacker != entity)
 }
 
 impl AgentData<'_> {
