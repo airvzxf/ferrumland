@@ -34,6 +34,7 @@ pub struct ReadData<'a> {
     positions: ReadStorage<'a, Pos>,
     char_states: ReadStorage<'a, CharacterState>,
     alignments: ReadStorage<'a, Alignment>,
+    agents: ReadStorage<'a, common::comp::Agent>,
     healths: ReadStorage<'a, Health>,
     groups: ReadStorage<'a, Group>,
     uids: ReadStorage<'a, Uid>,
@@ -241,6 +242,7 @@ fn activate_aura(
                 combat::permit_pvp(
                     &read_data.alignments,
                     &read_data.players,
+                    &read_data.agents,
                     &read_data.entered_auras,
                     &read_data.id_maps,
                     owner,
