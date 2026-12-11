@@ -1136,21 +1136,28 @@ impl Widget for Diary<'_> {
                     .take(ABILITIES_PER_PAGE)
                     .enumerate()
                 {
-                    // Fork (#86): the real numbers under the description.
-                    let character_ability = ability_stats::auxiliary_ability(
-                        Ability::from(*ability),
-                        self.inventory,
-                        self.skill_set,
-                        self.stance,
-                        self.combo,
-                        self.buffs,
-                    );
                     let (ability_title, ability_desc) =
-                        ability_stats::ability_description_with_stats(
-                            ability_id.unwrap_or(""),
-                            character_ability.as_ref(),
-                            self.localized_strings,
-                        );
+                        util::ability_description(ability_id.unwrap_or(""), self.localized_strings);
+                    // Fork (#86): the entry has a fixed height, so the real
+                    // numbers go in a tooltip of the ability icon (the title
+                    // and the description are graphics of it). The tooltip
+                    // holds only the title and the numbers: the description
+                    // is already beside the icon. No numbers, no tooltip.
+                    let numbers_tooltip = |aux: AuxiliaryAbility| {
+                        ability_stats::auxiliary_ability(
+                            Ability::from(aux),
+                            self.inventory,
+                            self.skill_set,
+                            self.stance,
+                            self.combo,
+                            self.buffs,
+                        )
+                        .map(|ability| ability_stats::ability_numbers(&ability))
+                        .filter(|numbers| !numbers.is_empty())
+                        .map(|numbers| {
+                            ability_stats::numbers_text(&numbers, self.localized_strings)
+                        })
+                    };
 
                     let (align_state, image_offsets) = if id_index < 6 {
                         (state.ids.sb_page_left_align, 120.0 * id_index as f64)
@@ -1169,19 +1176,43 @@ impl Widget for Diary<'_> {
                     .set(state.ids.ability_frames[id_index], ui);
 
                     let slot = AbilitySlot::Ability(*ability);
-                    slot_maker
+                    let ability_slot = slot_maker
                         .fabricate(slot, [100.0; 2], false, false)
-                        .top_left_with_margins_on(align_state, 20.0 + image_offsets, 20.0)
-                        .set(state.ids.abilities[id_index], ui);
+                        .top_left_with_margins_on(align_state, 20.0 + image_offsets, 20.0);
+                    if let Some(numbers) = numbers_tooltip(*ability) {
+                        ability_slot
+                            .with_tooltip(
+                                self.tooltip_manager,
+                                &ability_title,
+                                &numbers,
+                                &diary_tooltip,
+                                TEXT_COLOR,
+                            )
+                            .set(state.ids.abilities[id_index], ui);
+                    } else {
+                        ability_slot.set(state.ids.abilities[id_index], ui);
+                    }
 
                     if same_weap_kinds && let AuxiliaryAbility::MainWeapon(slot) = ability {
                         let ability = AuxiliaryAbility::OffWeapon(*slot);
 
                         let slot = AbilitySlot::Ability(ability);
-                        slot_maker
+                        let ability_slot = slot_maker
                             .fabricate(slot, [100.0; 2], false, false)
-                            .top_right_with_margins_on(align_state, 20.0 + image_offsets, 20.0)
-                            .set(state.ids.abilities_dual[id_index], ui);
+                            .top_right_with_margins_on(align_state, 20.0 + image_offsets, 20.0);
+                        if let Some(numbers) = numbers_tooltip(ability) {
+                            ability_slot
+                                .with_tooltip(
+                                    self.tooltip_manager,
+                                    &ability_title,
+                                    &numbers,
+                                    &diary_tooltip,
+                                    TEXT_COLOR,
+                                )
+                                .set(state.ids.abilities_dual[id_index], ui);
+                        } else {
+                            ability_slot.set(state.ids.abilities_dual[id_index], ui);
+                        }
                     }
                     // The page width...
                     let text_width = 299.0 * 2.0
