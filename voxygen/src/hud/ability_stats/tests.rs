@@ -116,7 +116,7 @@ fn format_range_keeps_one_decimal_at_most() {
             min: 12.0,
             max: 18.25
         }),
-        "12–18.3"
+        "12-18.3"
     );
     // A span that rounds to one value is shown once.
     assert_eq!(

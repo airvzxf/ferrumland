@@ -5,7 +5,7 @@
 //! weapon stats (power, speed, effect power, energy efficiency) and by the
 //! skill tree. Damage and poise are the base values, before the target's
 //! armour, precision or buffs. Charged, scaled and combo abilities show a
-//! "min–max" span.
+//! "min-max" span.
 
 use common::{
     comp::{
@@ -554,7 +554,7 @@ pub fn ability_numbers(ability: &CharacterAbility) -> AbilityNumbers {
     }
 }
 
-/// `12`, `12.5`, or `12–18` for a span; one decimal at most.
+/// `12`, `12.5`, or `12-18` for a span; one decimal at most.
 pub fn format_range(range: StatRange) -> String {
     fn num(v: f32) -> String {
         let tenths = (v * 10.0).round() / 10.0;
@@ -568,7 +568,8 @@ pub fn format_range(range: StatRange) -> String {
     if min == max {
         min
     } else {
-        format!("{min}–{max}")
+        // ASCII hyphen: the pixel font of the tooltips has no en dash.
+        format!("{min}-{max}")
     }
 }
 
