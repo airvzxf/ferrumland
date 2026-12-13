@@ -46,9 +46,13 @@ impl SlotKey<Inventory, ItemImgs> for InventorySlot {
     type ImageKey = ItemKey;
 
     fn image_key(&self, source: &Inventory) -> Option<(Self::ImageKey, Option<Color>)> {
+        source.get_slot(self.slot).map(|i| (i.into(), None))
+    }
+
+    fn wear(&self, source: &Inventory) -> Option<slot::Wear> {
         source
             .get_slot(self.slot)
-            .map(|i| (i.into(), durability_tint::item_tint(i)))
+            .and_then(|i| durability_tint::item_wear(i))
     }
 
     fn amount(&self, source: &Inventory) -> Option<u32> {
@@ -68,7 +72,13 @@ impl SlotKey<Inventory, ItemImgs> for EquipSlot {
 
     fn image_key(&self, source: &Inventory) -> Option<(Self::ImageKey, Option<Color>)> {
         let item = source.equipped(*self);
-        item.map(|i| (i.into(), durability_tint::item_tint(i)))
+        item.map(|i| (i.into(), None))
+    }
+
+    fn wear(&self, source: &Inventory) -> Option<slot::Wear> {
+        source
+            .equipped(*self)
+            .and_then(|i| durability_tint::item_wear(i))
     }
 
     fn amount(&self, _: &Inventory) -> Option<u32> { None }
@@ -112,6 +122,17 @@ impl SlotKey<Inventory, ItemImgs> for TradeSlot {
                 .amount(source)
             })
             .map(|x| x.min(self.quantity))
+    }
+
+    fn wear(&self, source: &Inventory) -> Option<slot::Wear> {
+        self.invslot.and_then(|inv_id| {
+            InventorySlot {
+                slot: Slot::Inventory(inv_id),
+                ours: self.ours,
+                entity: self.entity,
+            }
+            .wear(source)
+        })
     }
 
     fn image_ids(key: &Self::ImageKey, source: &ItemImgs) -> Vec<image::Id> {
@@ -164,10 +185,7 @@ impl<'a> SlotKey<HotbarSource<'a>, HotbarImageSource<'a>> for HotbarSlot {
             hotbar::SlotContents::Inventory(item_hash, item_key) => {
                 let item = inventory.get_by_hash(item_hash);
                 match item {
-                    Some(item) => Some((
-                        HotbarImage::Item(item.into()),
-                        durability_tint::item_tint(item),
-                    )),
+                    Some(item) => Some((HotbarImage::Item(item.into()), None)),
                     None => Some((HotbarImage::Item(item_key), Some(GREYED_OUT))),
                 }
             },
@@ -235,6 +253,15 @@ impl<'a> SlotKey<HotbarSource<'a>, HotbarImageSource<'a>> for HotbarSlot {
             })
             .map(|item| item.amount())
             .filter(|amount| *amount > 1)
+    }
+
+    fn wear(&self, (hotbar, inventory, ..): &HotbarSource<'a>) -> Option<slot::Wear> {
+        match hotbar.get(*self)? {
+            hotbar::SlotContents::Inventory(item_hash, _) => inventory
+                .get_by_hash(item_hash)
+                .and_then(|item| durability_tint::item_wear(item)),
+            hotbar::SlotContents::Ability(_) => None,
+        }
     }
 
     fn image_ids(
@@ -353,6 +380,11 @@ impl SlotKey<Inventory, ItemImgs> for CraftSlot {
 
     fn image_key(&self, source: &Inventory) -> Option<(Self::ImageKey, Option<Color>)> {
         self.item(source).map(|i| (i.into(), None))
+    }
+
+    fn wear(&self, source: &Inventory) -> Option<slot::Wear> {
+        self.item(source)
+            .and_then(|i| durability_tint::item_wear(i))
     }
 
     fn amount(&self, source: &Inventory) -> Option<u32> {

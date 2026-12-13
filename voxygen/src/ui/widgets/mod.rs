@@ -8,5 +8,6 @@ pub mod outlined_text;
 pub mod radio_list;
 pub mod rich_text;
 pub mod slot;
+pub mod slot_wear;
 pub mod toggle_button;
 pub mod tooltip;

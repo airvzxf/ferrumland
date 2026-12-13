@@ -89,6 +89,81 @@ fn items_use_their_own_maximum() {
     );
 }
 
+fn rgb(color: Color) -> [f32; 3] {
+    let Color::Rgba(r, g, b, _) = color else {
+        panic!("colours must be RGBA");
+    };
+    [r, g, b]
+}
+
+#[test]
+fn bar_is_full_and_green_when_new() {
+    let new = wear(12, 12);
+    assert_eq!(new.left, 1.0);
+    assert_eq!(new.bar, NEW);
+    assert_eq!(new.backdrop, None);
+}
+
+#[test]
+fn bar_shrinks_one_point_at_a_time() {
+    for remaining in 0..=12 {
+        assert_eq!(wear(remaining, 12).left, remaining as f32 / 12.0);
+    }
+    assert_eq!(wear(13, 12).left, 1.0);
+    assert_eq!(wear(13, 12).bar, NEW);
+    assert_eq!(wear(0, 0).left, 0.0);
+}
+
+#[test]
+fn bar_fades_from_green_to_yellow_until_half() {
+    let yellow = rgb(STEPS[0].1);
+    let mut previous = rgb(NEW);
+    for remaining in (7..12).rev() {
+        let w = wear(remaining, 12);
+        assert_eq!(w.backdrop, None, "{remaining}/12");
+        let now = rgb(w.bar);
+        // Each point lost moves every channel towards yellow
+        for c in 0..3 {
+            assert!(
+                (now[c] - yellow[c]).abs() <= (previous[c] - yellow[c]).abs(),
+                "{remaining}/12"
+            );
+        }
+        assert_ne!(now, previous, "{remaining}/12");
+        previous = now;
+    }
+    // Close to yellow just before the first step
+    let seven = rgb(wear(7, 12).bar);
+    for c in 0..3 {
+        assert!((seven[c] - yellow[c]).abs() < 0.15);
+    }
+}
+
+#[test]
+fn from_half_down_bar_and_backdrop_take_the_step_colour() {
+    for (remaining, s) in [(6, 0), (4, 0), (3, 1), (2, 2), (1, 3), (0, 3)] {
+        let w = wear(remaining, 12);
+        assert_eq!(w.backdrop, Some(STEPS[s].1), "{remaining}/12");
+        assert_eq!(w.bar, STEPS[s].1, "{remaining}/12");
+    }
+}
+
+#[test]
+fn every_item_with_durability_has_a_bar() {
+    let new = item_wear(&damaged(BRONZE_CHEST, 0)).expect("bronze has durability");
+    assert_eq!((new.left, new.backdrop), (1.0, None));
+    let worn = item_wear(&damaged(BRONZE_CHEST, 6)).expect("bronze has durability");
+    assert_eq!(worn.left, 0.5);
+    assert_eq!(worn.backdrop, Some(STEPS[0].1));
+    // Orichalcum has 27 points (#149)
+    let worn = item_wear(&damaged(ORICHALCUM_CHEST, 6)).expect("orichalcum has durability");
+    assert_eq!((worn.left, worn.backdrop), (21.0 / 27.0, None));
+    assert_eq!(
+        item_wear(&Item::new_from_asset_expect("common.items.utility.coins")),
+        None
+    );
+}
+
 #[test]
 fn bag_tab_takes_the_worst_colour() {
     assert_eq!(worst_equipped(&Inventory::with_empty()), None);
