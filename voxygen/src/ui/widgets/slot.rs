@@ -786,7 +786,13 @@ where
                 .set(state.ids.content, ui);
         }
         if let Some(wear) = &wear {
-            wear.set_bar(rect, id, [state.ids.wear_bar, state.ids.wear_fill], ui);
+            wear.set_bar(
+                rect,
+                id,
+                [state.ids.wear_bar, state.ids.wear_fill],
+                super::slot_wear::px_per_unit(self.global_state, ui.win_h),
+                ui,
+            );
         }
 
         // Draw on-hover highlight - let text overlap if the slot is small
