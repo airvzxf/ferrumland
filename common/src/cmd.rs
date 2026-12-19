@@ -465,6 +465,7 @@ pub enum ServerChatCommand {
     Tp,
     Unban,
     UnbanIp,
+    Unstuck,
     Version,
     WeatherZone,
     Whitelist,
@@ -1083,6 +1084,9 @@ impl ServerChatCommand {
                 Content::localized("command-unban-ip-desc"),
                 Some(Moderator),
             ),
+            ServerChatCommand::Unstuck => {
+                cmd(vec![], Content::localized("command-unstuck-desc"), None)
+            },
             ServerChatCommand::Version => {
                 cmd(vec![], Content::localized("command-version-desc"), None)
             },
@@ -1274,6 +1278,7 @@ impl ServerChatCommand {
             ServerChatCommand::RtsimChunk => "rtsim_chunk",
             ServerChatCommand::Unban => "unban",
             ServerChatCommand::UnbanIp => "unban_ip",
+            ServerChatCommand::Unstuck => "unstuck",
             ServerChatCommand::Version => "version",
             ServerChatCommand::SetWaypoint => "set_waypoint",
             ServerChatCommand::Wiring => "wiring",
