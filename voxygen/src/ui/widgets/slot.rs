@@ -9,6 +9,8 @@ use conrod_core::{
 };
 use vek::*;
 
+pub use super::slot_wear::Wear;
+
 const AMOUNT_SHADOW_OFFSET: [f64; 2] = [1.0, 1.0];
 
 pub trait SlotKey<C, I>: Copy {
@@ -17,6 +19,9 @@ pub trait SlotKey<C, I>: Copy {
     fn image_key(&self, source: &C) -> Option<(Self::ImageKey, Option<Color>)>;
     fn amount(&self, source: &C) -> Option<u32>;
     fn image_ids(key: &Self::ImageKey, source: &I) -> Vec<image::Id>;
+    /// Durability of the content, drawn on the slot (nemesis #89); `None`
+    /// draws nothing.
+    fn wear(&self, _source: &C) -> Option<Wear> { None }
 }
 
 pub trait SumSlot: Sized + PartialEq + Copy + Send + 'static {
@@ -544,6 +549,10 @@ widget_ids! {
         amount_bg,
         content,
         slot_highlight,
+        // nemesis #89
+        wear_backdrop,
+        wear_bar,
+        wear_fill,
     }
 }
 
@@ -751,6 +760,14 @@ where
                 .set(state.ids.icon, ui);
         }
 
+        // Durability of the contents (nemesis #89)
+        let wear = content_images
+            .as_ref()
+            .and_then(|_| slot_key.wear(content_source));
+        if let Some(wear) = &wear {
+            wear.set_backdrop(rect, id, state.ids.wear_backdrop, ui);
+        }
+
         // Draw contents
         if let Some(content_images) = content_images {
             Image::new(animate_by_pulse(&content_images, self.pulse))
@@ -767,6 +784,15 @@ where
                 .parent(id)
                 .graphics_for(id)
                 .set(state.ids.content, ui);
+        }
+        if let Some(wear) = &wear {
+            wear.set_bar(
+                rect,
+                id,
+                [state.ids.wear_bar, state.ids.wear_fill],
+                super::slot_wear::px_per_unit(self.global_state, ui.win_h),
+                ui,
+            );
         }
 
         // Draw on-hover highlight - let text overlap if the slot is small

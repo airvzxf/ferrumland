@@ -5,10 +5,10 @@
 //! uses the same functions to show the price beforehand (#30).
 
 use super::{
-    Inventory,
+    Inventory, durability_tier,
     item::{
-        Item, ItemDef, ItemKind, ItemTag, Material, MaterialStatManifest, Quality,
-        armor::ArmorKind, tool::AbilityMap,
+        Item, ItemDef, ItemKind, Material, MaterialStatManifest, Quality, armor::ArmorKind,
+        tool::AbilityMap,
     },
     slot::Slot,
 };
@@ -59,16 +59,18 @@ pub fn tier(material: Option<Material>, quality: Quality) -> usize {
 }
 
 /// Price in coins of repairing `lost` points of durability, rounded up, times
-/// [`BROKEN_SURCHARGE`] when the item is broken.
+/// [`BROKEN_SURCHARGE`] when the item is broken. A full repair costs the same
+/// in every tier whatever its maximum durability (#149).
 pub fn cost(tier: usize, part: Part, lost: u32) -> u32 {
     let base = FULL_REPAIR_COST[tier.min(FULL_REPAIR_COST.len() - 1)];
-    let lost = lost.min(Item::MAX_DURABILITY);
+    let max = durability_tier::max_for_tier(tier);
+    let lost = lost.min(max);
     let den = match part {
-        Part::Main => Item::MAX_DURABILITY,
-        Part::Minor => Item::MAX_DURABILITY * 2,
+        Part::Main => max,
+        Part::Minor => max * 2,
     };
     let price = (base * lost).div_ceil(den);
-    if lost == Item::MAX_DURABILITY {
+    if lost == max {
         price * BROKEN_SURCHARGE
     } else {
         price
@@ -91,11 +93,7 @@ pub fn item_cost(item: &Item) -> u32 {
     if !item.has_durability() || lost == 0 {
         return 0;
     }
-    let material = item.tags().into_iter().find_map(|tag| match tag {
-        ItemTag::Material(m) => Some(m),
-        _ => None,
-    });
-    cost(tier(material, item.quality()), part(&item.kind()), lost)
+    cost(durability_tier::item_tier(item), part(&item.kind()), lost)
 }
 
 fn item_at(inv: &Inventory, slot: Slot) -> Option<&Item> {

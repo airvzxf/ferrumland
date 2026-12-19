@@ -9,7 +9,7 @@ pub use tool::{AbilityMap, AbilitySet, AbilitySpec, Hands, Tool, ToolKind};
 
 use crate::{
     assets::{self, Asset, AssetCache, AssetExt, BoxedError, Error, Ron, SharedString},
-    comp::inventory::InvSlot,
+    comp::inventory::{InvSlot, durability_tier},
     effect::Effect,
     lottery::LootSpec,
     recipe::RecipeInput,
@@ -1001,6 +1001,8 @@ struct RawItemDef {
 pub struct OperationFailure;
 
 impl Item {
+    /// Maximum durability of the lowest tier; higher tiers get more (see
+    /// [`durability_tier`]).
     pub const MAX_DURABILITY: u32 = 12;
 
     // TODO: consider alternatives such as default abilities that can be added to a
@@ -1465,21 +1467,15 @@ impl Item {
     }
 
     pub fn durability_lost(&self) -> Option<u32> {
-        self.durability_lost.map(|x| x.min(Self::MAX_DURABILITY))
+        self.durability_lost
+            .map(|x| x.min(durability_tier::max_durability(self)))
     }
 
     pub fn stats_durability_multiplier(&self) -> DurabilityMultiplier {
-        let durability_lost = self.durability_lost.unwrap_or(0);
-        debug_assert!(durability_lost <= Self::MAX_DURABILITY);
-        // How much durability must be lost before stats start to decay
-        const DURABILITY_THRESHOLD: u32 = 9;
-        const MIN_FRAC: f32 = 0.25;
-        let mult = (1.0
-            - durability_lost.saturating_sub(DURABILITY_THRESHOLD) as f32
-                / (Self::MAX_DURABILITY - DURABILITY_THRESHOLD) as f32)
-            * (1.0 - MIN_FRAC)
-            + MIN_FRAC;
-        DurabilityMultiplier(mult)
+        DurabilityMultiplier(durability_tier::stats_fraction(
+            self.durability_lost.unwrap_or(0),
+            durability_tier::max_durability(self),
+        ))
     }
 
     pub fn has_durability(&self) -> bool {
@@ -1487,8 +1483,9 @@ impl Item {
     }
 
     pub fn increment_damage(&mut self, ability_map: &AbilityMap, msm: &MaterialStatManifest) {
+        let max = durability_tier::max_durability(self);
         if let Some(durability_lost) = &mut self.durability_lost
-            && *durability_lost < Self::MAX_DURABILITY
+            && *durability_lost < max
         {
             *durability_lost += 1;
         }
