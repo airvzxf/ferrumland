@@ -406,6 +406,11 @@ impl ServerEvent for MineBlockEvent {
                                         })
                                         .sum(),
                                 )
+                                // A complete skill tree gains no more experience.
+                                && !super::skill_cap::tree_complete(
+                                    &skillset,
+                                    comp::SkillGroupKind::Weapon(tool),
+                                )
                             {
                                 let skill_group = comp::SkillGroupKind::Weapon(tool);
                                 if let Some(level_outcome) =

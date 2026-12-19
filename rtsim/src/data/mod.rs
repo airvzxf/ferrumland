@@ -88,22 +88,17 @@ pub type WriteError = rmp_serde::encode::Error;
 
 impl Data {
     /// Dying settles everything `actor` did to people (#31): nobody holds a
-    /// grudge against them any more, and their thefts are forgotten.
+    /// grudge against them any more, their thefts are forgotten, and their
+    /// killings are mourned as plain deaths, so nobody who hears of them later
+    /// takes against them (#159).
     pub fn forgive_all(&mut self, actor: ActorId) {
-        for npc in self.actors.values_mut().filter_map(|a| a.npc_mut()) {
-            if npc.sentiments.toward(actor).holds_grudge() {
-                npc.sentiments.toward_mut(actor).forget_grudge();
-            }
-        }
-        self.reports
-            .reports
-            .retain(|_, report| report.thief() != Some(actor));
+        forgive_all(&mut self.actors, &mut self.reports, actor);
     }
 
     /// Calms the grudges `actor` earned by hitting people (#31), once they are
     /// no longer wanted: everyone who does not know of a theft of theirs goes
     /// back to neutral. Grudges over thefts last until the theft is forgotten,
-    /// and those over killings until `actor` dies.
+    /// and those over killings fade with time (#159).
     pub fn forgive_hits(&mut self, actor: ActorId) {
         forgive_hits(&mut self.actors, &self.reports, actor);
     }
@@ -206,6 +201,25 @@ fn rugged_de_enum_map<
     de.deserialize_map(Visitor::<_, _, DEFAULT>(PhantomData))
 }
 
+/// See [`Data::forgive_all`].
+fn forgive_all(actors: &mut Actors, reports: &mut Reports, actor: ActorId) {
+    for npc in actors.values_mut().filter_map(|a| a.npc_mut()) {
+        if npc.sentiments.toward(actor).holds_grudge() {
+            npc.sentiments.toward_mut(actor).forget_grudge();
+        }
+    }
+    reports
+        .reports
+        .retain(|_, report| report.thief() != Some(actor));
+    for report in reports.reports.values_mut() {
+        if let ReportKind::Death { killer, .. } = &mut report.kind
+            && *killer == Some(actor)
+        {
+            *killer = None;
+        }
+    }
+}
+
 /// See [`Data::forgive_hits`].
 fn forgive_hits(actors: &mut Actors, reports: &Reports, actor: ActorId) {
     for npc in actors.values_mut().filter_map(|a| a.npc_mut()) {
@@ -251,7 +265,8 @@ fn latest_known_theft<'a>(
 }
 
 /// Drops the grudges over thefts that are about to be forgotten, from the NPCs
-/// that know of no later theft by the same thief. Killings stay.
+/// that know of no later theft by the same thief. Grudges over killings stay,
+/// to fade with time (#159).
 fn forget_old_thefts(actors: &mut Actors, reports: &Reports, now: TimeOfDay) {
     let old = reports
         .iter()
@@ -355,11 +370,12 @@ mod tests {
         assert!(!feels(hit));
         assert!(feels(robbed));
     }
-    /// Time does not wear down the grudges over known thefts or killings by a
-    /// player (#31); it does wear down the ones over hits, and those against
-    /// other NPCs.
+    /// Time does not wear down the grudges over known thefts (#31); it does
+    /// wear down the ones over hits, and over killings by a player as upstream
+    /// does (#159), or by anyone else. A killing by a known thief fades down to
+    /// what thefts reach.
     #[test]
-    fn only_thefts_and_killings_by_players_hold_against_time() {
+    fn only_known_thefts_hold_against_time() {
         let mut actors = Actors::default();
         let mut reports = Reports::default();
         let player = actors.create_actor(Actor::new_character(
@@ -377,7 +393,8 @@ mod tests {
                 Role::Civilised(None),
             ))
         };
-        let (robbed, bereaved, hit, other) = (npc(), npc(), npc(), npc());
+        let (robbed, robbed_and_bereaved, bereaved, hit, other) =
+            (npc(), npc(), npc(), npc(), npc());
         let theft = reports.create(Report {
             kind: ReportKind::Theft {
                 thief: player,
@@ -391,21 +408,19 @@ mod tests {
             npc.sentiments.toward_mut(target).change_by(change, cap);
         };
         feel(robbed, player, -0.32, Sentiment::THEFT_CAP);
+        feel(robbed_and_bereaved, player, -0.75, Sentiment::VILLAIN);
         feel(bereaved, player, -0.75, Sentiment::VILLAIN);
         feel(bereaved, other, -0.75, Sentiment::VILLAIN);
         feel(hit, player, -0.1, Sentiment::ENEMY);
-        actors
-            .get_mut(robbed)
-            .and_then(|a| a.npc_mut())
-            .unwrap()
-            .known_reports
-            .insert(theft);
+        for id in [robbed, robbed_and_bereaved] {
+            let npc = actors.get_mut(id).and_then(|a| a.npc_mut()).unwrap();
+            npc.known_reports.insert(theft);
+        }
 
-        let players = actors.players();
         // Far longer than any of these grudges takes to fade.
         for _ in 0..100_000 {
             for npc in actors.values_mut().filter_map(|a| a.npc_mut()) {
-                npc.decay_sentiments(&reports, &players, &mut rand::rng(), 1.0);
+                npc.decay_sentiments(&reports, &mut rand::rng(), 1.0);
             }
         }
 
@@ -418,13 +433,18 @@ mod tests {
                 .toward(target)
         };
         assert!(feels(robbed, player).is(Sentiment::RIVAL));
-        assert!(feels(bereaved, player).is(Sentiment::ENEMY));
+        let thief_and_killer = feels(robbed_and_bereaved, player);
+        assert!(
+            thief_and_killer.is(Sentiment::ENEMY) && !thief_and_killer.is(Sentiment::THEFT_CAP)
+        );
+        assert!(!feels(bereaved, player).holds_grudge());
         assert!(!feels(bereaved, other).holds_grudge());
         assert!(!feels(hit, player).holds_grudge());
     }
 
     /// A grudge over a theft ends when the theft is forgotten, 1.5 days later
-    /// (#31), unless the NPC also saw a killing, which hits do not settle.
+    /// (#31), unless the NPC also saw a killing: hits do not settle that one,
+    /// which fades with time instead (#159).
     #[test]
     fn forgotten_thefts_end_grudges_but_killings_stay() {
         const DAY: f64 = 60.0 * 60.0 * 24.0;
@@ -492,5 +512,64 @@ mod tests {
         assert!(enemy(robbed_again));
         assert!(enemy(robbed_and_bereaved));
         assert!(enemy(bereaved));
+    }
+
+    /// When the killer dies (#159), their thefts are forgotten and the killing
+    /// stays as a death to mourn, with no killer: whoever hears of it later
+    /// takes against nobody, since `check_inbox` only blames a known killer.
+    #[test]
+    fn dying_settles_killings() {
+        let mut actors = Actors::default();
+        let mut reports = Reports::default();
+        let player = actors.create_actor(Actor::new_character(
+            CharacterId(1),
+            1,
+            Vec3::zero(),
+            human(),
+            actor::SimulationMode::Loaded,
+        ));
+        let mut npc = |seed| {
+            actors.create_actor(Actor::new_npc(
+                seed,
+                Vec3::zero(),
+                human(),
+                Role::Civilised(None),
+            ))
+        };
+        let (victim, bereaved, other_victim) = (npc(2), npc(3), npc(4));
+        let mut death = |actor, killer| {
+            reports.create(Report {
+                kind: ReportKind::Death { actor, killer },
+                at_tod: TimeOfDay(0.0),
+            })
+        };
+        let murder = death(victim, Some(player));
+        let murder_by_npc = death(other_victim, Some(bereaved));
+        let theft = reports.create(Report {
+            kind: ReportKind::Theft {
+                thief: player,
+                site: None,
+                sprite: SpriteKind::Apple,
+            },
+            at_tod: TimeOfDay(0.0),
+        });
+        let npc = actors.get_mut(bereaved).and_then(|a| a.npc_mut()).unwrap();
+        npc.known_reports.extend([murder, theft]);
+        npc.sentiments
+            .toward_mut(player)
+            .change_by(-0.75, Sentiment::VILLAIN);
+
+        forgive_all(&mut actors, &mut reports, player);
+
+        assert!(reports.get(theft).is_none());
+        let killer = |id| match reports.get(id).map(|report| &report.kind) {
+            Some(ReportKind::Death { killer, .. }) => *killer,
+            _ => panic!("the death is still mourned"),
+        };
+        assert_eq!(killer(murder), None);
+        // Other killers are still blamed.
+        assert_eq!(killer(murder_by_npc), Some(bereaved));
+        let npc = actors.get(bereaved).and_then(|a| a.npc()).unwrap();
+        assert!(!npc.sentiments.toward(player).holds_grudge());
     }
 }

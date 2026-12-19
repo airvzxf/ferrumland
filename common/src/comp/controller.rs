@@ -263,6 +263,11 @@ pub struct ControllerInputs {
     /// Currently, setting this to false will *not* disable strafing during a
     /// wielding character state.
     pub strafing: bool,
+    /// Keep the character off walls: it does not start climbing, and a climb
+    /// under way ends with a straight drop (nemesis #80). Players set it when
+    /// they let go of a wall or turn automatic climbing off; NPCs leave it
+    /// `false` and climb as before.
+    pub climb_blocked: bool,
 }
 
 #[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
@@ -295,6 +300,7 @@ impl ControllerInputs {
         self.move_z = new.move_z;
         self.look_dir = new.look_dir;
         self.break_block_pos = new.break_block_pos;
+        self.climb_blocked = new.climb_blocked;
     }
 }
 

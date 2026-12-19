@@ -41,6 +41,7 @@ pub mod map;
 pub mod map_airships;
 pub mod mounting;
 pub mod npc;
+pub mod npc_shield;
 pub mod outcome;
 pub mod path;
 pub mod quest_log;

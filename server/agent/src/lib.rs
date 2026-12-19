@@ -6,6 +6,7 @@ pub mod attack;
 pub mod consts;
 pub mod data;
 pub mod util;
+pub mod wounded_flee;
 
 #[cfg(feature = "use-dyn-lib")]
 use {common_dynlib::LoadedLib, lazy_static::lazy_static, std::sync::Arc, std::sync::Mutex};

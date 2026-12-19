@@ -7,7 +7,7 @@ use crate::{
     consts::GRAVITY,
     states::{
         behavior::{CharacterBehavior, JoinData},
-        idle,
+        climb_release, idle,
         utils::*,
     },
     util::Dir,
@@ -59,6 +59,12 @@ impl Data {
             update.character = CharacterState::Idle(idle::Data::default());
         }
     }
+
+    /// Leave the wall and drop straight down (nemesis #80).
+    fn let_go(&self, update: &mut StateUpdate) {
+        self.update_state_on_leaving(update);
+        update.vel.0 = climb_release::released_velocity(update.vel.0);
+    }
 }
 
 impl Default for Data {
@@ -76,6 +82,13 @@ impl Default for Data {
 impl CharacterBehavior for Data {
     fn behavior(&self, data: &JoinData, _output_events: &mut OutputEvents) -> StateUpdate {
         let mut update = StateUpdate::from(data);
+
+        // The player let go of the wall or turned automatic climbing off
+        // (nemesis #80).
+        if data.inputs.climb_blocked {
+            self.let_go(&mut update);
+            return update;
+        }
 
         let Some(wall_dir) = data.physics.on_wall else {
             self.update_state_on_leaving(&mut update);
@@ -132,7 +145,7 @@ impl CharacterBehavior for Data {
 
     fn stand(&self, data: &JoinData, _output_events: &mut OutputEvents) -> StateUpdate {
         let mut update = StateUpdate::from(data);
-        self.update_state_on_leaving(&mut update);
+        self.let_go(&mut update);
         update
     }
 

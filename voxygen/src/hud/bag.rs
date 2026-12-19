@@ -1,6 +1,6 @@
 use super::{
     CRITICAL_HP_COLOR, HudInfo, LOW_HP_COLOR, Show, SlotGrid, TEXT_COLOR, TEXT_GRAY_COLOR,
-    UI_HIGHLIGHT_0, UI_MAIN, cr_color,
+    UI_HIGHLIGHT_0, UI_MAIN, cr_color, durability_tint,
     img_ids::{Imgs, ImgsRot},
     inventory_view,
     item_imgs::ItemImgs,
@@ -1295,12 +1295,20 @@ impl Widget for BagWindow<'_> {
             } else {
                 self.imgs.gear_tab
             };
-            if Button::image(tab_img)
+            let gear_tab = Button::image(tab_img)
                 .w_h(30.0, 30.0)
-                .left_from(state.ids.tab_anchor, tab_space / 2.0)
-                .set(state.ids.gear_tab, ui)
-                .was_clicked()
-            {
+                .left_from(state.ids.tab_anchor, tab_space / 2.0);
+            // The tab takes the colour of the most worn equipped item (nemesis #89)
+            let worst = self
+                .client
+                .inventories()
+                .get(self.info.viewpoint_entity)
+                .and_then(durability_tint::worst_equipped);
+            let gear_tab = match worst {
+                Some(color) => gear_tab.image_color(color),
+                None => gear_tab,
+            };
+            if gear_tab.set(state.ids.gear_tab, ui).was_clicked() {
                 // Can't open gear tab when using split screen
                 if is_primary && !block_gear_tab {
                     state.update(|s| {

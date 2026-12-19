@@ -10,6 +10,7 @@ pub mod boost;
 pub mod charged_melee;
 pub mod charged_ranged;
 pub mod climb;
+pub mod climb_release;
 pub mod combo_melee2;
 pub mod crawl;
 pub mod dance;

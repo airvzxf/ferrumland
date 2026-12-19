@@ -16,6 +16,10 @@ pub struct LootOwner {
     expiry: Instant,
     owner: LootOwnerKind,
     soft: bool,
+    /// Loot from a kill vanishes when its ownership ends instead of becoming
+    /// free for all (nemesis #112). Only the server needs it.
+    #[serde(skip)]
+    vanish: bool,
 }
 
 /// Loot becomes free-for-all after the initial ownership period
@@ -28,8 +32,18 @@ impl LootOwner {
             expiry: Instant::now().add(Duration::from_secs(duration)),
             owner: kind,
             soft,
+            vanish: false,
         }
     }
+
+    /// Makes the item vanish when its ownership ends, instead of becoming
+    /// free for all.
+    pub fn vanishing(mut self) -> Self {
+        self.vanish = true;
+        self
+    }
+
+    pub fn vanishes(&self) -> bool { self.vanish }
 
     pub fn uid(&self) -> Option<Uid> {
         match &self.owner {

@@ -73,6 +73,7 @@ pub struct ReadData<'a> {
     uids: ReadStorage<'a, Uid>,
     positions: ReadStorage<'a, Pos>,
     alignments: ReadStorage<'a, Alignment>,
+    agents: ReadStorage<'a, common::comp::Agent>,
     physics_states: ReadStorage<'a, PhysicsState>,
     inventories: ReadStorage<'a, Inventory>,
     groups: ReadStorage<'a, Group>,
@@ -637,6 +638,7 @@ fn dispatch_hit(
             let permit_pvp = combat::permit_pvp(
                 &read_data.alignments,
                 &read_data.players,
+                &read_data.agents,
                 &read_data.entered_auras,
                 &read_data.id_maps,
                 owner,
@@ -730,6 +732,22 @@ fn dispatch_hit(
                 (Some(a), None) | (None, Some(a)) => Some(a),
                 (None, None) => None,
             };
+
+            // Bombs hit everyone, so `permit_pvp` alone doesn't stop them
+            if !permit_pvp
+                && owner.is_some_and(|owner| {
+                    common::npc_shield::blocks(
+                        &read_data.alignments,
+                        &read_data.players,
+                        &read_data.agents,
+                        &read_data.id_maps,
+                        owner,
+                        target,
+                    )
+                })
+            {
+                return;
+            }
 
             let attack_options = AttackOptions {
                 target_dodging,

@@ -54,6 +54,7 @@ pub struct ReadData<'a> {
     positions: ReadStorage<'a, Pos>,
     orientations: ReadStorage<'a, Ori>,
     alignments: ReadStorage<'a, Alignment>,
+    agents: ReadStorage<'a, common::comp::Agent>,
     scales: ReadStorage<'a, Scale>,
     bodies: ReadStorage<'a, Body>,
     healths: ReadStorage<'a, Health>,
@@ -274,6 +275,7 @@ impl<'a> System<'a> for Sys {
                             let permit_pvp = combat::permit_pvp(
                                 &read_data.alignments,
                                 &read_data.players,
+                                &read_data.agents,
                                 &read_data.entered_auras,
                                 &read_data.id_maps,
                                 Some(entity),

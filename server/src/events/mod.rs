@@ -42,6 +42,7 @@ mod knockback_cap;
 mod mounting;
 mod player;
 mod recipe_learned;
+mod skill_cap;
 #[cfg(feature = "worldgen")] mod theft_fine;
 mod trade;
 

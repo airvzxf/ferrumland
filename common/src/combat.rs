@@ -1,7 +1,7 @@
 use crate::{
     assets::{AssetExt, Ron},
     comp::{
-        Alignment, Body, Buffs, CharacterState, Combo, Energy, Group, Health, HealthChange,
+        Agent, Alignment, Body, Buffs, CharacterState, Combo, Energy, Group, Health, HealthChange,
         InputKind, Inventory, Mass, Ori, Player, Poise, PoiseChange, SkillSet, Stats,
         ability::Capability,
         aura::{AuraKindVariant, EnteredAuras},
@@ -1082,6 +1082,7 @@ pub fn allow_friendly_fire(
 pub fn permit_pvp(
     alignments: &ReadStorage<Alignment>,
     players: &ReadStorage<Player>,
+    agents: &ReadStorage<Agent>,
     entered_auras: &ReadStorage<EnteredAuras>,
     id_maps: &IdMaps,
     attacker: Option<EcsEntity>,
@@ -1110,6 +1111,10 @@ pub fn permit_pvp(
     // "Dereference" to owner if this is a pet.
     let attacker_owner = owner_if_pet(attacker);
     let target_owner = owner_if_pet(target);
+
+    if crate::npc_shield::blocks(alignments, players, agents, id_maps, attacker, target) {
+        return false;
+    }
 
     // If both players are in the same ForcePvP aura, allow them to harm eachother
     if let (Some(attacker_auras), Some(target_auras)) = (

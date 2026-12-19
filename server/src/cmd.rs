@@ -237,6 +237,7 @@ fn do_command(
         ServerChatCommand::RtsimChunk => handle_rtsim_chunk,
         ServerChatCommand::Unban => handle_unban,
         ServerChatCommand::UnbanIp => handle_unban_ip,
+        ServerChatCommand::Unstuck => crate::unstuck::handle_unstuck,
         ServerChatCommand::Version => handle_version,
         ServerChatCommand::Wiring => handle_spawn_wiring,
         ServerChatCommand::Whitelist => handle_whitelist,

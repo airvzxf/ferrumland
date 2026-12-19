@@ -31,6 +31,7 @@ use crate::{
 
 use super::FrontendItem;
 
+pub mod durability_tier;
 pub mod item;
 pub mod loadout;
 pub mod loadout_builder;
@@ -1212,7 +1213,7 @@ impl Inventory {
         slots_mut.filter_map(|slot| slot.as_mut()).for_each(|item| {
             if item
                 .durability_lost()
-                .is_some_and(|dur| dur < Item::MAX_DURABILITY)
+                .is_some_and(|dur| dur < durability_tier::max_durability(item))
                 && let Some((_unequip_time, count)) =
                     recently_unequipped_items.get_mut(&item.item_definition_id())
                 && *count > 0
