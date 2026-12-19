@@ -5,6 +5,7 @@ pub mod entity_sync;
 pub mod invite_timeout;
 pub mod item;
 pub mod loot;
+pub mod loot_vanish;
 pub mod metrics;
 pub mod msg;
 pub mod object;

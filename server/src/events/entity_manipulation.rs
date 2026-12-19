@@ -1307,7 +1307,9 @@ impl ServerEvent for DestroyEvent {
                         // entities like Object bodies don't give EXP.
                         let mut item_receivers = HashMap::new();
                         for (entity, exp, group) in exp_awards {
-                            if exp >= f32::EPSILON {
+                            // Only players get a share of the loot (nemesis #112): an NPC
+                            // that helped in the kill gets none.
+                            if exp >= f32::EPSILON && data.players.contains(entity) {
                                 let loot_owner = if let Some(group) = group {
                                     Some(LootOwnerKind::Group(group))
                                 } else {
@@ -1344,7 +1346,10 @@ impl ServerEvent for DestroyEvent {
                                         "Assigned UID {loot_owner:?} as the winner for the loot \
                                          drop"
                                     );
-                                    Some(LootOwner::new(loot_owner, false, ONWERSHIP_TIMEOUT_SLOW))
+                                    Some(
+                                        LootOwner::new(loot_owner, false, ONWERSHIP_TIMEOUT_SLOW)
+                                            .vanishing(),
+                                    )
                                 } else {
                                     debug!("No loot owner");
                                     None
@@ -1626,6 +1631,7 @@ pub struct ExplosionData<'a> {
     combos: ReadStorage<'a, comp::Combo>,
     inventories: ReadStorage<'a, Inventory>,
     alignments: ReadStorage<'a, Alignment>,
+    agents: ReadStorage<'a, Agent>,
     entered_auras: ReadStorage<'a, EnteredAuras>,
     buffs: ReadStorage<'a, comp::Buffs>,
     stats: ReadStorage<'a, comp::Stats>,
@@ -2070,11 +2076,27 @@ impl ServerEvent for ExplosionEvent {
                                 let permit_pvp = combat::permit_pvp(
                                     &data.alignments,
                                     &data.players,
+                                    &data.agents,
                                     &data.entered_auras,
                                     &data.id_maps,
                                     owner_entity,
                                     entity_b,
                                 );
+                                // Bombs hit everyone, so `permit_pvp` alone doesn't stop them
+                                if !permit_pvp
+                                    && owner_entity.is_some_and(|owner| {
+                                        common::npc_shield::blocks(
+                                            &data.alignments,
+                                            &data.players,
+                                            &data.agents,
+                                            &data.id_maps,
+                                            owner,
+                                            entity_b,
+                                        )
+                                    })
+                                {
+                                    continue;
+                                }
                                 let attack_options = combat::AttackOptions {
                                     target_dodging,
                                     permit_pvp,
@@ -2130,6 +2152,7 @@ impl ServerEvent for ExplosionEvent {
                                 combat::permit_pvp(
                                     &data.alignments,
                                     &data.players,
+                                    &data.agents,
                                     &data.entered_auras,
                                     &data.id_maps,
                                     owner_entity,

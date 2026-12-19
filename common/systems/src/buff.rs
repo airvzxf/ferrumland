@@ -68,6 +68,7 @@ pub struct ReadData<'a> {
     bodies: ReadStorage<'a, Body>,
     light_emitters: ReadStorage<'a, LightEmitter>,
     alignments: ReadStorage<'a, Alignment>,
+    agents: ReadStorage<'a, common::comp::Agent>,
     players: ReadStorage<'a, Player>,
     masses: ReadStorage<'a, Mass>,
 }
@@ -190,6 +191,7 @@ impl<'a> System<'a> for Sys {
                             combat::permit_pvp(
                                 &read_data.alignments,
                                 &read_data.players,
+                                &read_data.agents,
                                 &read_data.entered_auras,
                                 &read_data.id_maps,
                                 Some(entity),

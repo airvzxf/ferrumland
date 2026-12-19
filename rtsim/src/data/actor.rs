@@ -365,16 +365,11 @@ pub struct Presence {
 impl Npc {
     /// Decays this NPC's sentiments.
     ///
-    /// Two kinds of grudge do not fade with time (#31): those against a thief
-    /// last until the theft is forgotten, and those that make a player an enemy
-    /// over a killing last until that player dies.
-    pub fn decay_sentiments(
-        &mut self,
-        reports: &Reports,
-        players: &HashSet<ActorId>,
-        rng: &mut impl Rng,
-        dt: f32,
-    ) {
+    /// A grudge against a thief does not fade with time (#31): it lasts until
+    /// the theft is forgotten. Every other one fades, as upstream does, and so
+    /// does a killing's (#159), down to what thefts reach when the NPC also
+    /// knows of a theft.
+    pub fn decay_sentiments(&mut self, reports: &Reports, rng: &mut impl Rng, dt: f32) {
         let thieves = self
             .known_reports
             .iter()
@@ -383,8 +378,10 @@ impl Npc {
         self.sentiments
             .decay(rng, dt, |target, sentiment| match target {
                 Target::Actor(actor) => {
-                    (sentiment.is(Sentiment::ENEMY) && players.contains(actor))
-                        || (sentiment.holds_grudge() && thieves.contains(actor))
+                    sentiment.holds_grudge()
+                        // Thefts never reach this cap: anything worse is a killing.
+                        && !sentiment.is(Sentiment::THEFT_CAP)
+                        && thieves.contains(actor)
                 },
                 Target::Faction(_) => false,
             });
@@ -839,14 +836,6 @@ pub enum MountingError {
 
 impl Actors {
     pub fn create_actor(&mut self, actor: Actor) -> ActorId { self.actors.insert(actor) }
-
-    /// The actors that are player characters.
-    pub fn players(&self) -> HashSet<ActorId> {
-        self.iter()
-            .filter(|(_, actor)| actor.character().is_some())
-            .map(|(id, _)| id)
-            .collect()
-    }
 
     /// Queries nearby npcs, not garantueed to work if radius > 32.0
     // TODO: Find a more efficient way to implement this, it's currently

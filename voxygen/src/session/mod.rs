@@ -1,4 +1,5 @@
 pub mod interactable;
+mod pickup_all;
 pub mod settings_change;
 mod target;
 mod trade_input;
@@ -1160,7 +1161,11 @@ impl PlayState for SessionState {
                                                         client.help_downed(*entity)
                                                     },
                                                     EntityInteraction::PickupItem => {
-                                                        client.pick_up(*entity)
+                                                        for item in
+                                                            pickup_all::targets(&client, *entity)
+                                                        {
+                                                            client.pick_up(item)
+                                                        }
                                                     },
                                                     EntityInteraction::ActivatePortal => {
                                                         client.activate_portal(*entity)
