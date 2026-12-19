@@ -43,7 +43,10 @@ use common::{
 };
 use common_net::msg::ServerGeneral;
 
-use super::{ServerEvent, entity_manipulation::emit_effect_events, event_dispatch};
+use super::{
+    ServerEvent, entity_manipulation::emit_effect_events, event_dispatch,
+    recipe_learned::RecipeBookText,
+};
 
 pub(super) fn register_event_systems(builder: &mut DispatcherBuilder) {
     event_dispatch::<InventoryManipEvent>(builder, &[]);
@@ -775,16 +778,22 @@ impl ServerEvent for InventoryManipEvent {
                                         Some(InventoryUpdateEvent::Used)
                                     },
                                     ItemKind::RecipeGroup { .. } => {
+                                        // Fork (#150): tell the player what the book taught.
+                                        let text = RecipeBookText::new(&item, &data.rbm);
                                         match inventory.push_recipe_group(item) {
                                             Ok(()) => {
                                                 if let Some(client) = data.clients.get(entity) {
                                                     client.send_fallible(
                                                         ServerGeneral::UpdateRecipes,
                                                     );
+                                                    client.send_fallible(text.learned());
                                                 }
                                                 Some(InventoryUpdateEvent::Used)
                                             },
                                             Err(item) => {
+                                                if let Some(client) = data.clients.get(entity) {
+                                                    client.send_fallible(text.known());
+                                                }
                                                 inventory.insert_or_stack_at(slot, item).expect(
                                                     "slot was just vacated of item, so it \
                                                      definitely fits there.",

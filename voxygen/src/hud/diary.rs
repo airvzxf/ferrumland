@@ -1,6 +1,6 @@
 use super::{
     BLACK, CRITICAL_HP_COLOR, HP_COLOR, Position, PositionSpecifier, Show, TEXT_COLOR,
-    UI_HIGHLIGHT_0, UI_MAIN, XP_COLOR,
+    UI_HIGHLIGHT_0, UI_MAIN, XP_COLOR, ability_stats,
     img_ids::{Imgs, ImgsRot},
     item_imgs::{ItemImgs, animate_by_pulse},
 };
@@ -899,24 +899,35 @@ impl Widget for Diary<'_> {
                 };
 
                 for i in 0..BASE_ABILITY_LIMIT {
-                    let ability_id = self
-                        .active_abilities
-                        .get_ability(
-                            AbilityInput::Auxiliary(i),
-                            Some(self.inventory),
-                            Some(self.skill_set),
-                            self.stats,
-                        )
-                        .ability_id(
-                            Some(self.char_state),
-                            Some(self.inventory),
-                            Some(self.skill_set),
+                    let slot_ability = self.active_abilities.get_ability(
+                        AbilityInput::Auxiliary(i),
+                        Some(self.inventory),
+                        Some(self.skill_set),
+                        self.stats,
+                    );
+                    let ability_id = slot_ability.ability_id(
+                        Some(self.char_state),
+                        Some(self.inventory),
+                        Some(self.skill_set),
+                        self.stance,
+                        self.combo,
+                        self.buffs,
+                    );
+                    let (ability_title, ability_desc) = if let Some(ability_id) = ability_id {
+                        // Fork (#86): the real numbers under the description.
+                        let character_ability = ability_stats::auxiliary_ability(
+                            slot_ability,
+                            self.inventory,
+                            self.skill_set,
                             self.stance,
                             self.combo,
                             self.buffs,
                         );
-                    let (ability_title, ability_desc) = if let Some(ability_id) = ability_id {
-                        util::ability_description(ability_id, self.localized_strings)
+                        ability_stats::ability_description_with_stats(
+                            ability_id,
+                            character_ability.as_ref(),
+                            self.localized_strings,
+                        )
                     } else {
                         (
                             Cow::Borrowed("Drag an ability here to use it."),
@@ -1127,6 +1138,26 @@ impl Widget for Diary<'_> {
                 {
                     let (ability_title, ability_desc) =
                         util::ability_description(ability_id.unwrap_or(""), self.localized_strings);
+                    // Fork (#86): the entry has a fixed height, so the real
+                    // numbers go in a tooltip of the ability icon (the title
+                    // and the description are graphics of it). The tooltip
+                    // holds only the title and the numbers: the description
+                    // is already beside the icon. No numbers, no tooltip.
+                    let numbers_tooltip = |aux: AuxiliaryAbility| {
+                        ability_stats::auxiliary_ability(
+                            Ability::from(aux),
+                            self.inventory,
+                            self.skill_set,
+                            self.stance,
+                            self.combo,
+                            self.buffs,
+                        )
+                        .map(|ability| ability_stats::ability_numbers(&ability))
+                        .filter(|numbers| !numbers.is_empty())
+                        .map(|numbers| {
+                            ability_stats::numbers_text(&numbers, self.localized_strings)
+                        })
+                    };
 
                     let (align_state, image_offsets) = if id_index < 6 {
                         (state.ids.sb_page_left_align, 120.0 * id_index as f64)
@@ -1145,19 +1176,43 @@ impl Widget for Diary<'_> {
                     .set(state.ids.ability_frames[id_index], ui);
 
                     let slot = AbilitySlot::Ability(*ability);
-                    slot_maker
+                    let ability_slot = slot_maker
                         .fabricate(slot, [100.0; 2], false, false)
-                        .top_left_with_margins_on(align_state, 20.0 + image_offsets, 20.0)
-                        .set(state.ids.abilities[id_index], ui);
+                        .top_left_with_margins_on(align_state, 20.0 + image_offsets, 20.0);
+                    if let Some(numbers) = numbers_tooltip(*ability) {
+                        ability_slot
+                            .with_tooltip(
+                                self.tooltip_manager,
+                                &ability_title,
+                                &numbers,
+                                &diary_tooltip,
+                                TEXT_COLOR,
+                            )
+                            .set(state.ids.abilities[id_index], ui);
+                    } else {
+                        ability_slot.set(state.ids.abilities[id_index], ui);
+                    }
 
                     if same_weap_kinds && let AuxiliaryAbility::MainWeapon(slot) = ability {
                         let ability = AuxiliaryAbility::OffWeapon(*slot);
 
                         let slot = AbilitySlot::Ability(ability);
-                        slot_maker
+                        let ability_slot = slot_maker
                             .fabricate(slot, [100.0; 2], false, false)
-                            .top_right_with_margins_on(align_state, 20.0 + image_offsets, 20.0)
-                            .set(state.ids.abilities_dual[id_index], ui);
+                            .top_right_with_margins_on(align_state, 20.0 + image_offsets, 20.0);
+                        if let Some(numbers) = numbers_tooltip(ability) {
+                            ability_slot
+                                .with_tooltip(
+                                    self.tooltip_manager,
+                                    &ability_title,
+                                    &numbers,
+                                    &diary_tooltip,
+                                    TEXT_COLOR,
+                                )
+                                .set(state.ids.abilities_dual[id_index], ui);
+                        } else {
+                            ability_slot.set(state.ids.abilities_dual[id_index], ui);
+                        }
                     }
                     // The page width...
                     let text_width = 299.0 * 2.0
@@ -3064,7 +3119,22 @@ impl Diary<'_> {
 
         let sp_cost = sp(self.localized_strings, self.skill_set, skill);
 
-        let description = format!("{description}\n{sp_cost}");
+        let mut description = format!("{description}\n{sp_cost}");
+        // Fork (#86): the ability's real numbers, also while it is locked.
+        let ability = ability_stats::skill_tree_ability(
+            skill,
+            ability_id,
+            self.inventory,
+            self.skill_set,
+            self.stance,
+            self.combo,
+            self.buffs,
+        );
+        if let Some(numbers) =
+            ability_stats::skill_tree_numbers_text(ability, self.localized_strings)
+        {
+            description = format!("{}\n\n{numbers}", description.trim_end());
+        }
 
         let button = Button::image(util::ability_image(self.imgs, ability_id))
             .w_h(76.0, 76.0)
