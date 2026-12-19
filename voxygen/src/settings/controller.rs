@@ -462,6 +462,8 @@ impl ControllerSettings {
             GameInput::Fly => Some(Button::Simple(GilButton::Unknown)),
             GameInput::Sneak => Some(Button::Simple(GilButton::LeftThumb)),
             GameInput::CancelClimb => Some(Button::Simple(GilButton::East)),
+            GameInput::ToggleAutoClimb => Some(Button::Simple(GilButton::Unknown)),
+            GameInput::HoldClimb => Some(Button::Simple(GilButton::Unknown)),
             GameInput::ToggleLantern => Some(Button::Simple(GilButton::Unknown)),
             GameInput::Mount => Some(Button::Simple(GilButton::South)),
             GameInput::StayFollow => Some(Button::Simple(GilButton::Unknown)),
@@ -677,6 +679,11 @@ impl ControllerSettings {
                 mod2: Button::Simple(GilButton::Unknown),
             }),
             GameInput::CancelClimb => Some(LayerEntry {
+                button: Button::Simple(GilButton::Unknown),
+                mod1: Button::Simple(GilButton::Unknown),
+                mod2: Button::Simple(GilButton::Unknown),
+            }),
+            GameInput::ToggleAutoClimb | GameInput::HoldClimb => Some(LayerEntry {
                 button: Button::Simple(GilButton::Unknown),
                 mod1: Button::Simple(GilButton::Unknown),
                 mod2: Button::Simple(GilButton::Unknown),

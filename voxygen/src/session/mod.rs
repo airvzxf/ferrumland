@@ -1,3 +1,4 @@
+mod climb_input;
 pub mod interactable;
 mod pickup_all;
 pub mod settings_change;
@@ -113,6 +114,7 @@ pub struct SessionState {
     freecam_pos: Vec3<f32>,
     auto_walk: bool,
     walking_speed: bool,
+    climb_input: climb_input::ClimbInput,
     camera_clamp: bool,
     zoom_lock: bool,
     is_aiming: bool,
@@ -188,6 +190,7 @@ impl SessionState {
             freecam_pos: Vec3::zero(),
             auto_walk: false,
             walking_speed: false,
+            climb_input: Default::default(),
             camera_clamp: false,
             zoom_lock: false,
             is_aiming: false,
@@ -875,8 +878,10 @@ impl PlayState for SessionState {
                             },
                             GameInput::Respawn => {
                                 self.walking_speed = false;
-                                self.stop_auto_walk();
                                 if state && self.client.borrow_mut().respawn() {
+                                    // Respawn shares its key with Jump: only a
+                                    // real respawn stops auto-walk (nemesis #152).
+                                    self.stop_auto_walk();
                                     global_state.profile.tutorial.event_respawn();
                                     self.scene.screen_fade = -0.5;
                                 }
@@ -946,8 +951,36 @@ impl PlayState for SessionState {
                                     continue;
                                 }
                                 if state && controlling_char {
+                                    // Let go of the wall and stay off it while
+                                    // still pushing towards it (nemesis #80).
+                                    let wall = {
+                                        let client = self.client.borrow();
+                                        client
+                                            .current::<CharacterState>()
+                                            .filter(|cs| matches!(cs, CharacterState::Climb(_)))
+                                            .and(client.current::<comp::PhysicsState>())
+                                            .and_then(|physics| physics.on_wall)
+                                    };
+                                    if let Some(wall) = wall {
+                                        self.climb_input.let_go(wall);
+                                    }
                                     self.client.borrow_mut().cancel_climb();
                                 }
+                            },
+                            GameInput::ToggleAutoClimb if state => {
+                                let auto_climb = !global_state.settings.gameplay.auto_climb;
+                                settings_change::SettingsChange::Gameplay(
+                                    settings_change::Gameplay::ChangeAutoClimb(auto_climb),
+                                )
+                                .process(global_state, self);
+                                self.hud
+                                    .new_message(ChatType::Meta.into_msg(Content::localized(
+                                        if auto_climb {
+                                            "hud-climb-auto_on"
+                                        } else {
+                                            "hud-climb-auto_off"
+                                        },
+                                    )));
                             },
                             GameInput::MoveForward => {
                                 if state && global_state.settings.gameplay.stop_auto_walk_on_input {
@@ -977,9 +1010,7 @@ impl PlayState for SessionState {
                                 self.walking_speed = false;
                                 let is_trading = self.client.borrow().is_trading();
                                 if state && !is_trading && controlling_char {
-                                    if global_state.settings.gameplay.stop_auto_walk_on_input {
-                                        self.stop_auto_walk();
-                                    }
+                                    // Auto-walk goes on as auto-glide (nemesis #152).
                                     self.client.borrow_mut().toggle_glide();
                                     global_state.profile.tutorial.event_open_glider();
                                 }
@@ -1633,6 +1664,20 @@ impl PlayState for SessionState {
                     self.inputs.move_dir = Vec2::zero();
                 },
             };
+
+            // Keep the character off walls after letting go of one, or while
+            // automatic climbing is off and the hold key is up (nemesis #80).
+            let on_ground = self
+                .client
+                .borrow()
+                .current::<comp::PhysicsState>()
+                .is_some_and(|physics| physics.on_ground.is_some());
+            self.inputs.climb_blocked = self.climb_input.blocked(
+                global_state.settings.gameplay.auto_climb,
+                self.inputs_state.contains(&GameInput::HoldClimb),
+                on_ground,
+                self.inputs.move_dir,
+            );
 
             let mut outcomes = Vec::new();
 

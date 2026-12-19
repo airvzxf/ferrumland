@@ -235,6 +235,8 @@ impl ControlSettings {
             GameInput::Fly => char("H"),
             GameInput::Sneak => Key::Named(NamedKey::Shift),
             GameInput::CancelClimb => Key::Named(NamedKey::Shift),
+            GameInput::ToggleAutoClimb => char("U"),
+            GameInput::HoldClimb => char("Z"),
             GameInput::ToggleLantern => char("G"),
             GameInput::Mount => char("F"),
             GameInput::StayFollow => char("V"),
