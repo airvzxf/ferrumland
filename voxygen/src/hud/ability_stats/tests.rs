@@ -1,7 +1,11 @@
 use super::*;
 use common::{
     assets::{AssetExt, Ron},
-    comp::tool::Stats,
+    comp::{
+        ability::SwordStance,
+        skills::{AxeSkill, SwordSkill},
+        tool::{Stats, ToolKind},
+    },
 };
 use std::{collections::BTreeSet, path::Path};
 
@@ -198,4 +202,120 @@ fn every_ability_asset_gives_sane_numbers() {
     }
     assert!(checked > 300, "only {checked} ability files checked");
     assert!(variants.len() >= 25, "variants seen: {variants:?}");
+}
+
+fn sword_tree(ability_id: &str, skill: Skill, stance: Option<&Stance>) -> Option<String> {
+    let map = AbilityMap::load().read();
+    let set = map
+        .get_ability_set(&AbilitySpec::Tool(ToolKind::Sword))
+        .expect("sword ability set");
+    skill_tree_entry(
+        set,
+        ability_id,
+        skill,
+        &Inventory::with_empty(),
+        stance,
+        None,
+        None,
+    )
+    .map(|item| item.id.clone())
+}
+
+#[test]
+fn locked_skill_tree_ability_follows_the_stance() {
+    let crescent = Skill::Sword(SwordSkill::CrescentSlash);
+    let pseudo = "veloren.core.pseudo_abilities.sword.crescent_slash";
+    assert_eq!(
+        sword_tree(pseudo, crescent, None).as_deref(),
+        Some("common.abilities.sword.basic_crescent_slash")
+    );
+    let agile = Stance::Sword(SwordStance::Agile);
+    assert_eq!(
+        sword_tree(pseudo, crescent, Some(&agile)).as_deref(),
+        Some("common.abilities.sword.agile_crescent_slash")
+    );
+}
+
+#[test]
+fn skill_tree_icon_with_a_combo_version_shows_its_own_ability() {
+    let map = AbilityMap::load().read();
+    let set = map
+        .get_ability_set(&AbilitySpec::Tool(ToolKind::Axe))
+        .expect("axe ability set");
+    let inv = Inventory::with_empty();
+    let find = |id, skill| {
+        skill_tree_entry(set, id, Skill::Axe(skill), &inv, None, None, None)
+            .map(|item| item.id.clone())
+    };
+    // Execute and Maelstrom share one slot; Maelstrom needs a combo of 30.
+    let execute = "common.abilities.axe.execute";
+    let maelstrom = "common.abilities.axe.maelstrom";
+    assert_eq!(find(execute, AxeSkill::Execute).as_deref(), Some(execute));
+    assert_eq!(
+        find(maelstrom, AxeSkill::Maelstrom).as_deref(),
+        Some(maelstrom)
+    );
+}
+
+#[test]
+fn base_numbers_without_a_weapon_of_the_kind() {
+    let (ability, base) = skill_tree_ability(
+        Skill::Sword(SwordSkill::AgileQuickDraw),
+        "common.abilities.sword.agile_quick_draw",
+        &Inventory::with_empty(),
+        &SkillSet::default(),
+        None,
+        None,
+        None,
+    )
+    .expect("quick draw from the base sword set");
+    assert!(base);
+    let numbers = ability_numbers(&ability);
+    assert!(numbers.damage.is_some(), "{numbers:?}");
+    assert!(numbers.energy.is_some(), "{numbers:?}");
+}
+
+/// Every ability icon of the diary skill trees finds its ability, so its
+/// tooltip shows numbers even while it is locked.
+#[test]
+fn every_skill_tree_icon_finds_its_ability() {
+    let source = include_str!("../diary.rs");
+    let mut icons = 0;
+    for block in source.split("SkillIcon::Ability {").skip(1) {
+        // Only the fields of this icon.
+        let block = block.split('}').next().unwrap_or_default();
+        let field = |name: &str, end: &str| {
+            let start = block.find(name)? + name.len();
+            let len = block[start..].find(end)?;
+            Some(block[start..start + len].to_owned())
+        };
+        let (Some(skill), Some(ability_id)) =
+            (field("skill: Skill::", "),"), field("ability_id: \"", "\""))
+        else {
+            continue;
+        };
+        // `Sword(SwordSkill::CrescentSlash` -> `Sword(CrescentSlash)`
+        let (group, name) = skill.split_once('(').expect("Group(GroupSkill::Name");
+        let name = name.rsplit("::").next().expect("skill name");
+        let skill: Skill = ron::from_str(&format!("{group}({name})"))
+            .unwrap_or_else(|e| panic!("{group}({name}): {e}"));
+        icons += 1;
+        let found = skill_tree_ability(
+            skill,
+            &ability_id,
+            &Inventory::with_empty(),
+            &SkillSet::default(),
+            None,
+            None,
+            None,
+        );
+        let (ability, base) =
+            found.unwrap_or_else(|| panic!("{ability_id} ({skill:?}) not in its ability set"));
+        assert!(base);
+        let _ = ability_numbers(&ability);
+    }
+    assert!(
+        icons > 70,
+        "only {icons} skill tree icons found in diary.rs"
+    );
 }

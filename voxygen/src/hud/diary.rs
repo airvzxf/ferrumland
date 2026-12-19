@@ -3119,7 +3119,22 @@ impl Diary<'_> {
 
         let sp_cost = sp(self.localized_strings, self.skill_set, skill);
 
-        let description = format!("{description}\n{sp_cost}");
+        let mut description = format!("{description}\n{sp_cost}");
+        // Fork (#86): the ability's real numbers, also while it is locked.
+        let ability = ability_stats::skill_tree_ability(
+            skill,
+            ability_id,
+            self.inventory,
+            self.skill_set,
+            self.stance,
+            self.combo,
+            self.buffs,
+        );
+        if let Some(numbers) =
+            ability_stats::skill_tree_numbers_text(ability, self.localized_strings)
+        {
+            description = format!("{}\n\n{numbers}", description.trim_end());
+        }
 
         let button = Button::image(util::ability_image(self.imgs, ability_id))
             .w_h(76.0, 76.0)

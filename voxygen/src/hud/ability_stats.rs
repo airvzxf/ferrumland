@@ -11,9 +11,14 @@ use common::{
     comp::{
         Buffs, Combo, Inventory, SkillSet, Stance,
         ability::{Ability, CharacterAbility},
-        item::ItemKind,
+        item::{
+            ItemKind,
+            tool::{AbilityItem, AbilityKind, AbilityMap, AbilitySet, AbilitySpec},
+        },
         melee::{MeleeConstructor, MeleeConstructorKind},
         projectile::ProjectileConstructor,
+        skills::Skill,
+        skillset::SkillGroupKind,
         slot::EquipSlot,
     },
     states::finisher_melee::ScalingTarget,
@@ -658,4 +663,107 @@ pub fn auxiliary_ability(
             .clone()
             .adjusted_by_skills(skill_set, tool_kind),
     )
+}
+
+/// The entry of `set` behind an icon of a weapon skill tree: the ability
+/// named `ability_id` that `skill` unlocks, whether it is unlocked or not.
+///
+/// A contextual ability (a stance, dual wielding, a combo) gives the version
+/// the current context would use, or else the last one, which is the one
+/// without requirements.
+fn skill_tree_entry<'a>(
+    set: &'a AbilitySet<AbilityItem>,
+    ability_id: &str,
+    skill: Skill,
+    inventory: &Inventory,
+    stance: Option<&Stance>,
+    combo: Option<&Combo>,
+    buffs: Option<&Buffs>,
+) -> Option<&'a AbilityItem> {
+    set.guard
+        .iter()
+        .chain([&set.primary, &set.secondary])
+        .chain(&set.abilities)
+        .find_map(|kind| match kind {
+            AbilityKind::Simple(_, item) => (item.id == ability_id).then_some(item),
+            AbilityKind::Contextualized {
+                pseudo_id,
+                abilities,
+            } => {
+                if pseudo_id != ability_id && abilities.iter().all(|(_, (_, a))| a.id != ability_id)
+                {
+                    return None;
+                }
+                // Drop the skill requirement, so a locked ability still
+                // picks the version of the current context.
+                let unlocked = abilities
+                    .iter()
+                    .filter(|(_, (s, _))| *s == Some(skill))
+                    .map(|(context, (_, a))| (*context, (None, a)))
+                    .collect::<Vec<_>>();
+                let fallback = unlocked.last().map(|(_, (_, a))| *a);
+                AbilityKind::Contextualized {
+                    pseudo_id: String::new(),
+                    abilities: unlocked,
+                }
+                .ability(None, stance, Some(inventory), combo, buffs)
+                .map(|(a, _)| *a)
+                .or(fallback)
+            },
+        })
+}
+
+/// The ability behind an icon of a weapon skill tree, also while it is still
+/// locked, with the skill tree applied like when it is used.
+///
+/// It comes from the equipped weapon of the tree's kind, scaled by its stats.
+/// With no such weapon it is the base ability of the kind, and the bool is
+/// true.
+pub fn skill_tree_ability(
+    skill: Skill,
+    ability_id: &str,
+    inventory: &Inventory,
+    skill_set: &SkillSet,
+    stance: Option<&Stance>,
+    combo: Option<&Combo>,
+    buffs: Option<&Buffs>,
+) -> Option<(CharacterAbility, bool)> {
+    let Some(SkillGroupKind::Weapon(tool_kind)) = skill.skill_group_kind() else {
+        return None;
+    };
+    let entry = |set| skill_tree_entry(set, ability_id, skill, inventory, stance, combo, buffs);
+    let equipped = [EquipSlot::ActiveMainhand, EquipSlot::ActiveOffhand]
+        .into_iter()
+        .filter_map(|slot| inventory.equipped(slot))
+        .filter(|item| matches!(&*item.kind(), ItemKind::Tool(tool) if tool.kind == tool_kind))
+        .find_map(|item| Some(entry(&item.item_config()?.abilities)?.ability.clone()));
+    let (ability, base) = match equipped {
+        Some(ability) => (ability, false),
+        None => {
+            let map = AbilityMap::load().read();
+            let set = map.get_ability_set(&AbilitySpec::Tool(tool_kind))?;
+            (entry(set)?.ability.clone(), true)
+        },
+    };
+    Some((ability.adjusted_by_skills(skill_set, Some(tool_kind)), base))
+}
+
+/// The numbers of a skill tree icon, ready to append to its tooltip; headed
+/// by a note when they are the base values because no weapon of the tree's
+/// kind is equipped.
+pub fn skill_tree_numbers_text(
+    ability: Option<(CharacterAbility, bool)>,
+    loc: &Localization,
+) -> Option<String> {
+    let (ability, base) = ability?;
+    let numbers = ability_numbers(&ability);
+    if numbers.is_empty() {
+        return None;
+    }
+    let text = numbers_text(&numbers, loc);
+    Some(if base {
+        format!("{}\n{text}", loc.get_msg("hud-ability-stats-base"))
+    } else {
+        text
+    })
 }
