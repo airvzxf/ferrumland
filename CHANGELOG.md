@@ -48,6 +48,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Sfx priority system; more important sfx can override less important ones
 - Quest log: the map's left panel lists your active quests (follow on map, details, centre map), quest markers follow their target and point back to the giver once it is gone, and `/quests` and `/quest <id>` print them in chat.
 - Added a "Remember password" option to the menu for securely storing login credentials on Linux
+- Speech bubble text now fades off based on distance from player.
 
 ### Changed
 
@@ -84,6 +85,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Panic related to lag spikes
 - Keys held while switching to another window (such as Alt in Alt+Tab) no longer stay pressed.
 - Plugins now properly initialize on clients and don't abort during first download due to Outcome messages
+- Plugin to player message sending and many plugin loading fixes
+- Speech bubbles are now overlayed on screen based on distance from camera.
 
 ## [0.18.0] - 2026-01-23
 
