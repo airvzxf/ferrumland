@@ -1,0 +1,22 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 256 256">
+<g transform="translate(35.624 8.000) scale(2.6667)">
+<g fill-rule="evenodd" stroke-width=".3" stroke-linejoin="round">
+<path fill="#2e353e" stroke="#2e353e" d="M34.64 80L34.64 90L43.30 85L43.30 75Z"/>
+<path fill="#323a44" stroke="#323a44" d="M25.98 65L25.98 75L34.64 70ZM43.30 65L43.30 75L51.96 70L51.96 60Z"/>
+<path fill="#3d6042" stroke="#3d6042" d="M25.98 55L25.98 65L34.64 60L34.64 50ZM43.30 55L43.30 65L69.28 50L69.28 40L60.62 35L69.28 30L69.28 40Z"/>
+<path fill="#3f4a57" stroke="#3f4a57" d="M25.98 75L25.98 85L34.64 90L34.64 80Z"/>
+<path fill="#454d57" stroke="#454d57" d="M34.64 30L34.64 40L60.62 25L60.62 15Z"/>
+<path fill="#46515f" stroke="#46515f" d="M17.32 60L17.32 70L25.98 75L25.98 65ZM34.64 70L43.30 65L43.30 75Z"/>
+<path fill="#55865c" stroke="#55865c" d="M0.00 30L0.00 50L25.98 65L25.98 55L0.00 40L8.66 35ZM34.64 50L34.64 60L43.30 65L43.30 55Z"/>
+<path fill="#606c79" stroke="#606c79" d="M8.66 15L8.66 25L34.64 40L34.64 30Z"/>
+<path fill="#6ba974" stroke="#6ba974" d="M0.00 30L8.66 25L34.64 40L60.62 25L69.28 30L60.62 35L69.28 40L43.30 55L34.64 50L25.98 55L0.00 40L8.66 35Z"/>
+<path fill="#798899" stroke="#798899" d="M8.66 15L25.98 5L25.98 15L34.64 20L43.30 15L43.30 5L60.62 15L34.64 30Z"/>
+<path fill="#93989d" stroke="#93989d" d="M34.64 10L34.64 20L43.30 15L43.30 5Z"/>
+<path fill="#ccd5db" stroke="#ccd5db" d="M25.98 5L25.98 15L34.64 20L34.64 10Z"/>
+<path fill="#d86d1e" stroke="#d86d1e" d="M34.64 70L34.64 80L43.30 75Z"/>
+<path fill="#e08d37" stroke="#e08d37" d="M34.64 60L34.64 70L43.30 65Z"/>
+<path fill="#f67c22" stroke="#f67c22" d="M25.98 75L34.64 70L34.64 80Z"/>
+<path fill="#ffa03e" stroke="#ffa03e" d="M25.98 65L34.64 60L34.64 70Z"/>
+<path fill="#ffffff" stroke="#ffffff" d="M25.98 5L34.64 0L43.30 5L34.64 10Z"/>
+</g></g>
+</svg>

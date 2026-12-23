@@ -38,12 +38,12 @@ discord = ["discord-sdk"]
 bin_cmd_doc_gen = []
 
 # We don't ship egui with published release builds so a separate feature is required that excludes it.
-# "discord" is off: it uses the Discord application of Veloren, so Discord would show that name.
 default-publish = [
     "singleplayer",
     "native-dialog",
     "plugins",
     "simd",
+    "discord",
 ]
 default = ["default-publish", "hot-reloading", "shaderc-from-source", "egui-ui"]
 
