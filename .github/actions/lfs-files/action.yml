@@ -1,0 +1,19 @@
+name: LFS files
+description: >-
+  Puts the LFS files in the checkout. They come from a cache when there is one,
+  because every download counts against the account's monthly LFS bandwidth
+  (10 GiB, and a full checkout is almost 0.5 GiB).
+
+runs:
+  using: composite
+  steps:
+    - id: key
+      shell: bash
+      run: echo "hash=$(git lfs ls-files --long | cut -d' ' -f1 | sort | sha256sum | cut -d' ' -f1)" >> "$GITHUB_OUTPUT"
+    - uses: actions/cache@v6
+      with:
+        path: .git/lfs/objects
+        key: lfs-${{ steps.key.outputs.hash }}
+        restore-keys: lfs-
+    - shell: bash
+      run: git lfs pull

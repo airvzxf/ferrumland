@@ -1,0 +1,54 @@
+# The same two checks that Veloren runs on its merge requests, with its scripts
+# and its image, so an upstream sync brings any change made to them.
+#
+# The rest of Veloren's pipeline (.gitlab/) is left out on purpose:
+# - translation, benchmarks and coverage only feed Veloren's own database and
+#   badges.
+# - security: `cargo audit` fails on advisories in upstream's dependencies.
+# - release builds take hours and there is nothing to publish yet.
+#
+# A merge runs no checks: a pull request is already tested merged into main.
+name: Checks
+
+on:
+  pull_request:
+    paths-ignore:
+      - "**.md"
+      - "docs/**"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: checks-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  code-quality:
+    runs-on: ubuntu-latest
+    timeout-minutes: 120
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          # The next step looks at every commit of the pull request.
+          fetch-depth: 0
+      - name: Files that belong in LFS are LFS pointers
+        run: git lfs fsck --pointers "origin/${{ github.base_ref || github.event.repository.default_branch }}..HEAD"
+      - name: Clippy and rustfmt
+        run: .github/scripts/ci-image.sh .gitlab/scripts/code-quality.sh
+
+  unittests:
+    runs-on: ubuntu-latest
+    timeout-minutes: 120
+    steps:
+      - uses: actions/checkout@v7
+      - uses: ./.github/actions/lfs-files
+      # The tests ended with 2 GB free. These come with the runner: the Android
+      # and Haskell tools.
+      - name: Make room on the disk
+        run: |
+          sudo rm -rf /usr/local/lib/android /usr/local/.ghcup
+          df -h /
+      - name: Tests
+        run: .github/scripts/ci-image.sh .gitlab/scripts/unittest.sh
