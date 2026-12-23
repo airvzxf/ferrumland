@@ -128,17 +128,19 @@ status() {
     else
         echo "Who can enter: the admins and the list of guests"
     fi
-    ask /metrics | awk '
-        $1 == "clients_connected" { online += $2 }
+    # Twice, to know how the server is now and not since it started.
+    { ask /metrics && sleep 3 && ask /metrics; } | awk '
+        $1 == "clients_connected" { online = $2 }
         /^clients_disconnected/ { online -= $2 }
         $1 == "chonks_count" { chunks = $2 }
         $1 == "entity_count" { entities = $2 }
-        $1 == "tick_time_hist_sum" { seconds = $2 }
-        $1 == "tick_time_hist_count" { ticks = $2 }
+        $1 == "tick_time_hist_sum" { seconds = $2 - last_seconds; last_seconds = $2 }
+        $1 == "tick_time_hist_count" { ticks = $2 - last_ticks; last_ticks = $2; reads++ }
         END {
+            if (reads < 2) { print "The server gives no metrics."; exit }
             printf "Connected: %d  Chunks: %d  Entities: %d\n", online, chunks, entities
             # The game runs at 30 ticks per second, so 33 ms is the limit.
-            if (ticks) printf "Average tick since it started: %.1f ms\n", 1000 * seconds / ticks
+            printf "Average tick: %.1f ms\n", ticks ? 1000 * seconds / ticks : 0
         }'
 }
 
