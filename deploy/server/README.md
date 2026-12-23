@@ -1,7 +1,8 @@
 # A Ferrumland server in a container
 
 Everything that defines the server is in this folder. The machine that runs it
-only needs Podman 5 and systemd; nothing else is installed or configured there.
+needs systemd, Podman 5 with what it uses to run without root (`passt` and
+`uidmap`), and SSH if it is another machine. Nothing else is installed there.
 
 ```sh
 cd deploy/server
@@ -48,6 +49,8 @@ admin with the name of your account, and invite the others from the game:
 
 **With an empty list of guests, the game lets everybody in.** The list of a new
 server has a guest that nobody can be, so it does not get empty by accident.
+Change the list from the game and not by hand: when the game cannot read it, it
+starts with an empty one.
 
 ## Ports
 
@@ -56,6 +59,37 @@ server has a guest that nobody can be, so it does not get empty by accident.
 | 14004/tcp | The game | Everybody |
 | 14006/udp | Lets a client ask if the server is there | Everybody |
 | 14005/tcp | Metrics of the server | Only the machine itself |
+
+Many hosting providers have a firewall of their own in front of the machine.
+Open the first two ports there, for IPv4 and IPv6.
+
+## How many players
+
+The settings, 20 players who see up to 10 chunks away, are for a machine with 2
+processors. Nobody has tried more players far from each other. This is what such a machine (AMD EPYC Milan, 8 GB of memory) did on
+2026-12-23 with 20 bots far from each other:
+
+| 20 bots, view distance 10 | Average tick | 99 % of the ticks | Processors | Memory |
+|---|---|---|---|---|
+| All arrive in new land at once | up to 15 ms | under 24 ms | up to 1.4 | 1.7 GB |
+| Still, with their land loaded | 9 ms | under 16 ms | 0.5 | 1.7 GB |
+| All walk through new land | up to 10 ms | under 24 ms | up to 1.3 | 1.7 GB |
+
+The game runs at 30 ticks per second, so it slows down when a tick takes more
+than 33 ms. Real players ask for more than these bots, which neither fight nor
+visit towns: read the table as the best case, and look at `status` while people
+play.
+
+What runs out first is not the tick but the land. With 2 processors the game
+creates it with only one, about 50 chunks per second, and a player who walks
+through new land needs 2 × distance × 0.28 of them per second. So about 8
+players can explore different places at once with a view distance of 10, and
+only 4 with 20. With more, nothing slows down, but they see less far until they
+stop: the 20 bots that walked had about half of their land. Players who are
+together share it.
+
+With another machine, change `max_players` and `max_view_distance` in
+`game-settings.ron`. The bots are in `client/src/bin/swarm.rs`.
 
 ## Data
 
@@ -67,5 +101,9 @@ database, and then the old one cannot read it. To restore it on a machine withou
 podman volume create ferrumland-server
 podman volume import ferrumland-server FILE
 ```
+
+An old copy never goes on top of newer data: remove the volume first, with `down`
+and `podman volume rm ferrumland-server`. To go back to an older version, build
+the image from its commit and restore the copy of that time.
 
 `down` removes the service and keeps the data.
