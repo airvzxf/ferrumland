@@ -13,9 +13,9 @@ use tracing::{debug, info, warn};
 
 /// Discord app id
 ///
-/// **Note:** currently a private app created for testing purposes, can be
-/// shared to a team or replaced entirely later on
-const DISCORD_APP_ID: ds::AppId = 1006661232465563698;
+/// The application is Ferrumland's own. Its owner uploads the pictures named
+/// below in the Discord developer portal, under Rich Presence.
+const DISCORD_APP_ID: ds::AppId = 1585167801805709375;
 
 /// Discord presence update command
 #[derive(Debug, Clone)]
