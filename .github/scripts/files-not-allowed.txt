@@ -1,0 +1,21 @@
+# LFS objects that came with Veloren under CC BY-NC-SA 4.0. check-licenses.sh
+# fails if one of them is in the game again, whatever its path is.
+8e408194685e6f67cecdc3f6c0b175613f804773e1e5454b47f75e28e00e823a  assets/voxygen/audio/soundtrack/cave/cavernous_hollow.ogg
+28543be4d93d52510911e69dc00b66496bb6e136c1abce34f918ab47dfb33bb8  assets/voxygen/audio/soundtrack/dungeon/a_hearts_ice-cold_protection.ogg
+90f7062dd61478f69d360eaaecdc10276ddd594cc030dc865bdee4926a5a45ea  assets/voxygen/audio/soundtrack/dungeon/still_hearts_coffin.ogg
+5976b87a6521e4a30380384d1f66f94adb4f591658262e2a12b087cd569af903  assets/voxygen/audio/soundtrack/overworld/ballerine_macabre.ogg
+55ae7ddffa2e510f4cdbde990901032ae4f6c819005047df57986a9a98549ec3  assets/voxygen/audio/soundtrack/overworld/moonlit_canopy.ogg
+f52a0a44107a942aac45ccbe1c0fb0cd77bba2ac558f92490da1fcf603c2d8ce  assets/voxygen/audio/soundtrack/overworld/stargazing.ogg
+8f31a2412de4cf85f253bd8b2229fd1633ce402835a850dd16a82143153f5c5e  assets/voxygen/audio/soundtrack/town/life_of_a_background_mob.ogg
+3df4e3c3c293d302f08e5f48149c8c77cf36bde84947c77b940c65b57a358d79  assets/voxygen/voxel/glider/vroom.vox
+39eb3c7e9d2f14fd23b29c21b562045b3afea2132f5ad622a9750b6bde5f9606  assets/voxygen/voxel/item/mineral/ingot/bloodsteel.vox
+a9c88aa9d127e5a2cd7cfc0b5969f6c5b4c863a9eea56554d2e28042f85625e2  assets/voxygen/voxel/item/mineral/ingot/bronze.vox
+39254c50fa450c65988539c1022ee85ef584a11bba3efc7f71110e7db45daacd  assets/voxygen/voxel/item/mineral/ingot/cobalt.vox
+af3047ab63e3706b4950a0401d3595a3ed3b01546c0957a0363c6e55b03fda55  assets/voxygen/voxel/item/mineral/ingot/copper.vox
+c2cbb84e228211dbbd87ca7030fd58f2610925322699f86433210033f66fcd19  assets/voxygen/voxel/item/mineral/ingot/gold.vox
+d987eb7fe5363d3680dbe6583ca35d8b801686911e6e7461bf5c6fdd8cfaddcf  assets/voxygen/voxel/item/mineral/ingot/iron.vox
+92cf0b6f95a222ea2d482c960c287a291850f6f354815f3fcf4fa8c6fcf7edb0  assets/voxygen/voxel/item/mineral/ingot/orichalcum.vox
+cabd489263b2ecfc803d8e0a8e38e024e16c9627bf669ee859f4073644ca72cf  assets/voxygen/voxel/item/mineral/ingot/silver.vox
+25be52c1398076745fb72f79581ffdb06a5e2ca2ab22a6a47bd3e61fc04ab39e  assets/voxygen/voxel/item/mineral/ingot/steel.vox
+745e1d0f344b637e7080d9bbeb0c12ca1609e00526179ca326e6b5585679b2ff  assets/voxygen/voxel/item/mineral/ingot/tin.vox
+a558c0abffa4129ca9be6b5fdcbf8e46dd8ea6c9dcc6b91ecb706b36f4066d85  assets/voxygen/voxel/sprite/wood/wood.vox

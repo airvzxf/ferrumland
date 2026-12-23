@@ -49,8 +49,8 @@ Keep the notices that the license asks for. Add the author, the license and the
 link of every picture, model, sound, song or font to
 [`assets/credits.ron`](assets/credits.ron) in the same pull request.
 
-Some files that came with Veloren do not meet this rule yet. They will be
-replaced; please do not add more.
+Some sounds that came with Veloren have an unknown author, so they do not meet
+this rule yet: `credits.ron` lists them under "Unknown". Please do not add more.
 
 ## The license of what you send
 
