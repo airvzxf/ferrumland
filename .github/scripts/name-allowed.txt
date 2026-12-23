@@ -14,13 +14,8 @@ client/i18n/src/bin/i18n_check.rs: .about("Tool to check your Veloren localisati
 client/i18n/src/branding.rs: let src = "veloren-core-sword = Sword\nlink = https://veloren.net/account/";
 client/src/lib.rs: let auth_server = "auth.veloren.net";
 common/assets/src/fs.rs: panic!("Canary asset `canary.canary` was present but did not contain the expected data. This *heavily* implies that you've not correctly set up Git LFS (Large File Storage). Visit `https://book.veloren.net/contributors/development-tools.html#git-lfs` for more information about setting up Git LFS.");
-common/assets/src/lib.rs: paths.push(format!("{}/.local/share/veloren/", result).into());
-common/assets/src/lib.rs: paths.push(format!("{}/veloren/", fallback_path).into());
-common/assets/src/lib.rs: paths.push(format!("{}/veloren/", result).into());
-common/assets/src/lib.rs: result.split(':').for_each(|x| paths.push(format!("{}/veloren/", x).into()));
 common/base/src/branding.rs: pub const ORIGINAL_NAME: &str = "Veloren";
 common/base/src/branding.rs: pub const ORIGINAL_URL: &str = "https://veloren.net";
-common/base/src/userdata_dir.rs: Some(s) if s.eq_ignore_ascii_case("system") => Some(directories_next::ProjectDirs::from("net", "veloren", "veloren")
 common/query_server/src/proto.rs: pub(crate) const VELOREN_HEADER: [u8; 7] = *b"veloren";
 common/src/comp/inventory/item/mod.rs: "Attempted to load an asset from a specifier reserved for core veloren functions. \
 server-cli/src/cli.rs: author = "The Ferrumland devs <https://github.com/airvzxf/ferrumland>, based on Veloren, by the Veloren devs <https://gitlab.com/veloren/veloren>",
