@@ -4,6 +4,7 @@
     server_name: "Ferrumland",
     // Accounts are still the ones of Veloren.
     auth_server_address: Some("https://auth.veloren.net"),
+    // For a machine with 2 processors. README.md has the measurements.
     max_players: 20,
-    max_view_distance: Some(20),
+    max_view_distance: Some(10),
 )
