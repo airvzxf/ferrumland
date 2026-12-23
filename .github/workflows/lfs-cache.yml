@@ -1,0 +1,23 @@
+# Pull requests can read the caches of main but not those of each other, so
+# main keeps one for all of them.
+name: LFS cache
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+# One at a time and never cancelled: the next run reuses what this one saves.
+concurrency:
+  group: lfs-cache
+
+jobs:
+  lfs-cache:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v7
+      - uses: ./.github/actions/lfs-files
