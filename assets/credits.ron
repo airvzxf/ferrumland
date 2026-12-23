@@ -33,7 +33,375 @@
     /// )
     /// ```
 
-    music: [],
+    // One entry for each song of the soundtracks; in the ones made of several files,
+    // the path is that of the first.
+    music: [
+        (
+            name: "Down The Rabbit Hole",
+            authors: ["badbbad"],
+            asset_path: "voxygen/audio/soundtrack/cave/down_the_rabbit_hole.ogg",
+        ),
+        (
+            name: "Mineral Deposits",
+            authors: ["Aeronic"],
+            asset_path: "voxygen/audio/soundtrack/cave/mineral_deposits.ogg",
+        ),
+        (
+            name: "Saturated Hallows",
+            authors: ["Flashbang"],
+            asset_path: "voxygen/audio/soundtrack/cave/saturated_hallows.ogg",
+        ),
+        (
+            name: "Stars Like Stalactites",
+            authors: ["DragonDee"],
+            asset_path: "voxygen/audio/soundtrack/cave/stars_like_stalactites.ogg",
+        ),
+        (
+            name: "Cobbled Halls",
+            authors: ["Crow"],
+            asset_path: "voxygen/audio/soundtrack/dungeon/cobbled_halls.ogg",
+        ),
+        (
+            name: "Dank Dungeon",
+            authors: ["Aeronic"],
+            asset_path: "voxygen/audio/soundtrack/dungeon/dank_dungeon.ogg",
+        ),
+        (
+            name: "Mysty Temple",
+            authors: ["Tiny"],
+            asset_path: "voxygen/audio/soundtrack/dungeon/mysty_temple.ogg",
+        ),
+        (
+            name: "Ruination",
+            authors: ["Aeronic"],
+            asset_path: "voxygen/audio/soundtrack/dungeon/ruination.ogg",
+        ),
+        (
+            name: "Sacred Temple",
+            authors: ["Aeronic"],
+            asset_path: "voxygen/audio/soundtrack/dungeon/sacred_temple.ogg",
+        ),
+        (
+            name: "Thrumming Waters",
+            authors: ["Jeremiah Sweeney"],
+            asset_path: "voxygen/audio/soundtrack/dungeon/thrumming_waters.ogg",
+        ),
+        (
+            name: "Vast Onslaught",
+            authors: ["Aeronic"],
+            asset_path: "voxygen/audio/soundtrack/dungeon/vast_onslaught.ogg",
+        ),
+        (
+            name: "A Cold Breeze Blows",
+            authors: ["Stone Music Productions"],
+            asset_path: "voxygen/audio/soundtrack/overworld/a_cold_breeze_blows.ogg",
+        ),
+        (
+            name: "A Hero's Sorrow",
+            authors: ["Oolnokk"],
+            asset_path: "voxygen/audio/soundtrack/overworld/a_heros_sorrow.ogg",
+        ),
+        (
+            name: "A Peaceful Moment",
+            authors: ["ThanosFisherman"],
+            asset_path: "voxygen/audio/soundtrack/overworld/a_peaceful_moment.ogg",
+        ),
+        (
+            name: "A Solemn Quest",
+            authors: ["Eden"],
+            asset_path: "voxygen/audio/soundtrack/overworld/a_solemn_quest.ogg",
+        ),
+        (
+            name: "Adventurous Soul",
+            authors: ["Crow"],
+            asset_path: "voxygen/audio/soundtrack/overworld/adventurous_soul.ogg",
+        ),
+        (
+            name: "Ahuyo del Desierto",
+            authors: ["KHANIBALMUSIC"],
+            asset_path: "voxygen/audio/soundtrack/overworld/ahuyo_del_desierto.ogg",
+        ),
+        (
+            name: "ALMA",
+            authors: ["KHANIBALMUSIC"],
+            asset_path: "voxygen/audio/soundtrack/overworld/alma.ogg",
+        ),
+        (
+            name: "Aventure Fantastic",
+            authors: ["Federico Orfanó"],
+            asset_path: "voxygen/audio/soundtrack/overworld/aventure_fantastic.ogg",
+        ),
+        (
+            name: "Between The Fairies",
+            authors: ["badbbad"],
+            asset_path: "voxygen/audio/soundtrack/overworld/between_the_fairies.ogg",
+        ),
+        (
+            name: "Calling Wild",
+            authors: ["Ultimafounding"],
+            asset_path: "voxygen/audio/soundtrack/overworld/calling_wild.ogg",
+        ),
+        (
+            name: "Calming Hills",
+            authors: ["Ultimafounding; mixed by Robotnik"],
+            asset_path: "voxygen/audio/soundtrack/overworld/calming_hills.ogg",
+        ),
+        (
+            name: "Campfire Stories",
+            authors: ["badbbad"],
+            asset_path: "voxygen/audio/soundtrack/overworld/campfire_stories.ogg",
+        ),
+        (
+            name: "Desert At Night",
+            authors: ["Federico Orfanó"],
+            asset_path: "voxygen/audio/soundtrack/overworld/desert_at_night.ogg",
+        ),
+        (
+            name: "Desert Horizons",
+            authors: ["Federico Orfanó"],
+            asset_path: "voxygen/audio/soundtrack/overworld/desert_horizons.ogg",
+        ),
+        (
+            name: "Drifting Along",
+            authors: ["DaforLynx"],
+            asset_path: "voxygen/audio/soundtrack/overworld/drifting_along.ogg",
+        ),
+        (
+            name: "Ecos del Paraiso",
+            authors: ["KHANIBALMUSIC"],
+            asset_path: "voxygen/audio/soundtrack/overworld/ecos_del_paraiso.ogg",
+        ),
+        (
+            name: "Ethereal Bonds",
+            authors: ["Aeronic"],
+            asset_path: "voxygen/audio/soundtrack/overworld/ethereal_bonds.ogg",
+        ),
+        (
+            name: "Everbearing",
+            authors: ["DaforLynx"],
+            asset_path: "voxygen/audio/soundtrack/overworld/everbearing.ogg",
+        ),
+        (
+            name: "Field Grazing",
+            authors: ["Aeronic"],
+            asset_path: "voxygen/audio/soundtrack/overworld/field_grazing.ogg",
+        ),
+        (
+            name: "Follow the Signs",
+            authors: ["Oolnokk"],
+            asset_path: "voxygen/audio/soundtrack/overworld/follow_the_signs.ogg",
+        ),
+        (
+            name: "Graceful Journey",
+            authors: ["Tobias Thy - (Thy SFX)"],
+            asset_path: "voxygen/audio/soundtrack/overworld/graceful_journey.ogg",
+        ),
+        (
+            name: "Highland of the Hawk",
+            authors: ["badbbad"],
+            asset_path: "voxygen/audio/soundtrack/overworld/highland_of_the_hawk.ogg",
+        ),
+        (
+            name: "Into The Dark Forest",
+            authors: ["Aeronic"],
+            asset_path: "voxygen/audio/soundtrack/overworld/into_the_dark_forest.ogg",
+        ),
+        (
+            name: "Jungla Estrellada",
+            authors: ["KHANIBALMUSIC"],
+            asset_path: "voxygen/audio/soundtrack/overworld/jungla_estrellada.ogg",
+        ),
+        (
+            name: "Jungle Ambient",
+            authors: ["badbbad"],
+            asset_path: "voxygen/audio/soundtrack/overworld/jungle_ambient.ogg",
+        ),
+        (
+            name: "Just The Beginning",
+            authors: ["badbbad"],
+            asset_path: "voxygen/audio/soundtrack/overworld/just_the_beginning.ogg",
+        ),
+        (
+            name: "Leap of Faith",
+            authors: ["Aeronic"],
+            asset_path: "voxygen/audio/soundtrack/overworld/leap_of_faith.ogg",
+        ),
+        (
+            name: "Legoom's Lament",
+            authors: ["DaforLynx"],
+            asset_path: "voxygen/audio/soundtrack/overworld/legooms_lament.ogg",
+        ),
+        (
+            name: "Limits",
+            authors: ["badbbad"],
+            asset_path: "voxygen/audio/soundtrack/overworld/limits.ogg",
+        ),
+        (
+            name: "Lost Among Vast",
+            authors: ["unii"],
+            asset_path: "voxygen/audio/soundtrack/overworld/lost_among_vast.ogg",
+        ),
+        (
+            name: "Moonbeams",
+            authors: ["Aeronic"],
+            asset_path: "voxygen/audio/soundtrack/overworld/moonbeams.ogg",
+        ),
+        (
+            name: "Oasis en el Desierto",
+            authors: ["KHANIBALMUSIC"],
+            asset_path: "voxygen/audio/soundtrack/overworld/oasis_en_el_desierto.ogg",
+        ),
+        (
+            name: "Oceania",
+            authors: ["Eden"],
+            asset_path: "voxygen/audio/soundtrack/overworld/oceania.ogg",
+        ),
+        (
+            name: "Raising Below Like Thunder",
+            authors: ["Rarnage"],
+            asset_path: "voxygen/audio/soundtrack/overworld/raising_below_like_thunder.ogg",
+        ),
+        (
+            name: "Serene Meadows",
+            authors: ["Aeronic"],
+            asset_path: "voxygen/audio/soundtrack/overworld/serene_meadows.ogg",
+        ),
+        (
+            name: "Short Meandering",
+            authors: ["Ap1evideogame"],
+            asset_path: "voxygen/audio/soundtrack/overworld/short_meandering.ogg",
+        ),
+        (
+            name: "Snowtop Volume",
+            authors: ["Aeronic"],
+            asset_path: "voxygen/audio/soundtrack/overworld/snowtop_volume.ogg",
+        ),
+        (
+            name: "Soaring Skies",
+            authors: ["unii"],
+            asset_path: "voxygen/audio/soundtrack/overworld/soaring_skies.ogg",
+        ),
+        (
+            name: "Song of the Eldwood",
+            authors: ["DaforLynx"],
+            asset_path: "voxygen/audio/soundtrack/overworld/song_of_the_eldwood.ogg",
+        ),
+        (
+            name: "The Heavens Weep",
+            authors: ["Oolnokk"],
+            asset_path: "voxygen/audio/soundtrack/overworld/the_heavens_weep.ogg",
+        ),
+        (
+            name: "The Summit Awaits",
+            authors: ["unii"],
+            asset_path: "voxygen/audio/soundtrack/overworld/the_summit_awaits.ogg",
+        ),
+        (
+            name: "The Undergrowth",
+            authors: ["Oolnokk"],
+            asset_path: "voxygen/audio/soundtrack/overworld/the_undergrowth.ogg",
+        ),
+        (
+            name: "Torii",
+            authors: ["FaceImplosion"],
+            asset_path: "voxygen/audio/soundtrack/overworld/torii.ogg",
+        ),
+        (
+            name: "Travel By Night",
+            authors: ["Oolnokk"],
+            asset_path: "voxygen/audio/soundtrack/overworld/travel_by_night.ogg",
+        ),
+        (
+            name: "True Nature",
+            authors: ["DaforLynx"],
+            asset_path: "voxygen/audio/soundtrack/overworld/true_nature.ogg",
+        ),
+        (
+            name: "Verdant Glades",
+            authors: ["Aeronic"],
+            asset_path: "voxygen/audio/soundtrack/overworld/verdant_glades.ogg",
+        ),
+        (
+            name: "Wandering Voices",
+            authors: ["Aeronic"],
+            asset_path: "voxygen/audio/soundtrack/overworld/wandering_voices.ogg",
+        ),
+        (
+            name: "Winter Falls",
+            authors: ["DaforLynx"],
+            asset_path: "voxygen/audio/soundtrack/overworld/winter_falls.ogg",
+        ),
+        (
+            name: "A Rest Under the Sunset",
+            authors: ["phoenix13032005"],
+            asset_path: "voxygen/audio/soundtrack/town/a_rest_under_the_sunset.ogg",
+        ),
+        (
+            name: "A Tale Worth Telling",
+            authors: ["Oolnokk; mixed by cereal7"],
+            asset_path: "voxygen/audio/soundtrack/town/a_tale_worth_telling.ogg",
+        ),
+        (
+            name: "Bustle and Bloom",
+            authors: ["DaforLynx"],
+            asset_path: "voxygen/audio/soundtrack/town/bustle_and_bloom.ogg",
+        ),
+        (
+            name: "Fiesta Del Pueblo",
+            authors: ["Aeronic; mixed by Robotnik"],
+            asset_path: "voxygen/audio/soundtrack/town/fiesta_del_pueblo.ogg",
+        ),
+        (
+            name: "Fill The Mugs",
+            authors: ["phoenix13032005"],
+            asset_path: "voxygen/audio/soundtrack/town/fill_the_mugs.ogg",
+        ),
+        (
+            name: "I'm Home",
+            authors: ["badbbad"],
+            asset_path: "voxygen/audio/soundtrack/town/im_home.ogg",
+        ),
+        (
+            name: "Into the Mines",
+            authors: ["Stone Music Productions"],
+            asset_path: "voxygen/audio/soundtrack/town/into_the_mines.ogg",
+        ),
+        (
+            name: "Mi Claro de Luna",
+            authors: ["KHANIBALMUSIC"],
+            asset_path: "voxygen/audio/soundtrack/town/mi_claro_de_luna.ogg",
+        ),
+        (
+            name: "Rest Assured",
+            authors: ["badbbad"],
+            asset_path: "voxygen/audio/soundtrack/town/rest_assured.ogg",
+        ),
+        (
+            name: "Starlit Pathways",
+            authors: ["DaforLynx"],
+            asset_path: "voxygen/audio/soundtrack/town/starlit_pathways.ogg",
+        ),
+        (
+            name: "The Quiet After the Battle",
+            authors: ["Tobias Thy - (Thy SFX)"],
+            asset_path: "voxygen/audio/soundtrack/town/the_quiet_after_the_battle.ogg",
+        ),
+        (
+            name: "Warmth of the Hearth",
+            authors: ["Crow"],
+            asset_path: "voxygen/audio/soundtrack/town/warmth_of_the_hearth.ogg",
+        ),
+        (
+            name: "Where Frost Played",
+            authors: ["phoenix13032005"],
+            asset_path: "voxygen/audio/soundtrack/town/where_frost_played.ogg",
+        ),
+        (
+            name: "Veloren Title Tune",
+            authors: ["Aeronic"],
+            asset_path: "voxygen/audio/soundtrack/veloren_title_tune.ogg",
+        ),
+    ],
 
     /// Entry format:
     /// (
