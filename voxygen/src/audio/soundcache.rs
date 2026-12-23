@@ -186,3 +186,24 @@ pub fn load_ogg(specifier: &str, streamed: bool) -> AnySoundData {
         )
     }
 }
+
+#[cfg(test)]
+mod tests {
+    use super::OggSound;
+    use common::assets::{self, AssetExt};
+
+    /// The game plays silence instead of a sound that it cannot decode, so
+    /// nobody would notice.
+    #[test]
+    fn all_sfx_decode() {
+        let sounds = assets::load_rec_dir::<OggSound>("voxygen.audio.sfx")
+            .expect("Failed to read the folder of the sounds");
+        let mut count = 0;
+        for id in sounds.read().ids() {
+            let sound = OggSound::load(id).unwrap_or_else(|e| panic!("{id}: {e:?}"));
+            assert!(!sound.read().0.frames.is_empty(), "{id} is empty");
+            count += 1;
+        }
+        assert!(count > 0, "No sounds found");
+    }
+}

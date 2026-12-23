@@ -450,7 +450,6 @@
                 "ambient/river_sounds/running_water-019.ogg", "ambient/river_sounds/running_water-020.ogg", "ambient/river_sounds/running_water-021.ogg",
                 "ambient/river_sounds/running_water-022.ogg", "ambient/river_sounds/running_water-023.ogg", "ambient/river_sounds/running_water-024.ogg",
                 "ambient/river_sounds/running_water-025.ogg", "ambient/river_sounds/running_water-026.ogg", "ambient/river_sounds/running_water-027.ogg",
-                "footsteps/splash_small.ogg", "footsteps/splash_medium.ogg", "footsteps/splash_big.ogg",
                 "character/catch_air_1.ogg", "character/catch_air_2.ogg", "character/catch_air_3.ogg", "character/catch_air_4.ogg",
                 "character/catch_air_5.ogg", "character/catch_air_6.ogg", "character/catch_air_7.ogg", "character/catch_air_8.ogg",
                 "abilities/sceptre_aura.ogg",
@@ -480,8 +479,6 @@
                     https://freesound.org/people/katfolker/sounds/426893/,
                     https://freesound.org/people/poorenglishjuggler/sounds/367631/,
                     https://freesound.org/people/pillwave/sounds/423959/
-                Splashes
-                    Bluezone - Splash
                 Glider fabric
                     https://freesound.org/people/JonnyRuss01/sounds/478192/,
                     https://freesound.org/people/PelicanPolice/sounds/580967/,
@@ -644,11 +641,6 @@
                 "instrument/wildskin_drum/wildskin_drum_c.ogg", "instrument/wildskin_drum/wildskin_drum_d.ogg", "instrument/wildskin_drum/wildskin_drum_e.ogg",
                 "instrument/wildskin_drum/wildskin_drum_f.ogg", "instrument/wildskin_drum/wildskin_drum_g.ogg", "instrument/wildskin_drum/wildskin_drum_a.ogg",
                 "instrument/wildskin_drum/wildskin_drum_b.ogg", "instrument/wildskin_drum/wildskin_drum_c1.ogg",
-                "instrument/kora/kora_c1e1c2.ogg", "instrument/kora/kora_cega.ogg", "instrument/kora/kora_deac1.ogg",
-                "instrument/kora/kora_eg.ogg", "instrument/kora/kora_c1e1g1.ogg", "instrument/kora/kora_ce.ogg",
-                "instrument/kora/kora_e1g1e2c2.ogg", "instrument/kora/kora_cdeg.ogg", "instrument/kora/kora_d1a1d2c2.ogg",
-                "instrument/kora/kora_egad1c1.ogg", "instrument/kora/kora_cec1.ogg", "instrument/kora/kora_dad1c1.ogg",
-                "instrument/kora/kora_ege1c1.ogg",
                 "instrument/banjo/banjo_c1e1d1c1.ogg", "instrument/banjo/banjo_cecgce.ogg", "instrument/banjo/banjo_ceeg.ogg",
                 "instrument/banjo/banjo_ceeg.ogg", "instrument/banjo/banjo_ceeg.ogg", "instrument/banjo/banjo_daece.ogg",
                 "instrument/banjo/banjo_egc1a.ogg", "instrument/banjo/banjo_egc1a.ogg", "instrument/banjo/banjo_egc1a.ogg",
@@ -659,10 +651,6 @@
                 "instrument/banjo/banjo_e1a1e1g12c2.ogg", "instrument/banjo/banjo_e1a1e1g12c2.ogg", "instrument/banjo/banjo_e1a1e1g12c2.ogg",
                 "instrument/banjo/banjo_ceceac1ce.ogg", "instrument/banjo/banjo_egegac1eg.ogg", "instrument/banjo/banjo_cecegd1ce.ogg",
             ],
-            notes: "
-                Kora - Created with soundfont: Just t4 (fixed), by Milton Paredes, MP factory studios & RolandKnight
-                https://musical-artifacts.com/artifacts/650
-            "
         ),
         (
             authors: ["riccifl0w"],
@@ -721,43 +709,367 @@
             ],
             notes: "The request that added them names both authors, not who made each one: https://gitlab.com/veloren/veloren/-/merge_requests/2473",
         ),
-        // These files will be categorized with known authors eventually. DO NOT ADD NEW FILES TO THIS ENTRY.
+        // Ferrumland made the sounds from here to the end of the list from the originals in
+        // the notes: it cut them, and changed their pitch and volume or mixed them. The license is
+        // the one of the originals; docs/sound-sources.tsv has the file and the date of each one.
         (
-            authors: ["Unknown"],
+            authors: ["Versilian Studios / Sam Gossner", "Ivy Audio / Simon Dalzell"],
             files: [
-                "abilities/bleep.ogg", "abilities/bloodmoon_heiress_summon.ogg", "abilities/cyclops_charge.ogg", "abilities/deep_laugh.ogg", "abilities/fuse.ogg",
-                "abilities/gigas_frost_roar.ogg", "abilities/heal_bomb.ogg", "abilities/heal.ogg", "abilities/hiss.ogg",
-                "abilities/ice_crack.ogg", "abilities/klonk.ogg", "abilities/laser_beam.ogg", "abilities/long_hiss.ogg",
-                "abilities/shovel.ogg", "abilities/smashklonk.ogg", "abilities/steam.ogg", "abilities/strigoi_head.ogg",
-                "abilities/surprise_egg_0.ogg", "abilities/surprise_egg_1.ogg", "abilities/surprise_egg_2.ogg", "abilities/surprise_egg_3.ogg", "abilities/swoosh.ogg",
-                "abilities/whoosh.ogg", "abilities/yeet.ogg",
-                "ambient/bees_1.ogg", "ambient/frog_croak_1.ogg", "ambient/lightning_1.ogg",
-                "ambient/owl_1.ogg", "ambient/portal_1.ogg", "ambient/portal_2.ogg",
-                "character/death_1.ogg", "character/death_2.ogg", "character/death_3.ogg",
-                "character/dive_roll_cancel_1.ogg", "character/dive_roll_cancel_2.ogg",
-                "character/glider_close.ogg", "character/glider_open.ogg",
-                "footsteps/stepgrass_1.ogg", "footsteps/stepgrass_2.ogg", "footsteps/stepgrass_3.ogg",
-                "footsteps/stepgrass_4.ogg", "footsteps/stepgrass_5.ogg", "footsteps/stepgrass_6.ogg",
-                "footsteps/wood_step_1.ogg", "footsteps/wood_step_2.ogg", "footsteps/wood_step_3.ogg", "footsteps/wood_step_4.ogg",
-                "inventory/consumable/apple.ogg", "inventory/consumable/food.ogg", "inventory/consumable/liquid.ogg",
-                "inventory/add_failed.ogg", "inventory/add_item.ogg", "inventory/collect_gemstone.ogg", "inventory/drop_item.ogg",
-                "inventory/open_inventory.ogg", "inventory/pickup_staff.ogg", "inventory/pickup_sword.ogg",
-                "utterance/dagon_hurt1.ogg", "utterance/dagon_hurt2.ogg",
-                "utterance/phoenix_angry_0.ogg", "utterance/phoenix_angry_1.ogg", "utterance/phoenix_hurt_0.ogg", "utterance/phoenix_hurt_1.ogg",
-                "utterance/pig_calm1.ogg",
-                "utterance/saurok_angry1.ogg", "utterance/sea_crocodile_angry1.ogg", "utterance/sea_crocodile_angry2.ogg",
-                "utterance/sheep_calm1.ogg", "utterance/vampire_bat_angry.ogg", "utterance/vampire_bat_hurt.ogg",
-                "utterance/wyvern_angry.ogg", "utterance/wyvern_hurt.ogg", "weapon/weapon_in.ogg", "weapon/weapon_out.ogg",
-                "instrument/icy_talharpa/icy_talharpa_c.ogg", "instrument/icy_talharpa/icy_talharpa_g.ogg", "instrument/icy_talharpa/icy_talharpa_d.ogg",
-                "instrument/icy_talharpa/icy_talharpa_a.ogg", "instrument/icy_talharpa/icy_talharpa_e.ogg", "instrument/icy_talharpa/icy_talharpa_c1.ogg",
-                "instrument/icy_talharpa/icy_talharpa_c1ag.ogg", "instrument/icy_talharpa/icy_talharpa_cde.ogg", "instrument/icy_talharpa/icy_talharpa_d1c1a.ogg",
-                "instrument/icy_talharpa/icy_talharpa_d1g.ogg", "instrument/icy_talharpa/icy_talharpa_ec1.ogg", "instrument/icy_talharpa/icy_talharpa_ega.ogg",
+                "instrument/icy_talharpa/icy_talharpa_a.ogg", "instrument/icy_talharpa/icy_talharpa_c.ogg",
+                "instrument/icy_talharpa/icy_talharpa_c1.ogg", "instrument/icy_talharpa/icy_talharpa_c1ag.ogg",
+                "instrument/icy_talharpa/icy_talharpa_cde.ogg", "instrument/icy_talharpa/icy_talharpa_d.ogg",
+                "instrument/icy_talharpa/icy_talharpa_d1c1a.ogg", "instrument/icy_talharpa/icy_talharpa_d1g.ogg",
+                "instrument/icy_talharpa/icy_talharpa_e.ogg", "instrument/icy_talharpa/icy_talharpa_ec1.ogg",
+                "instrument/icy_talharpa/icy_talharpa_ega.ogg", "instrument/icy_talharpa/icy_talharpa_g.ogg",
+                "instrument/kora/kora_c1e1c2.ogg", "instrument/kora/kora_c1e1g1.ogg", "instrument/kora/kora_cdeg.ogg",
+                "instrument/kora/kora_ce.ogg", "instrument/kora/kora_cec1.ogg", "instrument/kora/kora_cega.ogg",
+                "instrument/kora/kora_d1a1d2c2.ogg", "instrument/kora/kora_dad1c1.ogg", "instrument/kora/kora_deac1.ogg",
+                "instrument/kora/kora_e1g1e2c2.ogg", "instrument/kora/kora_eg.ogg", "instrument/kora/kora_egad1c1.ogg",
+                "instrument/kora/kora_ege1c1.ogg",
                 "instrument/rhythmo/rhythmo.ogg",
                 "instrument/timbrel_of_chaos/timbrel_of_chaos_0.ogg", "instrument/timbrel_of_chaos/timbrel_of_chaos_1.ogg",
                 "instrument/timbrel_of_chaos/timbrel_of_chaos_2.ogg", "instrument/timbrel_of_chaos/timbrel_of_chaos_3.ogg",
             ],
-            notes: "These files will be categorized with known authors eventually. DO NOT ADD NEW FILES TO THIS ENTRY.",
-        )
+            license: "CC0 1.0",
+            license_link: "https://creativecommons.org/publicdomain/zero/1.0/",
+            notes: "
+                https://github.com/sgossner/VSCO-2-CE (VSCO 2: Community Edition)
+                    icy_talharpa - Percussion/Glock: glock_medium_C5.wav, glock_medium_G4.wav
+                    kora - Strings/Harp: KSHarp_A4_mf.wav, KSHarp_B3_mf.wav, KSHarp_B5_mf.wav, KSHarp_C5_mf.wav, KSHarp_D4_mf.wav, KSHarp_D6_mf.wav, KSHarp_E5_mf.wav, KSHarp_F4_mf.wav, KSHarp_G5_mf.wav
+                    rhythmo - VSCO 1 Percussion/varWood/log_drum: slitdrum1_ff_2.wav, slitdrum1_ff_3.wav
+                    timbrel_of_chaos - VSCO 1 Percussion/varWood: tambourine_Down.wav, tambourine_down_2.wav, tambourine_down_3.wav, tambourine_down_4.wav, tambourine_down_7.wav, tambourine_down_8.wav, tambourine_up_4.wav, tambourine_up_7.wav
+            ",
+        ),
+        (
+            authors: ["rubberduck"],
+            files: [
+                "abilities/bloodmoon_heiress_summon.ogg", "abilities/cyclops_charge.ogg", "abilities/gigas_frost_roar.ogg", "abilities/klonk.ogg",
+                "abilities/smashklonk.ogg", "abilities/steam.ogg", "abilities/strigoi_head.ogg",
+                "ambient/lightning_1.ogg",
+                "character/death_1.ogg", "character/death_2.ogg", "character/death_3.ogg",
+                "footsteps/splash_small.ogg", "footsteps/splash_medium.ogg", "footsteps/splash_big.ogg",
+                "inventory/consumable/apple.ogg", "inventory/consumable/food.ogg",
+                "inventory/add_failed.ogg", "inventory/collect_gemstone.ogg", "inventory/pickup_staff.ogg",
+                "utterance/dagon_hurt1.ogg", "utterance/dagon_hurt2.ogg", "utterance/saurok_angry1.ogg", "utterance/vampire_bat_angry.ogg",
+                "utterance/vampire_bat_hurt.ogg",
+                "weapon/weapon_in.ogg", "weapon/weapon_out.ogg",
+            ],
+            license: "CC0 1.0",
+            license_link: "https://creativecommons.org/publicdomain/zero/1.0/",
+            notes: "
+                https://opengameart.org/content/100-cc0-sfx-2
+                    bloodmoon_heiress_summon - sfx100v2_air_02.ogg
+                    steam - sfx100v2_misc_05.ogg
+                    lightning_1 - sfx100v2_thunder_01.ogg
+                https://opengameart.org/content/30-cc0-sfx-loops
+                    cyclops_charge - machine_02.ogg
+                https://opengameart.org/content/80-cc0-creture-sfx-2
+                    gigas_frost_roar - roar_06.ogg
+                    dagon_hurt1 - grunt_06.ogg
+                    vampire_bat_angry, vampire_bat_hurt - alien_07.ogg
+                https://opengameart.org/content/80-cc0-rpg-sfx
+                    klonk - metal_01.ogg
+                    strigoi_head - creature_monster_03.ogg
+                    death_1, death_2, death_3 - spell_02.ogg
+                    add_failed - misc_02.ogg
+                    collect_gemstone - item_stone_01.ogg, item_gem_04.ogg
+                    weapon_out - item_wood_03.ogg
+                https://opengameart.org/content/100-cc0-metal-and-wood-sfx
+                    smashklonk - metal_sheet_01.ogg
+                    pickup_staff - wood_hit_05.ogg
+                    weapon_in - wood_misc_01.ogg
+                https://opengameart.org/content/40-cc0-water-splash-slime-sfx
+                    splash_small - splash_02.ogg
+                    splash_medium - splash_11.ogg
+                    splash_big - splash_04.ogg
+                https://opengameart.org/content/80-cc0-creature-sfx
+                    apple - eat_04.ogg
+                    food - eat_01.ogg
+                    dagon_hurt2 - grunt_01.ogg
+                    saurok_angry1 - monster_06.ogg
+            ",
+        ),
+        (
+            authors: ["Kenney"],
+            files: [
+                "abilities/bleep.ogg", "abilities/heal.ogg", "abilities/laser_beam.ogg", "abilities/surprise_egg_0.ogg",
+                "abilities/surprise_egg_1.ogg", "abilities/surprise_egg_2.ogg", "abilities/surprise_egg_3.ogg",
+                "ambient/portal_1.ogg", "ambient/portal_2.ogg",
+                "character/dive_roll_cancel_1.ogg", "character/dive_roll_cancel_2.ogg",
+                "inventory/add_item.ogg", "inventory/drop_item.ogg", "inventory/pickup_sword.ogg",
+            ],
+            license: "CC0 1.0",
+            license_link: "https://creativecommons.org/publicdomain/zero/1.0/",
+            notes: "
+                https://opengameart.org/content/63-digital-sound-effects-lasers-phasers-space-etc
+                    bleep - threeTone1.mp3
+                    laser_beam, portal_1 - laser6.mp3
+                    surprise_egg_0 - powerUp3.mp3
+                    surprise_egg_1 - phaserDown1.mp3
+                    surprise_egg_2 - pepSound5.mp3
+                    surprise_egg_3 - zapTwoTone2.mp3
+                https://opengameart.org/content/sci-fi-sounds
+                    heal - forceField_002.ogg
+                    portal_2 - spaceEngineSmall_003.ogg
+                https://opengameart.org/content/50-rpg-sound-effects
+                    dive_roll_cancel_1 - cloth3.ogg
+                    dive_roll_cancel_2 - cloth2.ogg
+                    pickup_sword - knifeSlice2.ogg
+                https://opengameart.org/content/interface-sounds
+                    add_item, drop_item - drop_002.ogg
+            ",
+        ),
+        (
+            authors: ["SilentStrikeZ"],
+            files: [
+                "footsteps/stepgrass_1.ogg", "footsteps/stepgrass_2.ogg", "footsteps/stepgrass_3.ogg", "footsteps/stepgrass_4.ogg",
+                "footsteps/stepgrass_5.ogg", "footsteps/stepgrass_6.ogg",
+            ],
+            license: "CC0 1.0",
+            license_link: "https://creativecommons.org/publicdomain/zero/1.0/",
+            notes: "
+                https://freesound.org/people/SilentStrikeZ/sounds/389625/
+                    stepgrass_1, stepgrass_2, stepgrass_3, stepgrass_4, stepgrass_5, stepgrass_6 - Footsteps_Grass_1.wav
+            ",
+        ),
+        (
+            authors: ["Framing_Noise", "Cheeseheadburger"],
+            files: [
+                "utterance/phoenix_angry_0.ogg", "utterance/phoenix_angry_1.ogg", "utterance/phoenix_hurt_0.ogg", "utterance/phoenix_hurt_1.ogg",
+            ],
+            license: "CC0 1.0",
+            license_link: "https://creativecommons.org/publicdomain/zero/1.0/",
+            notes: "
+                https://freesound.org/people/Framing_Noise/sounds/319619/
+                    phoenix_angry_0, phoenix_angry_1, phoenix_hurt_0, phoenix_hurt_1 - Hawk,Cry,Bird,Ext.wav
+                    It comes from \"Hawk crows Headingley castle joust.wav\" by Cheeseheadburger, also under CC0: https://freesound.org/people/Cheeseheadburger/sounds/244519/
+            ",
+        ),
+        (
+            authors: ["Breviceps"],
+            files: [
+                "ambient/owl_1.ogg",
+                "utterance/wyvern_hurt.ogg",
+            ],
+            license: "CC0 1.0",
+            license_link: "https://creativecommons.org/publicdomain/zero/1.0/",
+            notes: "
+                https://freesound.org/people/Breviceps/sounds/465697/
+                    owl_1 - Owl Hoot
+                https://freesound.org/people/Breviceps/sounds/466830/
+                    wyvern_hurt - Dragon: Snarl, Roar + Attack
+            ",
+        ),
+        (
+            authors: ["D.jones"],
+            files: [
+                "utterance/sea_crocodile_angry1.ogg", "utterance/sea_crocodile_angry2.ogg",
+            ],
+            license: "CC0 1.0",
+            license_link: "https://creativecommons.org/publicdomain/zero/1.0/",
+            notes: "
+                https://freesound.org/people/D.jones/sounds/527844/
+                    sea_crocodile_angry1, sea_crocodile_angry2 - Alligator Growls 02.wav
+            ",
+        ),
+        (
+            authors: ["JarredGibb"],
+            files: [
+                "abilities/ice_crack.ogg",
+                "utterance/pig_calm1.ogg",
+            ],
+            license: "CC0 1.0",
+            license_link: "https://creativecommons.org/publicdomain/zero/1.0/",
+            notes: "
+                https://freesound.org/people/JarredGibb/sounds/263917/
+                    ice_crack - Ice 7
+                https://freesound.org/people/JarredGibb/sounds/233170/
+                    pig_calm1 - Pig - Grunt 2 - 96kHz.wav
+            ",
+        ),
+        (
+            authors: ["dr19"],
+            files: [
+                "abilities/shovel.ogg",
+            ],
+            license: "CC0 1.0",
+            license_link: "https://creativecommons.org/publicdomain/zero/1.0/",
+            notes: "
+                https://freesound.org/people/dr19/sounds/353907/
+                    shovel - Shovel_dirt.wav
+            ",
+        ),
+        (
+            authors: ["frasbr"],
+            files: [
+                "utterance/wyvern_angry.ogg",
+            ],
+            license: "CC0 1.0",
+            license_link: "https://creativecommons.org/publicdomain/zero/1.0/",
+            notes: "
+                https://freesound.org/people/frasbr/sounds/145729/
+                    wyvern_angry - Dragon Roar
+            ",
+        ),
+        (
+            authors: ["ftha"],
+            files: [
+                "utterance/sheep_calm1.ogg",
+            ],
+            license: "CC0 1.0",
+            license_link: "https://creativecommons.org/publicdomain/zero/1.0/",
+            notes: "
+                https://freesound.org/people/ftha/sounds/28326/
+                    sheep_calm1 - sheep_1-2.aif
+            ",
+        ),
+        (
+            authors: ["katzlbt", "leitzordner"],
+            files: [
+                "ambient/frog_croak_1.ogg",
+            ],
+            license: "CC0 1.0",
+            license_link: "https://creativecommons.org/publicdomain/zero/1.0/",
+            notes: "
+                https://freesound.org/people/katzlbt/sounds/361117/
+                    frog_croak_1 - frog_quak.mp3
+                    It comes from \"Frog.mp3\" by leitzordner, also under CC0: https://freesound.org/people/leitzordner/sounds/275845/
+            ",
+        ),
+        (
+            authors: ["Kenney", "qubodup"],
+            files: [
+                "abilities/yeet.ogg",
+            ],
+            license: "CC0 1.0",
+            license_link: "https://creativecommons.org/publicdomain/zero/1.0/",
+            notes: "
+                https://opengameart.org/content/50-rpg-sound-effects
+                    yeet - bookPlace1.ogg
+                https://freesound.org/people/qubodup/sounds/60013/
+                    yeet - Whoosh
+            ",
+        ),
+        (
+            authors: ["martian"],
+            files: [
+                "character/glider_open.ogg",
+            ],
+            license: "CC0 1.0",
+            license_link: "https://creativecommons.org/publicdomain/zero/1.0/",
+            notes: "
+                https://freesound.org/people/martian/sounds/19290/
+                    glider_open - clothxtra foley flap.wav
+            ",
+        ),
+        (
+            authors: ["Paul368"],
+            files: [
+                "abilities/swoosh.ogg",
+            ],
+            license: "CC0 1.0",
+            license_link: "https://creativecommons.org/publicdomain/zero/1.0/",
+            notes: "
+                https://freesound.org/people/Paul368/sounds/237980/
+                    swoosh - Very Big Whoosh
+            ",
+        ),
+        (
+            authors: ["qubodup"],
+            files: [
+                "abilities/whoosh.ogg",
+            ],
+            license: "CC0 1.0",
+            license_link: "https://creativecommons.org/publicdomain/zero/1.0/",
+            notes: "
+                https://freesound.org/people/qubodup/sounds/60013/
+                    whoosh - Whoosh
+            ",
+        ),
+        (
+            authors: ["Reitanna"],
+            files: [
+                "abilities/hiss.ogg",
+            ],
+            license: "CC0 1.0",
+            license_link: "https://creativecommons.org/publicdomain/zero/1.0/",
+            notes: "
+                https://freesound.org/people/Reitanna/sounds/343927/
+                    hiss - hiss2.wav
+            ",
+        ),
+        (
+            authors: ["RossBell"],
+            files: [
+                "character/glider_close.ogg",
+            ],
+            license: "CC0 1.0",
+            license_link: "https://creativecommons.org/publicdomain/zero/1.0/",
+            notes: "
+                https://freesound.org/people/RossBell/sounds/389417/
+                    glider_close - Comforter Cloth Pass.wav
+            ",
+        ),
+        (
+            authors: ["sabbyt2"],
+            files: [
+                "inventory/consumable/liquid.ogg",
+            ],
+            license: "CC0 1.0",
+            license_link: "https://creativecommons.org/publicdomain/zero/1.0/",
+            notes: "
+                https://freesound.org/people/sabbyt2/sounds/400374/
+                    liquid - gulp.wav
+            ",
+        ),
+        (
+            authors: ["scorpion67890"],
+            files: [
+                "abilities/deep_laugh.ogg",
+            ],
+            license: "CC0 1.0",
+            license_link: "https://creativecommons.org/publicdomain/zero/1.0/",
+            notes: "
+                https://freesound.org/people/scorpion67890/sounds/169317/
+                    deep_laugh - Demonic Laugh
+            ",
+        ),
+        (
+            authors: ["squareal"],
+            files: [
+                "abilities/fuse.ogg",
+            ],
+            license: "CC0 1.0",
+            license_link: "https://creativecommons.org/publicdomain/zero/1.0/",
+            notes: "
+                https://freesound.org/people/squareal/sounds/237402/
+                    fuse - Match Sizzle 01
+            ",
+        ),
+        (
+            authors: ["venaportae"],
+            files: [
+                "ambient/bees_1.ogg",
+            ],
+            license: "CC0 1.0",
+            license_link: "https://creativecommons.org/publicdomain/zero/1.0/",
+            notes: "
+                https://freesound.org/people/venaportae/sounds/165486/
+                    bees_1 - Wild bees .wav
+            ",
+        ),
+        (
+            authors: ["xoiziox"],
+            files: [
+                "abilities/long_hiss.ogg",
+            ],
+            license: "CC0 1.0",
+            license_link: "https://creativecommons.org/publicdomain/zero/1.0/",
+            notes: "
+                https://freesound.org/people/xoiziox/sounds/553374/
+                    long_hiss - Snake Hiss
+            ",
+        ),
     ],
 
     fonts: [
@@ -800,7 +1112,7 @@
             license_link: "https://scripts.sil.org/OFL",
         ), (
             name: "Open Sans",
-            authors: [""],
+            authors: ["Ascender Corporation"],
             asset_path: "voxygen/font/OpenSans-Regular.ttf",
             // License appears to be satisfied by inclusion of its text file.
             license: "Apache 2.0",
