@@ -424,7 +424,7 @@
                 "abilities/swing_sword.ogg", "abilities/swing.ogg", "abilities/separated_second_swing.ogg", "abilities/separated_third_swing.ogg",
                 "footsteps/snow_step_1.ogg", "footsteps/snow_step_2.ogg", "footsteps/snow_step_3.ogg",
                 "character/level_up_sound_-_shorter_wind_up.ogg",
-                "abilities/fire_shot_1.ogg", "abilities/fire_shot_2.ogg",
+                "abilities/fire_shot_1.ogg", "abilities/fire_shot_2.ogg", "abilities/flame_thrower.ogg",
                 "abilities/arrow_shot_1.ogg", "abilities/arrow_shot_2.ogg", "abilities/arrow_shot_3.ogg", "abilities/arrow_shot_4.ogg",
                 "ambient/fire.ogg",
                 "footsteps/water_splash_1.ogg", "footsteps/water_splash_2.ogg", "footsteps/water_splash_3.ogg", "footsteps/water_splash_4.ogg",
@@ -578,6 +578,7 @@
         (
             authors: ["floppy"],
             files: [
+                "abilities/pickaxe_damage.ogg", "abilities/pickaxe_damage_stronk.ogg", "abilities/pickaxe_damage_broken.ogg",
                 "instrument/double_bass/double_bass_c.ogg", "instrument/double_bass/double_bass_g.ogg", "instrument/double_bass/double_bass_d.ogg",
                 "instrument/double_bass/double_bass_a.ogg", "instrument/double_bass/double_bass_e.ogg", "instrument/double_bass/double_bass_c1.ogg",
                 "instrument/double_bass/double_bass_ac1.ogg", "instrument/double_bass/double_bass_ag.ogg", "instrument/double_bass/double_bass_cec.ogg",
@@ -697,6 +698,7 @@
                 "footsteps/stone_step_5.ogg", "footsteps/stone_step_6.ogg", "footsteps/stone_step_7.ogg", "footsteps/stone_step_8.ogg",
                 "footsteps/stone_step_9.ogg", "footsteps/stone_step_10.ogg", "footsteps/stone_step_11.ogg", "footsteps/stone_step_12.ogg",
                 "character/block_1.ogg", "character/block_2.ogg", "character/block_3.ogg",
+                "character/parry_1.ogg", "character/parry_2.ogg",
                 "utterance/adlet_angry1.ogg", "utterance/adlet_angry2.ogg", "utterance/adlet_hurt1.ogg", "utterance/adlet_hurt2.ogg",
                 "utterance/alligator_angry1.ogg", "utterance/alligator_angry2.ogg",
                 "utterance/antelope_angry1.ogg", "utterance/antelope_hurt1.ogg",
@@ -711,14 +713,21 @@
             ],
             notes: "ogre_angry - Edited by feure"
         ),
+        (
+            authors: ["Hannibal", "Gloom"],
+            files: [
+                "utterance/cat_calm1.ogg", "utterance/cat_calm2.ogg",
+                "utterance/pig_angry1.ogg", "utterance/pig_angry2.ogg", "utterance/pig_calm2.ogg", "utterance/pig_calm3.ogg",
+            ],
+            notes: "The request that added them names both authors, not who made each one: https://gitlab.com/veloren/veloren/-/merge_requests/2473",
+        ),
         // These files will be categorized with known authors eventually. DO NOT ADD NEW FILES TO THIS ENTRY.
         (
             authors: ["Unknown"],
             files: [
-                "abilities/bleep.ogg", "abilities/bloodmoon_heiress_summon.ogg", "abilities/cyclops_charge.ogg", "abilities/deep_laugh.ogg", "abilities/flame_thrower.ogg", "abilities/fuse.ogg",
+                "abilities/bleep.ogg", "abilities/bloodmoon_heiress_summon.ogg", "abilities/cyclops_charge.ogg", "abilities/deep_laugh.ogg", "abilities/fuse.ogg",
                 "abilities/gigas_frost_roar.ogg", "abilities/heal_bomb.ogg", "abilities/heal.ogg", "abilities/hiss.ogg",
                 "abilities/ice_crack.ogg", "abilities/klonk.ogg", "abilities/laser_beam.ogg", "abilities/long_hiss.ogg",
-                "abilities/pickaxe_damage_broken.ogg", "abilities/pickaxe_damage_stronk.ogg", "abilities/pickaxe_damage.ogg",
                 "abilities/shovel.ogg", "abilities/smashklonk.ogg", "abilities/steam.ogg", "abilities/strigoi_head.ogg",
                 "abilities/surprise_egg_0.ogg", "abilities/surprise_egg_1.ogg", "abilities/surprise_egg_2.ogg", "abilities/surprise_egg_3.ogg", "abilities/swoosh.ogg",
                 "abilities/whoosh.ogg", "abilities/yeet.ogg",
@@ -726,17 +735,16 @@
                 "ambient/owl_1.ogg", "ambient/portal_1.ogg", "ambient/portal_2.ogg",
                 "character/death_1.ogg", "character/death_2.ogg", "character/death_3.ogg",
                 "character/dive_roll_cancel_1.ogg", "character/dive_roll_cancel_2.ogg",
-                "character/glider_close.ogg", "character/glider_open.ogg", "character/parry_1.ogg", "character/parry_2.ogg",
+                "character/glider_close.ogg", "character/glider_open.ogg",
                 "footsteps/stepgrass_1.ogg", "footsteps/stepgrass_2.ogg", "footsteps/stepgrass_3.ogg",
                 "footsteps/stepgrass_4.ogg", "footsteps/stepgrass_5.ogg", "footsteps/stepgrass_6.ogg",
                 "footsteps/wood_step_1.ogg", "footsteps/wood_step_2.ogg", "footsteps/wood_step_3.ogg", "footsteps/wood_step_4.ogg",
                 "inventory/consumable/apple.ogg", "inventory/consumable/food.ogg", "inventory/consumable/liquid.ogg",
                 "inventory/add_failed.ogg", "inventory/add_item.ogg", "inventory/collect_gemstone.ogg", "inventory/drop_item.ogg",
                 "inventory/open_inventory.ogg", "inventory/pickup_staff.ogg", "inventory/pickup_sword.ogg",
-                "utterance/cat_calm1.ogg", "utterance/cat_calm2.ogg",
                 "utterance/dagon_hurt1.ogg", "utterance/dagon_hurt2.ogg",
                 "utterance/phoenix_angry_0.ogg", "utterance/phoenix_angry_1.ogg", "utterance/phoenix_hurt_0.ogg", "utterance/phoenix_hurt_1.ogg",
-                "utterance/pig_angry1.ogg", "utterance/pig_angry2.ogg", "utterance/pig_calm1.ogg", "utterance/pig_calm2.ogg", "utterance/pig_calm3.ogg",
+                "utterance/pig_calm1.ogg",
                 "utterance/saurok_angry1.ogg", "utterance/sea_crocodile_angry1.ogg", "utterance/sea_crocodile_angry2.ogg",
                 "utterance/sheep_calm1.ogg", "utterance/vampire_bat_angry.ogg", "utterance/vampire_bat_hurt.ogg",
                 "utterance/wyvern_angry.ogg", "utterance/wyvern_hurt.ogg", "weapon/weapon_in.ogg", "weapon/weapon_out.ogg",

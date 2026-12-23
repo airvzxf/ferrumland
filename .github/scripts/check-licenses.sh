@@ -36,8 +36,8 @@ report "Works in $credits that are only allowed in another game:" \
 
 # Nobody can show where these sounds of Veloren come from. No more of them.
 unknown="$(awk '/authors: \["Unknown"\]/ {on=1} on {print} on && /\],\s*$/ && !/authors/ {on=0}' <<<"$text" | grep -o '\.ogg"' | wc -l)"
-if [ "$unknown" -gt 103 ]; then
-    report "Sounds of an unknown author in $credits:" "$unknown, and there were 103"
+if [ "$unknown" -gt 91 ]; then
+    report "Sounds of an unknown author in $credits:" "$unknown, and there were 91"
 fi
 
 # By content, because a merge can bring them under another path.
