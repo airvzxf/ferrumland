@@ -1,2 +1,6 @@
 [Volume]
 VolumeName=ferrumland-server
+
+[Quadlet]
+# The same as in ferrumland-server.container.
+DefaultDependencies=false

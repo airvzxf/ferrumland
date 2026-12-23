@@ -4,6 +4,11 @@
 [Unit]
 Description=Ferrumland game server
 
+[Quadlet]
+# Quadlet waits up to 90 seconds for the network, and on machines where nothing
+# reports it, always all of them. The server can start before the network.
+DefaultDependencies=false
+
 [Container]
 ContainerName=ferrumland-server
 Image=localhost/ferrumland-server:latest
