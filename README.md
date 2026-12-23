@@ -1,3 +1,7 @@
+<p align="center">
+  <img src="docs/logo/island.svg" width="180" alt="Logo of Ferrumland: a floating island of iron with a snowy peak and embers in the rock">
+</p>
+
 # Ferrumland
 
 Ferrumland is a multiplayer voxel RPG set in a vast fantasy world, written in
@@ -43,6 +47,15 @@ of [Veloren's book](https://book.veloren.net) also applies here.
 Versions of the two games do not mix: play on a server built from this
 repository. Online accounts are still those of Veloren (`auth.veloren.net`),
 because Ferrumland has no account server of its own yet.
+
+If Discord is open, it shows that you are playing and where. You can turn that
+off in the game, in Settings → Networking.
+
+## Contributing
+
+[`CONTRIBUTING.md`](CONTRIBUTING.md) has the rules. In short: this project is
+made with the help of AI and says so, and anything made by others needs a
+license that lets us distribute it.
 
 ## Ideas from players
 
