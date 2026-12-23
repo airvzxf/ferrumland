@@ -32,7 +32,8 @@ pub fn userdata_dir() -> PathBuf {
         // 2. The VELOREN_USERDATA_STRATEGY compile time environment variable
         .or_else(|| match option_env!("VELOREN_USERDATA_STRATEGY") {
             // "system" => system specific project data directory
-            Some(s) if s.eq_ignore_ascii_case("system") => Some(directories_next::ProjectDirs::from("net", "veloren", "veloren")
+            // Not the one of Veloren: with both games installed, their saves would mix.
+            Some(s) if s.eq_ignore_ascii_case("system") => Some(directories_next::ProjectDirs::from("org", "ferrumland", "ferrumland")
                 .expect("System's $HOME directory path not found!")
                 .data_dir()
                 .join("userdata")

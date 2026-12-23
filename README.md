@@ -44,6 +44,15 @@ The programs, the crates and the `VELOREN_*` variables keep their original
 names, so that the changes from Veloren merge cleanly. For the same reason, most
 of [Veloren's book](https://book.veloren.net) also applies here.
 
+Run like this, the game keeps your settings and saves in the folder `userdata`,
+in the root of the repository. A program that you move out of the repository
+keeps them next to itself. A build made with `VELOREN_USERDATA_STRATEGY=system`
+uses your own data folder: on Linux, `~/.local/share/ferrumland/userdata`.
+
+To use another folder, set the variable `VELOREN_USERDATA` when you start the
+game. Veloren reads the same variable, so do not set it for your whole session.
+Unless you do, the two games share no files and can be installed side by side.
+
 Versions of the two games do not mix: play on a server built from this
 repository. Online accounts are still those of Veloren (`auth.veloren.net`),
 because Ferrumland has no account server of its own yet.
