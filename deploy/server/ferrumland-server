@@ -1,0 +1,174 @@
+#!/usr/bin/env bash
+# Builds, starts and looks after the game server in a Podman container, on this
+# machine or on another one. README.md explains it.
+set -euo pipefail
+
+usage() {
+    cat <<'HELP'
+Usage: ferrumland-server [--host SSH_HOST] COMMAND
+
+  build               Build the image, always on this machine
+  up                  Send the image and the settings, and (re)start the server
+  status              Show if it runs, who can enter and how loaded it is
+  logs                Follow the log of the server
+  admin NAME [ROLE]   Make an account admin (or moderator), and restart
+  backup FILE         Stop the server, save its data in FILE and start it again
+  down                Stop the server and remove it; its data stay
+
+Without --host, or FERRUMLAND_HOST, the server is on this machine.
+HELP
+}
+
+here="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+root="$(cd "$here/../.." && pwd)"
+name=ferrumland-server
+image="localhost/$name:latest"
+# From the home of the user that runs the server.
+units=.config/containers/systemd/ferrumland
+files=("$name.container" "$name.volume" game-settings.ron process-settings.ron)
+host="${FERRUMLAND_HOST:-}"
+
+fail() {
+    echo "$1" >&2
+    exit 1
+}
+
+# Runs a command line where the server is.
+on_host() {
+    if [[ -n "$host" ]]; then
+        # shellcheck disable=SC2029 # It is expanded here on purpose.
+        ssh -C -- "$host" "$1"
+    else
+        bash -c "$1"
+    fi
+}
+
+# Asks the web service of the game, from inside its container.
+ask() {
+    on_host "podman exec $name bash -c 'exec 3<>/dev/tcp/127.0.0.1/14005 \
+        && printf \"GET $1 HTTP/1.0\r\n\r\n\" >&3 && cat <&3'" 2>/dev/null
+}
+
+wait_until_ready() {
+    echo "Waiting for the server..."
+    for _ in {1..150}; do
+        if [[ "$(ask /health)" == *'200 OK'* ]]; then
+            return
+        fi
+        sleep 2
+    done
+    fail "The server does not answer. See: ferrumland-server logs"
+}
+
+build() {
+    cd "$root"
+    # Without LFS, the image would carry pointers instead of files.
+    if grep -rqI '^version https://git-lfs' assets/common assets/server assets/world; then
+        fail "The assets are LFS pointers: run 'git lfs pull' first."
+    fi
+    local tag version
+    tag="$(git describe --exact-match --tags --match 'v*' HEAD 2>/dev/null || true)"
+    version="$tag/$(git log -n 1 --pretty=format:%h/%ct --abbrev=8)"
+    if [[ -n "$(git status --porcelain)" ]]; then
+        echo "Warning: the image will have changes that are in no commit." >&2
+    fi
+    podman build \
+        --file deploy/server/Containerfile \
+        --ignorefile deploy/server/Containerfile.containerignore \
+        --build-arg "GIT_VERSION=$version" \
+        --tag "$image" .
+}
+
+up() {
+    if [[ -n "$host" ]]; then
+        local id
+        id="$(podman image inspect --format '{{.Id}}' "$image")" \
+            || fail "There is no image: run 'ferrumland-server build' first."
+        if [[ "$(on_host "podman image inspect --format '{{.Id}}' $image" 2>/dev/null)" != "$id" ]]; then
+            echo "Sending the image..."
+            podman save --quiet --format oci-archive "$image" | on_host 'podman load --quiet'
+        fi
+    fi
+    # The server, another user inside the container, must be able to read them.
+    tar -C "$here" --mode=a+rX -cf - "${files[@]}" \
+        | on_host "mkdir -p ~/$units && tar -C ~/$units -xf -"
+    on_host "systemctl --user daemon-reload && systemctl --user restart $name"
+    wait_until_ready
+    # A list that the game cannot read is set aside, and an empty one takes its
+    # place: the server would be open without anybody asking for it.
+    if [[ "$(guests)" == 0 ]] && on_host "podman exec $name bash -c \
+        'compgen -G \"server/server_config/whitelist.invalid*\"'" >/dev/null; then
+        on_host "systemctl --user stop $name"
+        fail "The game could not read its list of guests, so the server is stopped."
+    fi
+    # The image that this one replaces.
+    on_host "podman image prune --force --filter label=org.ferrumland.image=server" >/dev/null
+    # shellcheck disable=SC2016 # It is the user of the other machine.
+    if [[ "$(on_host 'loginctl show-user "$(id -un)" --property Linger --value')" != yes ]]; then
+        echo "The server will stop when you log out. To keep it: loginctl enable-linger"
+    fi
+    status
+}
+
+# How many records the list of guests has.
+guests() {
+    on_host "podman exec $name cat server/server_config/whitelist.ron" \
+        | grep -cE '^ *"[0-9a-f-]{36}": ?\(' || true
+}
+
+status() {
+    if [[ "$(on_host "podman ps --quiet --filter name=^$name\$")" == "" ]]; then
+        echo "The server is not running."
+        return
+    fi
+    on_host "podman ps --filter name=^$name\$ --format '{{.Names}}: {{.Status}}'"
+    on_host "podman stats --no-stream --format 'Memory: {{.MemUsage}}  Processor: {{.CPUPerc}}' $name"
+    if [[ "$(guests)" == 0 ]]; then
+        echo "Who can enter: EVERYBODY, the list of guests is empty"
+    else
+        echo "Who can enter: the admins and the list of guests"
+    fi
+    ask /metrics | grep -E '^(player_online|entity_count|chunks_count|tick_time) ' || true
+}
+
+admin() {
+    [[ "$1" =~ ^[A-Za-z0-9_-]+$ ]] || fail "That is not the name of an account: $1"
+    [[ "$2" =~ ^(admin|moderator)$ ]] || fail "The role is admin or moderator, not: $2"
+    on_host "podman exec $name veloren-server-cli admin add $1 $2"
+    on_host "systemctl --user restart $name"
+    wait_until_ready
+}
+
+backup() {
+    [[ ! -e "$1" ]] || fail "The file is already there: $1"
+    # The database is only safe to copy with the server closed.
+    trap 'on_host "systemctl --user start $name"' EXIT
+    on_host "systemctl --user stop $name"
+    (umask 077 && on_host "podman volume export $name" >"$1.part")
+    mv "$1.part" "$1"
+    echo "Saved in $1"
+}
+
+down() {
+    on_host "systemctl --user stop $name || true
+        cd ~/$units && rm -f ${files[*]} && cd .. && rmdir ferrumland
+        systemctl --user daemon-reload"
+    echo "Its data are still in the volume $name, and its image too."
+}
+
+if [[ "${1:-}" == --host ]]; then
+    host="${2:?--host needs the name of the machine}"
+    shift 2
+fi
+
+case "${1:-} $#" in
+    "build 1" | "up 1" | "status 1" | "down 1") "$1" ;;
+    "logs 1") on_host "journalctl --user --unit $name --lines 50 --follow" ;;
+    "admin 2" | "admin 3") admin "$2" "${3:-admin}" ;;
+    "backup 2") backup "$2" ;;
+    "help 1" | "--help 1" | "-h 1") usage ;;
+    *)
+        usage >&2
+        exit 2
+        ;;
+esac

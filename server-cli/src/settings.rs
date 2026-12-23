@@ -1,3 +1,5 @@
+#[cfg(test)] mod deploy;
+
 use serde::{Deserialize, Serialize};
 use std::{
     fs,

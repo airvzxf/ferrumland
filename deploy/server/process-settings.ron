@@ -1,0 +1,10 @@
+// What differs from the default values, which are in server-cli/src/settings.rs.
+(
+    // Inside the container; outside, only this machine reaches the port.
+    web_address: "0.0.0.0:14005",
+    // `podman stop` sends the first one, and other tools the second one.
+    shutdown_signals: [SIGUSR1, SIGTERM],
+    // It must be less than the StopTimeout of ferrumland-server.container.
+    update_shutdown_grace_period_secs: 30,
+    update_shutdown_message: "The server is restarting",
+)

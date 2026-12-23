@@ -1,0 +1,47 @@
+# Podman turns this file into the systemd service `ferrumland-server`.
+# `ferrumland-server up` puts it in ~/.config/containers/systemd/ferrumland.
+
+[Unit]
+Description=Ferrumland game server
+
+[Container]
+ContainerName=ferrumland-server
+Image=localhost/ferrumland-server:latest
+Pull=never
+
+# It keeps the addresses of the players, which bans need.
+Network=pasta
+# The game, and the query that lets a client see if the server is there.
+PublishPort=14004:14004/tcp
+PublishPort=14006:14006/udp
+# Metrics, only for this machine.
+PublishPort=127.0.0.1:14005:14005/tcp
+
+# Everything that must survive: characters, world, guests, admins and bans.
+Volume=ferrumland-server.volume:/var/lib/ferrumland
+Volume=./game-settings.ron:/var/lib/ferrumland/server/server_config/settings.ron:ro,Z
+Volume=./process-settings.ron:/var/lib/ferrumland/server-cli/settings.ron:ro,Z
+
+Environment=RUST_LOG=info
+# So that a signal also works before the server is ready.
+RunInit=true
+
+ReadOnly=true
+DropCapability=all
+NoNewPrivileges=true
+PidsLimit=256
+
+# The server warns the players for 30 seconds, saves and closes.
+StopTimeout=80
+
+[Service]
+Restart=always
+RestartSec=5
+# Without a limit, a full memory takes the whole machine with it, SSH included.
+MemoryMax=80%
+# More than StopTimeout, and less than the 2 minutes that systemd gives to all
+# the services of a user when the machine turns off.
+TimeoutStopSec=100
+
+[Install]
+WantedBy=default.target
