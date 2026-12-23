@@ -1,5 +1,5 @@
 //! The panel under the map filters with the open branches of the tree
-//! (nemesis #7).
+//! (ferrumland #7).
 
 use super::filters::{self, Check, DUNGEON_KINDS, Filters, Group, Node, Place, SiteId};
 use crate::{

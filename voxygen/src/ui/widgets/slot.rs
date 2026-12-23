@@ -19,7 +19,7 @@ pub trait SlotKey<C, I>: Copy {
     fn image_key(&self, source: &C) -> Option<(Self::ImageKey, Option<Color>)>;
     fn amount(&self, source: &C) -> Option<u32>;
     fn image_ids(key: &Self::ImageKey, source: &I) -> Vec<image::Id>;
-    /// Durability of the content, drawn on the slot (nemesis #89); `None`
+    /// Durability of the content, drawn on the slot (ferrumland #89); `None`
     /// draws nothing.
     fn wear(&self, _source: &C) -> Option<Wear> { None }
 }
@@ -549,7 +549,7 @@ widget_ids! {
         amount_bg,
         content,
         slot_highlight,
-        // nemesis #89
+        // ferrumland #89
         wear_backdrop,
         wear_bar,
         wear_fill,
@@ -760,7 +760,7 @@ where
                 .set(state.ids.icon, ui);
         }
 
-        // Durability of the contents (nemesis #89)
+        // Durability of the contents (ferrumland #89)
         let wear = content_images
             .as_ref()
             .and_then(|_| slot_key.wear(content_source));

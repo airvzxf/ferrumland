@@ -17,7 +17,7 @@ pub struct LootOwner {
     owner: LootOwnerKind,
     soft: bool,
     /// Loot from a kill vanishes when its ownership ends instead of becoming
-    /// free for all (nemesis #112). Only the server needs it.
+    /// free for all (ferrumland #112). Only the server needs it.
     #[serde(skip)]
     vanish: bool,
 }

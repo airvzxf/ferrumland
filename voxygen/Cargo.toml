@@ -14,9 +14,9 @@ workspace = true
 [package.metadata.nix]
 build = true
 app = true
-desktopFile = "./assets/voxygen/net.veloren.veloren.desktop"
+desktopFile = "./assets/voxygen/org.ferrumland.ferrumland.desktop"
 longDescription = """
-Veloren is a multiplayer voxel RPG written in Rust.
+Ferrumland is a multiplayer voxel RPG written in Rust, based on Veloren.
 It is inspired by games such as Cube World, Legend of Zelda: Breath of the Wild, Dwarf Fortress and Minecraft.
 
 This package includes the official client, Voxygen.
@@ -38,11 +38,11 @@ discord = ["discord-sdk"]
 bin_cmd_doc_gen = []
 
 # We don't ship egui with published release builds so a separate feature is required that excludes it.
+# "discord" is off: it uses the Discord application of Veloren, so Discord would show that name.
 default-publish = [
     "singleplayer",
     "native-dialog",
     "plugins",
-    "discord",
     "simd",
 ]
 default = ["default-publish", "hot-reloading", "shaderc-from-source", "egui-ui"]

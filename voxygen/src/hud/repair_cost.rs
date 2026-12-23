@@ -1,4 +1,4 @@
-//! Repair prices in the crafting window (nemesis #30): what repairing the
+//! Repair prices in the crafting window (ferrumland #30): what repairing the
 //! selected item, the equipped items or everything costs, and the coins left
 //! afterwards. The prices come from `common::comp::inventory::repair_cost`,
 //! the same functions the server charges with (#29).

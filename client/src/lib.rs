@@ -291,7 +291,7 @@ pub struct Client {
     sites: HashMap<SiteId, SiteMarker>,
     extra_markers: Vec<Marker>,
     quest_log: Vec<common::quest_log::QuestSummary>,
-    /// NPCs near the player that would offer a quest (nemesis #9).
+    /// NPCs near the player that would offer a quest (ferrumland #9).
     quest_givers: Vec<Marker>,
     pursuers: Vec<Uid>,
     airships: common::map_airships::AirshipMap,
@@ -1689,7 +1689,7 @@ impl Client {
 
     pub fn quest_givers(&self) -> &[Marker] { &self.quest_givers }
 
-    /// Map markers of the villagers who are after the player (nemesis #51).
+    /// Map markers of the villagers who are after the player (ferrumland #51).
     /// They follow the villagers, so they are built from where those are now.
     pub fn pursuers(&self) -> Vec<Marker> {
         let ecs = self.state.ecs();
@@ -1708,7 +1708,7 @@ impl Client {
             .collect()
     }
 
-    /// Airship routes and positions for the world map (nemesis #5).
+    /// Airship routes and positions for the world map (ferrumland #5).
     pub fn airships(&self) -> &common::map_airships::AirshipMap { &self.airships }
 
     pub fn possible_starting_sites(&self) -> &[SiteId] { &self.possible_starting_sites }

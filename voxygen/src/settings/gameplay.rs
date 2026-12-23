@@ -25,7 +25,7 @@ pub struct GameplaySettings {
     pub aim_offset_y: f32,
     pub show_all_recipes: bool,
     /// Start climbing on walking into a wall in the air. When off, the
-    /// character climbs only while the hold-to-climb key is down (nemesis
+    /// character climbs only while the hold-to-climb key is down (ferrumland
     /// #80).
     pub auto_climb: bool,
 }

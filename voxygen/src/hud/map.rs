@@ -199,14 +199,14 @@ impl<'a> Map<'a> {
 
 pub struct State {
     ids: Ids,
-    /// Open branches of the map filter tree (nemesis #7).
+    /// Open branches of the map filter tree (ferrumland #7).
     filter_open: HashSet<Node>,
     /// The search over the towns and dungeons (#8).
     filter_query: String,
     /// Where the left button went down on a quest icon.
     quest_press: Option<[f64; 2]>,
     /// The airship picked with a click, and where the left button went
-    /// down on an airship (nemesis #5).
+    /// down on an airship (ferrumland #5).
     airship_pick: Option<u64>,
     airship_press: Option<[f64; 2]>,
 }
@@ -311,7 +311,7 @@ impl Widget for Map<'_> {
         let show_quest_givers = self.global_state.settings.interface.map_show_quest_givers;
         let show_pursuers = self.global_state.settings.interface.map_show_pursuers;
         let show_airships = self.global_state.settings.interface.map_show_airships;
-        // The towns and dungeons boxes are a tree (nemesis #7)
+        // The towns and dungeons boxes are a tree (ferrumland #7)
         let filters = filters::Filters {
             towns: show_towns,
             dungeons: show_dungeons,
@@ -1110,7 +1110,7 @@ impl Widget for Map<'_> {
             .graphics_for(state.ids.show_pursuers_box)
             .color(TEXT_COLOR)
             .set(state.ids.show_pursuers_text, ui);
-        // Airships (nemesis #5)
+        // Airships (ferrumland #5)
         Image::new(self.imgs.mmap_airship)
             .down_from(state.ids.show_pursuers_img, 10.0)
             .w_h(20.0, 20.0)
@@ -1161,7 +1161,7 @@ impl Widget for Map<'_> {
                 filters_panel::flip_open(&mut s.filter_open, Node::Group(Group::Airships))
             });
         }
-        // Open branches of the filter tree (nemesis #7)
+        // Open branches of the filter tree (ferrumland #7)
         for event in filters_panel::FiltersPanel::new(
             self.imgs,
             self.fonts,
@@ -1315,7 +1315,7 @@ impl Widget for Map<'_> {
                 }
             };
 
-        // Airship routes, under the site icons (nemesis #5)
+        // Airship routes, under the site icons (ferrumland #5)
         if show_airships {
             let to_rpos = |wpos: Vec2<f32>| {
                 ((wpos - player_pos.xy()).wpos_to_cpos() + drag.map(|e| e as f32)) * zoom as f32
@@ -1680,7 +1680,7 @@ impl Widget for Map<'_> {
                 );
             }
         }
-        // Airships, over the site icons (nemesis #5)
+        // Airships, over the site icons (ferrumland #5)
         if show_airships {
             let airship_map = self.client.airships();
             if state.ids.airship_icons.len() < airship_map.ships.len() {

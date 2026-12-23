@@ -955,7 +955,7 @@ impl Widget for Trade<'_> {
             }
         }
 
-        // Running balance with a merchant (nemesis #49)
+        // Running balance with a merchant (ferrumland #49)
         if let Some(me) = self.client.uid().and_then(|uid| trade.which_party(uid)) {
             let inventories = self.client.inventories();
             let ecs = self.client.state().ecs();

@@ -1,4 +1,4 @@
-//! Durability drawn on an item slot (nemesis #89): a bar along the bottom of
+//! Durability drawn on an item slot (ferrumland #89): a bar along the bottom of
 //! the slot and, when the item is worn, a coloured backdrop behind its icon.
 
 use crate::GlobalState;

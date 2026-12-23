@@ -1096,7 +1096,7 @@ impl AgentData<'_> {
                         && (is_humanoid || matches!(item, body::item::Body::Consumable));
 
                     // The agent only picks up items nobody owns: loot that belongs to a
-                    // player or a group is left alone (nemesis #112).
+                    // player or a group is left alone (ferrumland #112).
                     let attempt_pickup =
                         wants_pickup && read_data.loot_owners.get(entity).is_none();
 

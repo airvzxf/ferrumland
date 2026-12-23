@@ -1,6 +1,6 @@
 //! One press of the interact key on an item picks up that item and every
 //! other item within reach that belongs to you or to your group, nearest
-//! first (nemesis #112). The server still checks reach and ownership of each
+//! first (ferrumland #112). The server still checks reach and ownership of each
 //! item.
 
 use client::Client;

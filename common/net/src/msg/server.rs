@@ -233,11 +233,11 @@ pub enum ServerGeneral {
     SetPlayerRole(Option<AdminRole>),
     Gizmos(Vec<Gizmos>),
     QuestLog(Vec<common::quest_log::QuestSummary>),
-    /// NPCs near the player that would offer a quest (nemesis #9).
+    /// NPCs near the player that would offer a quest (ferrumland #9).
     QuestGivers(Vec<common::map::Marker>),
-    /// The villagers who are after the player (nemesis #51).
+    /// The villagers who are after the player (ferrumland #51).
     Pursuers(Vec<Uid>),
-    /// Airship routes and positions for the world map (nemesis #5, #6).
+    /// Airship routes and positions for the world map (ferrumland #5, #6).
     Airships(common::map_airships::AirshipMap),
 }
 

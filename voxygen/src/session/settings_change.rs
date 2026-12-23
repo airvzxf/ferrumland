@@ -200,7 +200,7 @@ pub enum Interface {
     MapShowQuestGivers(bool),
     MapShowPursuers(bool),
     /// The towns, dungeons and airships boxes of the map filter tree
-    /// (nemesis #5, #7).
+    /// (ferrumland #5, #7).
     MapFilterTree {
         towns: bool,
         dungeons: bool,

@@ -1,4 +1,4 @@
-## Quest log (nemesis fork)
+## Quest log (ferrumland fork)
 
 ## Titles
 quest-title-slay = Slay: { $target }

@@ -1,4 +1,5 @@
-//! Row of worn equipment above the right end of the action bar (nemesis #89).
+//! Row of worn equipment above the right end of the action bar (ferrumland
+//! #89).
 //!
 //! Every equipped item with half its durability or less shows its icon,
 //! tinted with its durability colour on a backdrop of the same colour. The

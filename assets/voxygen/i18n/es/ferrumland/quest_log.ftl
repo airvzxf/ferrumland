@@ -1,4 +1,4 @@
-## Registro de misiones (fork nemesis)
+## Registro de misiones (fork ferrumland)
 
 ## Títulos
 quest-title-slay = Matar: { $target }

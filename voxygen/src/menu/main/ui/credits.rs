@@ -154,6 +154,7 @@ impl Screen {
                         .into(),
                     Space::new(Length::Fill, Length::Units(25)).into(),
                     Scrollable::new(&mut self.scroll)
+                        .push(super::origin::credits_section(fonts, i18n))
                         .push(art_section(
                             "main-credits-music",
                             music_header_color,

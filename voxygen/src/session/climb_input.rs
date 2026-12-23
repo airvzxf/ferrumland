@@ -1,4 +1,4 @@
-//! Letting go of a wall and turning automatic climbing off (nemesis #80).
+//! Letting go of a wall and turning automatic climbing off (ferrumland #80).
 //!
 //! The player's character starts climbing on its own when it walks into a
 //! wall in the air. Two things keep it off the wall here:

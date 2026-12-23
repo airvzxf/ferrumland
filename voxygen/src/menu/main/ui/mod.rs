@@ -4,6 +4,7 @@ mod connecting;
 mod credentials;
 mod credits;
 mod login;
+mod origin;
 mod servers;
 #[cfg(feature = "singleplayer")]
 mod world_selector;
@@ -308,7 +309,11 @@ impl Controls {
         settings: &Settings,
         server: Option<String>,
     ) -> Self {
-        let version = format!("Veloren {}", *common::util::DISPLAY_VERSION);
+        let version = format!(
+            "{} {}",
+            common_base::branding::GAME_NAME,
+            *common::util::DISPLAY_VERSION
+        );
 
         let credits = Ron::<Credits>::load_expect_cloned("credits").into_inner();
 
@@ -392,6 +397,8 @@ impl Controls {
         .padding(3)
         .width(Length::Fill);
 
+        let tagline = origin::tagline(&self.fonts, &self.i18n.read());
+
         let bg_img = if matches!(&self.screen, Screen::Connecting { .. }) {
             self.bg_img
         } else {
@@ -455,7 +462,7 @@ impl Controls {
         };
 
         Container::new(
-            Column::with_children(vec![top_text.into(), content])
+            Column::with_children(vec![top_text.into(), tagline, content])
                 .spacing(3)
                 .width(Length::Fill)
                 .height(Length::Fill),

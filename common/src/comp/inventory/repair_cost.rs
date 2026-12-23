@@ -1,4 +1,4 @@
-//! Repairing weapons and armour costs coins (nemesis #29).
+//! Repairing weapons and armour costs coins (ferrumland #29).
 //!
 //! The price depends on the item tier, on the kind of part and on how much
 //! durability the item lost. The server charges it before repairing; the HUD

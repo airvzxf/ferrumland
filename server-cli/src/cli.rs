@@ -104,10 +104,10 @@ pub enum MessageReturn {
 
 #[derive(Parser)]
 #[command(
-    name = "Veloren server TUI",
+    name = "Ferrumland server TUI",
     version = common::util::DISPLAY_VERSION.as_str(),
-    about = "The veloren server tui allows sending commands directly to the running server.",
-    author = "The veloren devs <https://gitlab.com/veloren/veloren>",
+    about = "The Ferrumland server tui allows sending commands directly to the running server.",
+    author = "The Ferrumland devs <https://github.com/airvzxf/ferrumland>, based on Veloren, by the Veloren devs <https://gitlab.com/veloren/veloren>",
 )]
 #[clap(no_binary_name = true)]
 pub struct TuiApp {
@@ -136,10 +136,10 @@ pub enum ArgvCommand {
 
 #[derive(Parser)]
 #[command(
-    name = "Veloren server CLI",
+    name = "Ferrumland server CLI",
     version = common::util::DISPLAY_VERSION.as_str(),
-    about = "The veloren server cli provides an easy to use interface to start a veloren server.",
-    author = "The veloren devs <https://gitlab.com/veloren/veloren>",
+    about = "The Ferrumland server cli provides an easy to use interface to start a Ferrumland server.",
+    author = "The Ferrumland devs <https://github.com/airvzxf/ferrumland>, based on Veloren, by the Veloren devs <https://gitlab.com/veloren/veloren>",
 )]
 pub struct ArgvApp {
     #[arg(long, short)]

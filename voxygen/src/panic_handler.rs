@@ -1,3 +1,4 @@
+use common_base::branding::{GAME_NAME, ISSUES_URL};
 use std::{panic, panic::PanicHookInfo, path::PathBuf};
 use tracing::error;
 
@@ -31,27 +32,20 @@ pub fn set_panic_hook(log_filename: String, logs_dir: PathBuf) {
             dialog_message.push_str(format!("Potential causes: {}\n\n", potential_cause).as_str())
         } else {
             dialog_message.push_str(
-                format!("> What should I do?\n\
-            \n\
-            We need your help to fix this! You can help by contacting us and \
-            reporting this problem. To do this, open an issue on the Veloren \
-            issue tracker:\n\
-            \n\
-            https://www.gitlab.com/veloren/veloren/issues/new\n\
-            \n\
-            If you're on the Veloren community Discord server, we'd be \
-            grateful if you could also post a message in the #support channel.
-            \n\
-            > What should I include?\n\
-            \n\
-            The error information below will be useful in finding and fixing \
-            the problem. Please include as much information about your setup \
-            and the events that led up to the panic as possible.
-            \n\
-            Voxygen has logged information about the problem (including this \
-            message) to the file {}. Please include the contents of this \
-            file in your bug report.
-            \n\n", logs_dir.join(&log_filename).display())
+                format!(
+                    "> What should I do?\n\nWe need your help to fix this! You can help by \
+                     contacting us and reporting this problem. To do this, open an issue on the \
+                     {} issue tracker:\n\n{}\n\n> What should I include?\n\nThe error information \
+                     below will be useful in finding and fixing the problem. Please include as \
+                     much information about your setup and the events that led up to the panic as \
+                     possible.
+            \nVoxygen has logged information about the problem (including this message) to the \
+                     file {}. Please include the contents of this file in your bug report.
+            \n\n",
+                    GAME_NAME,
+                    ISSUES_URL,
+                    logs_dir.join(&log_filename).display()
+                )
                 .as_str(),
             );
         }
@@ -79,7 +73,7 @@ pub fn set_panic_hook(log_filename: String, logs_dir: PathBuf) {
             let mbox = move || {
                 DialogBuilder::message()
                     .set_level(MessageLevel::Error)
-                    .set_title("Veloren has crashed!")
+                    .set_title(format!("{GAME_NAME} has crashed!"))
                     //somehow `<` and `>` are invalid characters and cause the msg to get replaced
                     // by some generic text thus i replace them
                     .set_text(dialog_message.replace('<', "[").replace('>', "]"))
