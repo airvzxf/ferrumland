@@ -880,7 +880,7 @@ impl PlayState for SessionState {
                                 self.walking_speed = false;
                                 if state && self.client.borrow_mut().respawn() {
                                     // Respawn shares its key with Jump: only a
-                                    // real respawn stops auto-walk (nemesis #152).
+                                    // real respawn stops auto-walk (ferrumland #152).
                                     self.stop_auto_walk();
                                     global_state.profile.tutorial.event_respawn();
                                     self.scene.screen_fade = -0.5;
@@ -952,7 +952,7 @@ impl PlayState for SessionState {
                                 }
                                 if state && controlling_char {
                                     // Let go of the wall and stay off it while
-                                    // still pushing towards it (nemesis #80).
+                                    // still pushing towards it (ferrumland #80).
                                     let wall = {
                                         let client = self.client.borrow();
                                         client
@@ -1010,7 +1010,7 @@ impl PlayState for SessionState {
                                 self.walking_speed = false;
                                 let is_trading = self.client.borrow().is_trading();
                                 if state && !is_trading && controlling_char {
-                                    // Auto-walk goes on as auto-glide (nemesis #152).
+                                    // Auto-walk goes on as auto-glide (ferrumland #152).
                                     self.client.borrow_mut().toggle_glide();
                                     global_state.profile.tutorial.event_open_glider();
                                 }
@@ -1666,7 +1666,7 @@ impl PlayState for SessionState {
             };
 
             // Keep the character off walls after letting go of one, or while
-            // automatic climbing is off and the hold key is up (nemesis #80).
+            // automatic climbing is off and the hold key is up (ferrumland #80).
             let on_ground = self
                 .client
                 .borrow()

@@ -1,4 +1,4 @@
-//! Letting go of a wall (nemesis #80).
+//! Letting go of a wall (ferrumland #80).
 //!
 //! The crouch key lets go of a wall while climbing. The character then drops
 //! straight down instead of keeping the push that held it against the wall.

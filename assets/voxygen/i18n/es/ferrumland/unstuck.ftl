@@ -1,4 +1,4 @@
-## Comando /unstuck (fork nemesis)
+## Comando /unstuck (fork ferrumland)
 
 command-unstuck-desc = Sal de un sitio donde te has quedado atrapado: te lleva al terreno abierto más cercano, o a tu última hoguera si no hay ninguno cerca. Una vez cada 15 minutos, fuera de combate.
 command-unstuck-surface = Has salido al terreno abierto más cercano.

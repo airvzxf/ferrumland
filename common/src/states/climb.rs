@@ -60,7 +60,7 @@ impl Data {
         }
     }
 
-    /// Leave the wall and drop straight down (nemesis #80).
+    /// Leave the wall and drop straight down (ferrumland #80).
     fn let_go(&self, update: &mut StateUpdate) {
         self.update_state_on_leaving(update);
         update.vel.0 = climb_release::released_velocity(update.vel.0);
@@ -84,7 +84,7 @@ impl CharacterBehavior for Data {
         let mut update = StateUpdate::from(data);
 
         // The player let go of the wall or turned automatic climbing off
-        // (nemesis #80).
+        // (ferrumland #80).
         if data.inputs.climb_blocked {
             self.let_go(&mut update);
             return update;

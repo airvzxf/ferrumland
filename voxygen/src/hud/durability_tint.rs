@@ -1,4 +1,4 @@
-//! Shows the durability items have left (nemesis #89).
+//! Shows the durability items have left (ferrumland #89).
 //!
 //! Every item with durability has a bar along the bottom of its slot: full
 //! when new, shorter with each point lost. Its colour goes from green to

@@ -8,9 +8,9 @@ bitflags::bitflags! {
     #[derive(Debug, Clone, Copy, Serialize, Deserialize, PartialEq)]
     pub struct MarkerFlags: u8 {
         const IS_QUEST = 0b0000_0001;
-        /// An NPC that would offer a quest (nemesis #9).
+        /// An NPC that would offer a quest (ferrumland #9).
         const IS_QUEST_GIVER = 0b0000_0010;
-        /// A villager who is after the player (nemesis #51).
+        /// A villager who is after the player (ferrumland #51).
         const IS_PURSUER = 0b0000_0100;
     }
 }

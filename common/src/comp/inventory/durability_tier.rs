@@ -1,4 +1,4 @@
-//! Maximum durability grows with the item tier (nemesis #149).
+//! Maximum durability grows with the item tier (ferrumland #149).
 //!
 //! Bronze/Low items keep the base of [`super::item::Item::MAX_DURABILITY`]
 //! points and every tier above adds 3, up to 27 for Orichalcum/Legendary. Only

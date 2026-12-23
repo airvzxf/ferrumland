@@ -1,5 +1,5 @@
 //! Airship routes and positions for the world map, and the time each airship
-//! needs to reach its next dock (nemesis #5, #6).
+//! needs to reach its next dock (ferrumland #5, #6).
 
 use common::map_airships::{AirshipPos, AirshipRoute, DockRamp};
 use vek::*;

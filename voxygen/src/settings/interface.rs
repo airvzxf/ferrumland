@@ -52,12 +52,12 @@ pub struct InterfaceSettings {
     pub map_show_voxel_map: bool,
     pub map_show_quests: bool,
     pub map_show_quest_givers: bool,
-    /// Villagers who are after the player (nemesis #51).
+    /// Villagers who are after the player (ferrumland #51).
     pub map_show_pursuers: bool,
-    /// Airship routes and airships on the world map (nemesis #5).
+    /// Airship routes and airships on the world map (ferrumland #5).
     pub map_show_airships: bool,
     /// Dungeon types of the map filter tree shown differently from the
-    /// "Dungeons" box (nemesis #7).
+    /// "Dungeons" box (ferrumland #7).
     pub map_flipped_dungeon_kinds: HashSet<String>,
     /// Towns and dungeons shown differently from their parent box (#7).
     pub map_flipped_sites: HashSet<u64>,

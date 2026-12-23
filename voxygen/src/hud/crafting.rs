@@ -1871,7 +1871,7 @@ impl Widget for Crafting<'_> {
                             });
                     }
 
-                    // Repair prices and coins left (nemesis #30)
+                    // Repair prices and coins left (ferrumland #30)
                     let coins = repair_cost::coins(self.inventory);
                     let selected_cost = repair_slot
                         .item(self.inventory)

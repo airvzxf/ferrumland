@@ -1,4 +1,4 @@
-//! The running balance of a trade with a merchant (nemesis #49): the value
+//! The running balance of a trade with a merchant (ferrumland #49): the value
 //! of each offer and how much is missing or left over on the player's side,
 //! in coins like the item tooltips.
 //!

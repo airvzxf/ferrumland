@@ -264,9 +264,9 @@ pub struct ControllerInputs {
     /// wielding character state.
     pub strafing: bool,
     /// Keep the character off walls: it does not start climbing, and a climb
-    /// under way ends with a straight drop (nemesis #80). Players set it when
-    /// they let go of a wall or turn automatic climbing off; NPCs leave it
-    /// `false` and climb as before.
+    /// under way ends with a straight drop (ferrumland #80). Players set it
+    /// when they let go of a wall or turn automatic climbing off; NPCs
+    /// leave it `false` and climb as before.
     pub climb_blocked: bool,
 }
 

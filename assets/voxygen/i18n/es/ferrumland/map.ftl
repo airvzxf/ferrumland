@@ -1,4 +1,4 @@
-## Textos del mapa propios del fork nemesis.
+## Textos del mapa propios del fork ferrumland.
 
 # El filtro "Castillos" muestra las torres de mago (#4); ya no se generan castillos.
 hud-map-towers = Torres

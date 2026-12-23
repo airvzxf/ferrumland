@@ -1,4 +1,4 @@
-//! The world map filters as a tree (nemesis #7): Towns -> each town, and
+//! The world map filters as a tree (ferrumland #7): Towns -> each town, and
 //! Dungeons -> each dungeon type (with its level) -> each dungeon, and
 //! Airships -> each town with a dock (#5).
 //!

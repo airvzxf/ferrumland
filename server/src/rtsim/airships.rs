@@ -1,5 +1,5 @@
 //! Sends every player the airship routes and where each airship is, for the
-//! world map (nemesis #5, #6).
+//! world map (ferrumland #5, #6).
 
 use super::RtSim;
 use crate::client::Client;

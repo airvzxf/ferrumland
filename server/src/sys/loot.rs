@@ -38,7 +38,7 @@ impl<'a> System<'a> for Sys {
         let mut emitters = events.get_emitters();
         // Find and remove expired loot ownership. Loot ownership is expired when either
         // the expiry time has passed, or the owner no longer exists. Loot from a kill
-        // vanishes instead, and only when its time runs out (nemesis #112).
+        // vanishes instead, and only when its time runs out (ferrumland #112).
         let fates = (&entities, &loot_owners)
             .join()
             .map(|(entity, loot_owner)| {

@@ -45,10 +45,10 @@ pub enum GameInput {
     WallJump,
     #[strum(serialize = "gameinput-cancelclimb")]
     CancelClimb,
-    /// Turn automatic climbing on and off (nemesis #80).
+    /// Turn automatic climbing on and off (ferrumland #80).
     #[strum(serialize = "gameinput-toggleautoclimb")]
     ToggleAutoClimb,
-    /// Climb while automatic climbing is off (nemesis #80).
+    /// Climb while automatic climbing is off (ferrumland #80).
     #[strum(serialize = "gameinput-holdclimb")]
     HoldClimb,
     #[strum(serialize = "gameinput-interact")]

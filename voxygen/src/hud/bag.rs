@@ -1298,7 +1298,7 @@ impl Widget for BagWindow<'_> {
             let gear_tab = Button::image(tab_img)
                 .w_h(30.0, 30.0)
                 .left_from(state.ids.tab_anchor, tab_space / 2.0);
-            // The tab takes the colour of the most worn equipped item (nemesis #89)
+            // The tab takes the colour of the most worn equipped item (ferrumland #89)
             let worst = self
                 .client
                 .inventories()

@@ -260,7 +260,7 @@ impl Widget for Overitem<'_> {
                         HudLootOwner::Unknown => self.localized_strings.get_msg("hud-someone_else"),
                     };
                     self.localized_strings.get_msg_ctx(
-                        "hud-nemesis-owned_vanishes",
+                        "hud-ferrumland-owned_vanishes",
                         &i18n::fluent_args! {
                             "name" => owner_name,
                             "secs" => expiry_secs,

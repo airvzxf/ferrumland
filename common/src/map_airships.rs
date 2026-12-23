@@ -1,4 +1,4 @@
-//! Airships and their routes for the world map (nemesis #5, #6).
+//! Airships and their routes for the world map (ferrumland #5, #6).
 
 use serde::{Deserialize, Serialize};
 use vek::*;

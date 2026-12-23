@@ -1,4 +1,4 @@
-//! Airship routes and airships on the world map (nemesis #5, #6): which
+//! Airship routes and airships on the world map (ferrumland #5, #6): which
 //! pieces of each route to draw, in which colour, and what the label under
 //! each airship says. The map filters can pick dock towns: then only the
 //! legs from or to those towns are drawn, with their airships.

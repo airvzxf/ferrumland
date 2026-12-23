@@ -1,4 +1,4 @@
-## /unstuck command (nemesis fork)
+## /unstuck command (ferrumland fork)
 
 command-unstuck-desc = Get out of a place where you are stuck: takes you to the nearest open ground, or to your last campfire if there is none nearby. Once every 15 minutes, not in combat.
 command-unstuck-surface = You climbed out to the nearest open ground.

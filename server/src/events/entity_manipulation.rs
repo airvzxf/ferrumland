@@ -1312,7 +1312,7 @@ impl ServerEvent for DestroyEvent {
                         // entities like Object bodies don't give EXP.
                         let mut item_receivers = HashMap::new();
                         for (entity, exp, group) in exp_awards {
-                            // Only players get a share of the loot (nemesis #112): an NPC
+                            // Only players get a share of the loot (ferrumland #112): an NPC
                             // that helped in the kill gets none.
                             if exp >= f32::EPSILON && data.players.contains(entity) {
                                 let loot_owner = if let Some(group) = group {
