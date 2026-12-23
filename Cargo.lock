@@ -8882,6 +8882,7 @@ dependencies = [
  "tracing",
  "unic-langid",
  "veloren-common-assets",
+ "veloren-common-base",
  "veloren-common-i18n",
 ]
 

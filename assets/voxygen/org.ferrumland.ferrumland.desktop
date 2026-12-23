@@ -1,0 +1,12 @@
+[Desktop Entry]
+Type=Application
+Name=Ferrumland
+Comment=Ferrumland is a multiplayer voxel RPG written in Rust, based on Veloren
+Comment[de]=Ferrumland ist ein in Rust geschriebenes Mehrspieler Voxel RPG, basierend auf Veloren
+Comment[es]=Ferrumland es un RPG multijugador de vóxeles escrito en Rust, basado en Veloren
+Exec=veloren-voxygen
+Categories=Game;Simulation;
+Keywords=sandbox;world;blocks;nodes;multiplayer;roleplaying;
+Icon=org.ferrumland.ferrumland
+StartupWMClass=org.ferrumland.ferrumland
+Terminal=false

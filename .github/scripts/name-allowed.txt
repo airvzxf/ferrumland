@@ -1,0 +1,34 @@
+assets/voxygen/i18n/en/ferrumland/origin.ftl: origin-accounts = Online accounts belong to { $original } (auth.veloren.net): { $game } has no account server of its own yet.
+assets/voxygen/i18n/en/item/armor/armor.ftl: .desc = The perfect headwear for those who feel at home on the highways and byways of Veloren.
+assets/voxygen/i18n/en/main.ftl: - Veloren is a non-profit community project, and everybody working on it is a volunteer.
+assets/voxygen/i18n/en/main.ftl: - Veloren is open source. You are free to play, modify, and redistribute the game in accordance to version 3 of the GNU General Public license.
+assets/voxygen/i18n/en/main.ftl: .a14 = Veloren is still in Pre-Alpha. We do our best to improve it every day!
+assets/voxygen/i18n/en/main.ftl: Welcome to the alpha version of Veloren!
+assets/voxygen/i18n/en/main.ftl: https://veloren.net/account/
+assets/voxygen/org.ferrumland.ferrumland.desktop: Comment=Ferrumland is a multiplayer voxel RPG written in Rust, based on Veloren
+assets/voxygen/org.ferrumland.ferrumland.desktop: Comment[de]=Ferrumland ist ein in Rust geschriebenes Mehrspieler Voxel RPG, basierend auf Veloren
+assets/voxygen/org.ferrumland.ferrumland.desktop: Comment[es]=Ferrumland es un RPG multijugador de vóxeles escrito en Rust, basado en Veloren
+assets/voxygen/org.ferrumland.ferrumland.metainfo.xml: Es basiert auf Veloren, dem von seiner Gemeinschaft Freiwilliger geschaffenen Spiel,
+assets/voxygen/org.ferrumland.ferrumland.metainfo.xml: It is based on Veloren, the game created by its community of volunteers,
+client/i18n/src/bin/i18n_check.rs: .about("Tool to check your Veloren localisation for correctness and missing keys")
+client/i18n/src/branding.rs: let src = "veloren-core-sword = Sword\nlink = https://veloren.net/account/";
+client/src/lib.rs: let auth_server = "auth.veloren.net";
+common/assets/src/fs.rs: panic!("Canary asset `canary.canary` was present but did not contain the expected data. This *heavily* implies that you've not correctly set up Git LFS (Large File Storage). Visit `https://book.veloren.net/contributors/development-tools.html#git-lfs` for more information about setting up Git LFS.");
+common/assets/src/lib.rs: paths.push(format!("{}/.local/share/veloren/", result).into());
+common/assets/src/lib.rs: paths.push(format!("{}/veloren/", fallback_path).into());
+common/assets/src/lib.rs: paths.push(format!("{}/veloren/", result).into());
+common/assets/src/lib.rs: result.split(':').for_each(|x| paths.push(format!("{}/veloren/", x).into()));
+common/base/src/branding.rs: pub const ORIGINAL_NAME: &str = "Veloren";
+common/base/src/branding.rs: pub const ORIGINAL_URL: &str = "https://veloren.net";
+common/base/src/userdata_dir.rs: Some(s) if s.eq_ignore_ascii_case("system") => Some(directories_next::ProjectDirs::from("net", "veloren", "veloren")
+common/query_server/src/proto.rs: pub(crate) const VELOREN_HEADER: [u8; 7] = *b"veloren";
+common/src/comp/inventory/item/mod.rs: "Attempted to load an asset from a specifier reserved for core veloren functions. \
+server-cli/src/cli.rs: author = "The Ferrumland devs <https://github.com/airvzxf/ferrumland>, based on Veloren, by the Veloren devs <https://gitlab.com/veloren/veloren>",
+server-cli/src/cli.rs: author = "The Ferrumland devs <https://github.com/airvzxf/ferrumland>, based on Veloren, by the Veloren devs <https://gitlab.com/veloren/veloren>",
+server/src/lib.rs: debug!(?settings, "created veloren server with");
+server/src/persistence/character/conversions.rs: "Unable to retrieve parent veloren item {parent_id} of component from inventory."
+server/src/settings/mod.rs: auth_server_address: Some("https://auth.veloren.net".into()),
+voxygen/credentialstore/src/linux.rs: const TITLE: &str = "Veloren";
+voxygen/src/cmd.rs: "https://wiki.veloren.net/".to_string()
+voxygen/src/cmd.rs: format!("https://wiki.veloren.net/w/index.php?search={query_string}")
+voxygen/src/settings/networking.rs: trusted_auth_servers: ["https://auth.veloren.net"]

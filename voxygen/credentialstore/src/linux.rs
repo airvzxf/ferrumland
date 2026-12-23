@@ -3,7 +3,9 @@ use secret_service::{EncryptionType, SecretService as Provider};
 use std::{collections::HashMap, sync::Arc};
 use tokio::sync::{Mutex, MutexGuard};
 
+// Also an attribute used to find the saved passwords: changing it loses them.
 const TITLE: &str = "Veloren";
+const LABEL: &str = "Ferrumland";
 const APPLICATION: &str = "application";
 const AUTH_SERVER: &str = "auth_server";
 const USERNAME: &str = "username";
@@ -104,7 +106,7 @@ impl CredentialStore for SecretService {
             (AUTH_SERVER, credentials.auth_server.as_str()),
             (USERNAME, credentials.username.as_str()),
         ]);
-        let formatted_title = format!("{} ({})", TITLE, credentials.username);
+        let formatted_title = format!("{} ({})", LABEL, credentials.username);
 
         if let Some(provider_ref) = provider.as_ref()
             && let Ok(collection) = provider_ref

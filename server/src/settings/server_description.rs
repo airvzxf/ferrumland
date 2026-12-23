@@ -140,7 +140,12 @@ mod v1 {
     pub struct ServerDescription(pub(super) String);
 
     impl Default for ServerDescription {
-        fn default() -> Self { Self("This is the best Veloren server".into()) }
+        fn default() -> Self {
+            Self(format!(
+                "This is the best {} server",
+                common_base::branding::GAME_NAME
+            ))
+        }
     }
 
     impl Deref for ServerDescription {
@@ -214,7 +219,10 @@ mod v2 {
     impl Default for ServerDescription {
         fn default() -> Self {
             Self {
-                motd: "This is the best Veloren server".into(),
+                motd: format!(
+                    "This is the best {} server",
+                    common_base::branding::GAME_NAME
+                ),
                 rules: None,
             }
         }

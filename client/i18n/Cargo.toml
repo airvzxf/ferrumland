@@ -11,6 +11,7 @@ workspace = true
 [dependencies]
 # Assets
 common-assets = {package = "veloren-common-assets", path = "../../common/assets"}
+common-base = { package = "veloren-common-base", path = "../../common/base" }
 common-i18n = { package = "veloren-common-i18n", path = "../../common/i18n" }
 serde = { workspace = true }
 # Localization

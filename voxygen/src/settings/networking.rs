@@ -21,8 +21,8 @@ impl Default for NetworkingSettings {
     fn default() -> Self {
         Self {
             username: "".to_string(),
-            servers: vec!["server.veloren.net".to_string()],
-            default_server: "server.veloren.net".to_string(),
+            servers: vec!["localhost".to_string()],
+            default_server: "localhost".to_string(),
             trusted_auth_servers: ["https://auth.veloren.net"]
                 .iter()
                 .map(|s| s.to_string())

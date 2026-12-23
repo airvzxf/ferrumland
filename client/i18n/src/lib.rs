@@ -1,3 +1,4 @@
+mod branding;
 mod error;
 mod raw;
 
@@ -169,10 +170,10 @@ impl assets::Asset for Language {
             match cache.load(id) {
                 Ok(handle) => {
                     let source: &raw::Resource = &handle.read();
-                    let src = source.src.clone();
+                    let src = branding::rename(&source.src);
 
-                    let resource = FluentResource::try_new(src).map_err(|(_ast, errs)| {
-                        ResourceErr::parsing_error(errs, id.to_string(), &source.src)
+                    let resource = FluentResource::try_new(src).map_err(|(ast, errs)| {
+                        ResourceErr::parsing_error(errs, id.to_string(), ast.source())
                     })?;
 
                     bundle
