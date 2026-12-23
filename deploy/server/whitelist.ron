@@ -1,0 +1,10 @@
+// Closes a new server. With an empty list the game lets everybody in, so this
+// record holds the place with an account that nobody can have. Do not delete it
+// until the server is meant to be open: admins can enter without being on the
+// list, and they add the others from the game with `/whitelist add <name>`.
+V1({
+    "00000000-0000-0000-0000-000000000000": (
+        date: "2026-12-23T00:00:00Z",
+        info: None,
+    ),
+})

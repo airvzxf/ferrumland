@@ -6,6 +6,7 @@ use common::{
 };
 use hashbrown::HashSet;
 use std::{
+    path::PathBuf,
     sync::{
         Arc,
         atomic::{AtomicU32, Ordering},
@@ -15,7 +16,9 @@ use std::{
 };
 use tokio::runtime::Runtime;
 use vek::*;
-use veloren_client::{Client, ClientType, addr::ConnectionArgs};
+use veloren_client::{
+    Client, ClientType, Credentials, StaticCredentialProvider, addr::ConnectionArgs,
+};
 
 const CHUNK_SIZE: f32 = TerrainChunkSize::RECT_SIZE.x as f32;
 
@@ -108,6 +111,9 @@ fn run_client(
     opt: Opt,
     finished_init: Arc<AtomicU32>,
 ) -> Result<(), veloren_client::Error> {
+    let credentials = StaticCredentialProvider {
+        credentials_by_auth: [(None, Credentials::Username(username.clone()))].into(),
+    };
     let mut client = loop {
         // Connect to localhost
         let addr = ConnectionArgs::Tcp {
@@ -119,11 +125,11 @@ fn run_client(
         match runtime.block_on(Client::new(
             addr,
             runtime_clone,
-            &mut None,
-            &username,
-            "",
-            |_| false,
+            None,
+            &credentials,
+            &|_| {},
             |_| {},
+            PathBuf::default(),
             ClientType::Game,
         )) {
             Err(e) => tracing::warn!(?e, "Client {} disconnected", index),
@@ -307,6 +313,7 @@ fn body() -> comp::Body {
         hair_color: 0,
         skin: 0,
         eye_color: 0,
+        height_scale: u8::MAX / 2,
     }
     .into()
 }

@@ -1,0 +1,75 @@
+# The game server. Build it with `deploy/server/ferrumland-server build`, which
+# passes the arguments below and checks that the LFS files are here.
+
+FROM docker.io/library/debian:trixie-slim AS build
+
+RUN apt-get update \
+    && apt-get install --yes --no-install-recommends \
+        ca-certificates gcc libc6-dev mold pkg-config rustup \
+    && rm -rf /var/lib/apt/lists/*
+
+WORKDIR /src
+COPY rust-toolchain ./
+RUN rustup toolchain install --profile minimal "$(cat rust-toolchain)"
+
+COPY Cargo.toml Cargo.lock ./
+COPY .cargo ./.cargo
+COPY client ./client
+COPY common ./common
+COPY network ./network
+COPY plugin ./plugin
+COPY rtsim ./rtsim
+COPY server ./server
+COPY server-cli ./server-cli
+COPY voxygen ./voxygen
+COPY world ./world
+
+# <tag>/<first 8 digits of the commit>/<its date in seconds>. The game shows it,
+# and warns the player when it is not the one of the server.
+ARG GIT_VERSION
+ENV VELOREN_GIT_VERSION=$GIT_VERSION
+RUN --mount=type=cache,id=ferrumland-cargo-registry,target=/root/.cargo/registry \
+    --mount=type=cache,id=ferrumland-cargo-git,target=/root/.cargo/git \
+    --mount=type=cache,id=ferrumland-server-target,target=/src/target \
+    cargo build --locked --release --package veloren-server-cli \
+    && cp target/release/veloren-server-cli /usr/local/bin/
+
+
+FROM docker.io/library/debian:trixie-slim
+
+# `ferrumland-server up` looks for it, to delete the images that are replaced.
+LABEL org.ferrumland.image=server
+
+RUN apt-get update \
+    && apt-get install --yes --no-install-recommends ca-certificates \
+    && rm -rf /var/lib/apt/lists/* \
+    && useradd --uid 1000 --no-create-home --shell /usr/sbin/nologin ferrumland
+
+COPY LICENSE /usr/share/doc/ferrumland/LICENSE
+COPY assets/common /usr/share/ferrumland/assets/common
+COPY assets/server /usr/share/ferrumland/assets/server
+COPY assets/world /usr/share/ferrumland/assets/world
+
+# A new volume starts as a copy of this folder, so a new server is closed: with
+# an empty whitelist, the game lets everybody in.
+COPY --chown=ferrumland:ferrumland deploy/server/whitelist.ron \
+    /var/lib/ferrumland/server/server_config/whitelist.ron
+# The second folder is where Podman mounts process-settings.ron.
+RUN mkdir /var/lib/ferrumland/server-cli \
+    && chown -R ferrumland:ferrumland /var/lib/ferrumland
+
+COPY --from=build /usr/local/bin/veloren-server-cli /usr/local/bin/
+
+ENV VELOREN_ASSETS=/usr/share/ferrumland/assets \
+    VELOREN_USERDATA=/var/lib/ferrumland \
+    RUST_BACKTRACE=1
+
+USER 1000
+WORKDIR /var/lib/ferrumland
+VOLUME /var/lib/ferrumland
+EXPOSE 14004/tcp 14005/tcp 14006/udp
+
+# The signal that makes the server warn the players, save and close.
+STOPSIGNAL SIGUSR1
+ENTRYPOINT ["/usr/local/bin/veloren-server-cli"]
+CMD ["--non-interactive"]

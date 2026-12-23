@@ -40,6 +40,9 @@ cargo run --release --bin veloren-voxygen
 cargo run --release --bin veloren-server-cli
 ```
 
+To leave a server running, on this machine or on another one,
+[`deploy/server`](deploy/server) starts it in a Podman container.
+
 The programs, the crates and the `VELOREN_*` variables keep their original
 names, so that the changes from Veloren merge cleanly. For the same reason, most
 of [Veloren's book](https://book.veloren.net) also applies here.

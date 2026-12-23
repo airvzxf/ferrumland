@@ -1,5 +1,6 @@
 pub mod admin;
 pub mod banlist;
+#[cfg(test)] mod deploy;
 mod editable;
 pub mod server_description;
 pub mod server_physics;

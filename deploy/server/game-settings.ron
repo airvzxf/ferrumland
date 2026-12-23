@@ -1,0 +1,10 @@
+// What differs from the default values, which are in server/src/settings/mod.rs.
+// The game never writes this file: change it here and run `ferrumland-server up`.
+(
+    server_name: "Ferrumland",
+    // Accounts are still the ones of Veloren.
+    auth_server_address: Some("https://auth.veloren.net"),
+    // For a machine with 2 processors. README.md has the measurements.
+    max_players: 20,
+    max_view_distance: Some(10),
+)
