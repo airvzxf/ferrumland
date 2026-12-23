@@ -42,7 +42,7 @@
 //! - Ensure that the track is mastered to a volume proportionate to other music
 //!   tracks
 //! - If you are not the author of the track, ensure that the song's licensing
-//!   permits usage of the track for non-commercial use
+//!   permits commercial use and changes too (see `CONTRIBUTING.md`)
 use crate::audio::{AudioFrontend, MusicChannelTag};
 use client::Client;
 use common::{

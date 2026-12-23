@@ -71,6 +71,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Removed
 
 - Removed Firestaff ability upgrades.
+- Removed seven songs that may only be used in Veloren, and went back to the earlier models of the ingots, the wood log and the admin glider, because the newer ones forbid commercial use.
 
 ### Fixed
 

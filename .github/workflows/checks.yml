@@ -1,6 +1,7 @@
 # The same two checks that Veloren runs on its merge requests, with its scripts
 # and its image, so an upstream sync brings any change made to them.
-# On top of them, check-name.sh looks for visible texts that still say Veloren.
+# On top of them, check-name.sh looks for visible texts that still say Veloren,
+# and check-licenses.sh for files with a license that we do not accept.
 #
 # The rest of Veloren's pipeline (.gitlab/) is left out on purpose:
 # - translation, benchmarks and coverage only feed Veloren's own database and
@@ -36,6 +37,8 @@ jobs:
           fetch-depth: 0
       - name: No new visible texts with the name of Veloren
         run: .github/scripts/check-name.sh
+      - name: No files with a license that forbids commercial use or changes
+        run: .github/scripts/check-licenses.sh
       - name: Files that belong in LFS are LFS pointers
         run: git lfs fsck --pointers "origin/${{ github.base_ref || github.event.repository.default_branch }}..HEAD"
       - name: Clippy and rustfmt
