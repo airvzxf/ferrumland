@@ -4,7 +4,8 @@ Everything that defines the server is in this folder. It is two services:
 
 - `accounts`: the page where the players create their account, and what checks
   their password ([more about it](../accounts/README.md)), behind a proxy that
-  adds HTTPS;
+  adds HTTPS. The proxy also gives the [LFS files](#the-lfs-files) of this
+  repository;
 - `server`: the game.
 
 ## Start it
@@ -48,7 +49,8 @@ and the commands run there. So you can also work inside it, without `--host`.
 | `*/Containerfile` | The images: how each service is compiled and what it has |
 | `*/*.container`, `*.pod`, `*.volume` | The services: ports, limits, restarts, permissions, and what must survive |
 | `banned-words.ron` | The words that the chat and the names refuse |
-| `accounts/Caddyfile` | The proxy: the address, and who can use what |
+| `accounts/Caddyfile` | The proxy: the addresses, and who can use what |
+| `accounts/lfs-batch.json` | What the store of LFS files answers |
 | `server/game-settings.ron` | Players, view distance, name, accounts and filter of the chat |
 | `server/description.ron` | The message of the day and the rules, in each language |
 | `server/process-settings.ron` | How the game closes, and its web service |
@@ -70,15 +72,18 @@ and these two files:
 
 `down` removes the services and the timer, and `unprepare` the last two.
 
-## The address of the accounts
+## The addresses
 
-The proxy gets the certificate by itself, but the name has to lead to the machine
-before `up`, with the ports 80 and 443 open. Use only an A record: the game
-reaches the accounts of its own machine through IPv4.
+The proxy gets the certificates by itself, but the names (`auth` for the accounts
+and `lfs` for the LFS files) have to lead to the machine before `up`, with the
+ports 80 and 443 open. Use only A records: the game reaches the accounts of its own
+machine through IPv4.
 
-With another domain, change it in `accounts/Caddyfile`,
-`server/ferrumland-server.container` and `server/game-settings.ron`. The game asks
-its players once if they trust accounts that are not in `auth.ferrumland.org`.
+With another domain, change the one of the accounts in `accounts/Caddyfile`,
+`server/ferrumland-server.container` and `server/game-settings.ron`, and delete the
+part of `lfs.ferrumland.org` from `accounts/Caddyfile`: your server does not need it.
+The game asks its players once if they trust accounts that are not in
+`auth.ferrumland.org`.
 
 ## Who can enter
 
@@ -106,7 +111,7 @@ when nobody ran `open`.
 
 | Port | Use | Open to |
 |---|---|---|
-| 80/tcp, 443/tcp | The accounts | Everybody |
+| 80/tcp, 443/tcp | The accounts and the LFS files | Everybody |
 | 14004/tcp | The game | Everybody |
 | 14006/udp | Lets a client ask if the server is there | Everybody |
 | 14005/tcp | Metrics of the game | Only the machine itself |
@@ -143,6 +148,41 @@ together share it.
 With another machine, change `max_players` and `max_view_distance` in
 `server/game-settings.ron`. The bots are in `client/src/bin/swarm.rs`.
 
+## The LFS files
+
+The images, the sounds and the models of the game are in Git LFS, and whoever
+clones the repository gets them from `lfs.ferrumland.org` and not from GitHub, which
+gives them only up to a limit every month. The proxy does it alone: it looks in
+its volume `ferrumland-lfs`, and answers what Git LFS expects.
+
+Nobody can add files through the internet. Before you push a commit with new ones,
+add them from your clone:
+
+```sh
+./ferrumland --host my-server lfs
+```
+
+It needs Git LFS and `rsync`. It sends the ones of the last commit that the store does
+not have, and checks all of them there. Without this, `git push` fails and says which
+files are missing.
+
+`git push` also asks for the files that only the commits in between have, such as the
+ones of a merge from Veloren. The store does not need them:
+
+```sh
+GIT_LFS_SKIP_PUSH=1 git push
+```
+
+The files of before stay in the store, so the older commits keep working. Only the ones
+in `.github/scripts/files-not-allowed.txt`, which we took out of the game because of
+their license, are refused, and deleted if they were there.
+
+The proxy gives 512 files at once, and the others wait. It does not limit how much one
+person downloads, so look at the traffic that your provider counts.
+
+The backups do not have these files. If the store is lost, fill it again from a clone
+that already has them.
+
 ## Data
 
 ```sh
@@ -169,7 +209,7 @@ To move the server to another machine:
 
 1. Save the data of the old one, and stop it: `backup FILE` and `down`.
 2. Make the name of the accounts, and the one of the game, lead to the new one.
-3. In the new one, `prepare`, `up` and `restore FILE`.
+3. In the new one, `prepare`, `up` and `restore FILE`, and `lfs` from a clone.
 
 Without the machine where you build, copy the folder `~/ferrumland` from the old
 one to the new one: it has the images too, except the one of the proxy, which

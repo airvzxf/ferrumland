@@ -1,0 +1,29 @@
+{{- /* What the LFS store answers to Git LFS. Caddy fills this template with the
+	files that it asks about, which are here or not:
+	https://github.com/git-lfs/git-lfs/blob/main/docs/api/batch.md */ -}}
+{{- $request := placeholder "http.request.body" | fromJson -}}
+{{- if not (and (kindIs "map" $request) (kindIs "slice" (get $request "objects"))) }}{{ httpError 422 }}{{ end -}}
+{{- $upload := eq (toString $request.operation) "upload" -}}
+{
+	"transfer": "basic",
+	"objects": [
+		{{- range $i, $object := $request.objects }}
+		{{- if not (kindIs "map" $object) }}{{ httpError 422 }}{{ end }}
+		{{- $oid := toString $object.oid }}
+		{{- $path := printf "/objects/%s/%s/%s" (trunc 2 $oid) (trunc 4 $oid | trunc -2) $oid }}
+		{{- if $i }},{{ end }}
+		{
+			"oid": {{ toJson $oid }},
+			"size": {{ int64 $object.size }}
+			{{- if not (regexMatch "^[0-9a-f]{64}$" $oid) }},
+			"error": { "code": 422, "message": "This is not a SHA-256" }
+			{{- else if not (fileExists $path) }},
+			"error": { "code": 404, "message": "The LFS store of Ferrumland does not have this file" }
+			{{- else if not $upload }},
+			"actions": { "download": { "href": "https://{{ $.Req.Host }}{{ $path }}" } }
+			{{- end }}
+			{{- /* For an upload, no actions: it is already here. */}}
+		}
+		{{- end }}
+	]
+}

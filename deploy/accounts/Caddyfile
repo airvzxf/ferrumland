@@ -23,3 +23,48 @@ auth.ferrumland.org {
 		header_up X-Real-IP {remote_host}
 	}
 }
+
+# The LFS files of the repository, for whoever clones it. Nobody can write here:
+# `ferrumland lfs` adds them.
+lfs.ferrumland.org {
+	@batch {
+		method POST
+		path /objects/batch
+	}
+	handle @batch {
+		request_body {
+			max_size 64KB
+		}
+		method GET
+		rewrite * /lfs-batch.json
+		header Content-Type application/vnd.git-lfs+json
+		templates {
+			mime application/vnd.git-lfs+json
+			root /srv/lfs
+		}
+		file_server {
+			root /etc/caddy
+		}
+	}
+
+	# Through itself, because that is how Caddy can limit the downloads at once. The
+	# others wait for their turn: without a limit they could end the proxy, and
+	# nobody could enter the game.
+	handle /objects/* {
+		reverse_proxy 127.0.0.1:19254 {
+			transport http {
+				max_conns_per_host 512
+			}
+		}
+	}
+
+	# With this code, Git LFS does not ask again if somebody locked a file.
+	respond /locks/verify 501
+	respond 404
+}
+
+http://:19254 {
+	bind 127.0.0.1
+	root * /srv/lfs
+	file_server
+}
