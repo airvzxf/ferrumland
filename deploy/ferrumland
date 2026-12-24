@@ -1,6 +1,7 @@
 #!/usr/bin/env bash
 # Builds, starts and looks after a Ferrumland server: the accounts and the game,
 # in Podman containers, on this machine or on another one. README.md explains it.
+# shellcheck disable=SC2329 # The functions are called by the name of the command.
 set -euo pipefail
 
 usage() {
@@ -13,11 +14,16 @@ SERVICE is `accounts` or `server`, the game. Without it, the command is for both
   up [SERVICE]            (Re)start with the images and the settings of this folder
   down [SERVICE]          Stop and remove the services; their data stay
   status                  Show if they run, who can enter and how loaded the game is
-  logs [SERVICE]          Follow the log
+  logs [SERVICE]          Follow the log. With `nightly`, the one of that command
 
   backup FILE             Stop, save the accounts, the characters and the world in
                           FILE, and start again
   restore FILE [SERVICE]  Replace the data with the ones of a backup
+  nightly                 What `up` leaves ready to run every night: delete the
+                          characters of the deleted accounts, save a copy in
+                          backups/, and delete what is too old. It stops the game
+  fetch [on|off]          Only with --host: bring its last copies to this machine,
+                          now, or every day from now on (on) or no more (off)
 
   admin NAME [ROLE]       Make an account admin (or moderator), and restart the game
   open                    Let everybody in, and restart the game
@@ -40,18 +46,31 @@ host="${FERRUMLAND_HOST:-}"
 services=(accounts server)
 # Podman reads the services from here: ferrumland-accounts and ferrumland-server.
 units="${XDG_CONFIG_HOME:-$HOME/.config}/containers/systemd"
+# And systemd, from here, what it has to run every day.
+timers="${XDG_CONFIG_HOME:-$HOME/.config}/systemd/user"
 words=banned-words.ron
+backups="$here/backups"
+# The accounts that were deleted and that a backup may still have, one per line:
+# the date, and the uuid.
+deleted="$backups/deleted"
+# The copies of `nightly`, by their date in UTC.
+copy_name='nightly-[0-9]{8}-[0-9]{6}\.tar\.gz'
 # What systemd calls the parts of each service. All of them, because the pod alone
 # is ready before its containers.
 # shellcheck disable=SC2034 # Used by name, as "${service}_units". The files, too.
 accounts_units=(ferrumland-accounts-pod ferrumland-accounts ferrumland-proxy)
 # shellcheck disable=SC2034
 server_units=(ferrumland-server)
+# shellcheck disable=SC2034
+nightly_units=(ferrumland-nightly)
 # The files of each folder that Podman needs there.
 # shellcheck disable=SC2034
 accounts_files=(ferrumland-accounts.{pod,container,volume} ferrumland-proxy.{container,volume} Caddyfile)
 # shellcheck disable=SC2034
 server_files=(ferrumland-server.{container,volume} game-settings.ron process-settings.ron description.ron)
+# Where the container of each service has its data.
+accounts_data=/var/lib/ferrumland-accounts
+server_data=/var/lib/ferrumland
 
 fail() {
     echo "$1" >&2
@@ -62,13 +81,15 @@ is_installed() {
     [[ -d "$units/ferrumland-$1" ]]
 }
 
-# `systemd start|stop|restart SERVICE...`, for the ones that this machine has.
+# `systemd start|stop|restart SERVICE...`, for the ones that this machine has. One
+# that fails does not keep the others from starting.
 systemd() {
-    local service
+    local service failed=0
     for service in "${@:2}"; do
         local -n parts="${service}_units"
-        ! is_installed "$service" || systemctl --user "$1" "${parts[@]}"
+        ! is_installed "$service" || systemctl --user "$1" "${parts[@]}" || failed=1
     done
+    return "$failed"
 }
 
 # Runs a command with some services stopped, and starts them whatever happens:
@@ -80,6 +101,27 @@ stopped() (
     systemd stop "${names[@]}"
     "${@:2}"
 )
+
+# Runs a command that may fail, and leaves its exit code in `code`. With `||`,
+# the command would also go on after each of its own failures.
+attempt() {
+    set +e
+    (
+        set -e
+        "$@"
+    )
+    code=$?
+    set -e
+}
+
+# Runs the program of a service with its data, while the service is stopped:
+# `offline SERVICE ARGUMENT...`. With --init it obeys the signal to end, and
+# without a log the uuids of the players are not written there.
+offline() {
+    local -n data="$1_data"
+    podman run --rm --init --network none --log-driver none \
+        --volume "ferrumland-$1:$data" "localhost/ferrumland-$1:latest" "${@:2}"
+}
 
 ## Images and services
 
@@ -127,10 +169,17 @@ up() {
         # The image that this one replaces.
         podman image prune --force --filter "label=org.ferrumland.image=$service" >/dev/null
     done
+    # In the middle of the night in America.
+    every_day nightly 10:00 "Ferrumland copy of every night" nightly
     if [[ "$(loginctl show-user "$(id -un)" --property Linger --value)" != yes ]]; then
         echo "The services will stop when you log out. To keep them: loginctl enable-linger"
     fi
     status
+}
+
+need_image() {
+    podman image exists "localhost/ferrumland-$1:latest" \
+        || fail "There is no image of $1: 'ferrumland build' makes it, and 'ferrumland up' puts it here."
 }
 
 # Gives a service to systemd, and (re)starts it.
@@ -139,8 +188,7 @@ install_service() {
     if [[ -e "$here/images/$1.tar" ]]; then
         podman load --quiet --input "$here/images/$1.tar" >/dev/null
     fi
-    podman image exists "localhost/ferrumland-$1:latest" \
-        || fail "There is no image of $1: run 'ferrumland build' first."
+    need_image "$1"
     mkdir -p "$units/ferrumland-$1"
     # The user inside the container is another one, and must be able to read them.
     (cd "$here/$1" && install -m 644 -t "$units/ferrumland-$1" "${files[@]}" "../$words")
@@ -159,6 +207,10 @@ down() {
         systemctl --user daemon-reload
         echo "The data of $service are still in the volume ferrumland-$service."
     done
+    if ! is_installed accounts && ! is_installed server && [[ -e "$timers/ferrumland-nightly.timer" ]]; then
+        not_every_day nightly
+        echo "Nothing deletes the old copies of $backups now: do it before they are 30 days old."
+    fi
 }
 
 ## The accounts
@@ -196,8 +248,7 @@ wait_for_accounts() {
 }
 
 accounts_command() {
-    podman exec ferrumland-accounts ferrumland-accounts "$1" \
-        --data /var/lib/ferrumland-accounts -- "${@:2}"
+    podman exec ferrumland-accounts ferrumland-accounts "$1" --data "$accounts_data" -- "${@:2}"
 }
 
 ## The game
@@ -265,8 +316,8 @@ is_open() {
 # list in memory and does not read the file again.
 change_guests() {
     stopped server podman run --rm --network none --entrypoint bash \
-        --volume ferrumland-server:/var/lib/ferrumland localhost/ferrumland-server:latest \
-        -euc "cd /var/lib/ferrumland/server/server_config; $1"
+        --volume "ferrumland-server:$server_data" localhost/ferrumland-server:latest \
+        -euc "cd $server_data/server/server_config; $1"
     check_server
 }
 
@@ -304,14 +355,18 @@ status() {
         podman stats --no-stream --format '  Memory: {{.MemUsage}}  Processor: {{.CPUPerc}}' "ferrumland-$service"
         "status_$service"
     done
+    status_nightly
 }
 
 status_accounts() {
+    local pending
     if accounts_answer; then
         echo "  $(accounts_address) answers"
     else
         echo "  $(accounts_address) DOES NOT ANSWER"
     fi
+    pending="$(accounts_command deleted | wc -l)" || pending=UNKNOWN
+    echo "  Deleted accounts that wait for the night to lose their characters: $pending"
 }
 
 status_server() {
@@ -335,7 +390,25 @@ status_server() {
             # The game runs at 30 ticks per second, so 33 ms is the limit.
             printf "  Average tick: %.1f ms  Over 33 ms: %.0f %%\n",
                 ticks ? 1000 * seconds / ticks : 0, ticks ? 100 * (1 - in_time / ticks) : 0
-        }'
+        }' || true # When the game does not answer, `status` still has more to say.
+}
+
+status_nightly() {
+    local copies last
+    copies="$(find "$backups" -maxdepth 1 -printf '%f\n' 2>/dev/null | grep -xE "$copy_name" | sort)" || true
+    if [[ -z "$copies" ]]; then
+        echo "nightly: no copies yet"
+    else
+        last="$(tail -n 1 <<<"$copies" | sed -E 's/.*-(....)(..)(..)-(..)(..).*/\1-\2-\3 \4:\5 UTC/')"
+        echo "nightly: last copy $last, $(wc -l <<<"$copies") copies"
+        is_recent "$backups" || echo "  NO COPY SINCE $last"
+    fi
+    if [[ -e "$backups/unfinished" ]]; then
+        echo "  THE ONE OF $(<"$backups/unfinished") HAS NOT FINISHED. See: ferrumland logs nightly"
+    fi
+    if ! systemctl --user is-active --quiet ferrumland-nightly.timer; then
+        echo "  OFF: nothing runs it every night. 'ferrumland up' does it"
+    fi
 }
 
 logs() {
@@ -352,9 +425,22 @@ logs() {
 # Leaves in $work a folder for private files, which goes away with the script.
 make_work() {
     umask 077
-    mkdir -p "$here/backups"
-    work="$(mktemp -d "$here/backups/.work-XXXXXX")"
+    mkdir -p "$backups"
+    work="$(mktemp -d "$backups/.work-XXXXXX")"
     trap 'rm -rf "${work:?}"' EXIT
+}
+
+# As `stopped` with all the services, and then shows what the command wrote to
+# $work/messages. It leaves the exit code in `code`.
+all_stopped() {
+    attempt stopped "${services[*]}" "$@"
+    [[ ! -s "$work/messages" ]] || cat "$work/messages" >&2
+}
+
+# The game goes first: it must not stay open by accident if the accounts fail.
+check_all() {
+    ! is_installed server || check_server
+    ! is_installed accounts || wait_for_accounts
 }
 
 # Saves the volumes of the services in a file, which `restore` can read. The
@@ -369,13 +455,28 @@ save() {
             parts+=("$service.tar")
         fi
     done
+    # Whoever restores it needs to know which accounts must not come back.
+    if [[ -e "$deleted" ]]; then
+        cp "$deleted" "$work/save/deleted"
+        parts+=(deleted)
+    fi
     tar -C "$work/save" -czf "$1" "${parts[@]}"
+}
+
+# Saves the data of now, whatever state they are in. It needs `stopped`.
+save_now() {
+    local code
+    attempt note_pending 2>>"$work/messages"
+    ((code == 0)) || echo "Warning: the accounts that were deleted since the last night are not in the list, so a restore may bring them back." >>"$work/messages"
+    save "$1"
 }
 
 backup() {
     [[ "$1" == - || ! -e "$1" ]] || fail "The file is already there: $1"
+    local code
     make_work
-    stopped "${services[*]}" save "$work/backup.tar.gz"
+    all_stopped save_now "$work/backup.tar.gz"
+    ((code == 0)) || exit "$code"
     if [[ "$1" == - ]]; then
         cat "$work/backup.tar.gz"
     else
@@ -385,7 +486,7 @@ backup() {
 }
 
 restore() {
-    local service before
+    local service before code
     make_work
     # All of it is here, and complete, before anything changes.
     mkdir "$work/new"
@@ -400,13 +501,22 @@ restore() {
     for service in "$@"; do
         tar -tf "$work/new/$service.tar" >/dev/null || fail "That backup does not have the data of $service."
     done
+    # Their programs repeat the deletions.
+    for service in "${services[@]}"; do
+        if [[ " $* " == *" $service "* ]] || podman volume exists "ferrumland-$service"; then
+            need_image "$service"
+        fi
+    done
     echo "It was saved with these commits:"
     cat "$work/new/commits"
-    before="$here/backups/before-restore-$(date -u +%Y%m%d-%H%M%S).tar.gz"
+    if [[ -n "$(find "$work/new/commits" -mtime +25)" ]]; then
+        echo "Warning: it is so old that some accounts that were deleted after it may come back." >&2
+    fi
+    before="$backups/before-restore-$(date -u +%Y%m%d-%H%M%S).tar.gz"
     echo "The data of now, if there are any, go to $before"
-    stopped "${services[*]}" replace "$before" "$@"
-    ! is_installed accounts || wait_for_accounts
-    ! is_installed server || check_server
+    all_stopped replace "$before" "$@"
+    ((code == 0)) || exit "$code"
+    check_all
     status
 }
 
@@ -415,7 +525,10 @@ restore() {
 replace() {
     local service
     if podman volume exists ferrumland-accounts || podman volume exists ferrumland-server; then
-        save "$1"
+        save_now "$1"
+    fi
+    if [[ -e "$work/new/deleted" ]]; then
+        note_deleted <"$work/new/deleted"
     fi
     # From here on, the services would start with only a part of the data.
     trap 'echo "It failed halfway, so the services are stopped. To go back: ferrumland restore $1" >&2' EXIT
@@ -426,8 +539,168 @@ replace() {
         podman volume create "ferrumland-$service" >/dev/null
         podman volume import "ferrumland-$service" "$work/new/$service.tar"
     done
+    delete_again
     trap - EXIT
     systemd start "${services[@]}"
+}
+
+## The deleted accounts
+
+# When a player deletes the account, the characters stay until the next night: the
+# game has to be stopped to delete them. And a backup of before would bring all
+# of it back, so the list $deleted remembers which ones to delete again.
+
+# Adds the lines of the input to the list, with the newest date of each account,
+# and removes the ones that no backup can have now: `nightly` deletes the
+# backups one day before.
+note_deleted() {
+    {
+        cat
+        [[ ! -e "$deleted" ]] || cat "$deleted"
+    } | awk -v since="$(date -u -d '27 days ago' +%FT%TZ)" '
+        NF == 2 && $1 > since && length($2) == 36 && $2 ~ /^[0-9a-f-]+$/ && $1 > newest[$2] { newest[$2] = $1 }
+        END { for (uuid in newest) print newest[uuid], uuid }' | sort >"$work/deleted"
+    mv "$work/deleted" "$deleted"
+}
+
+# Adds the accounts whose characters are still in the game, and leaves their uuids
+# in $work/pending. It needs `stopped`, as the next ones.
+note_pending() {
+    if ! podman volume exists ferrumland-accounts; then
+        # Nobody here knows which ones are done, so all of them again.
+        [[ ! -e "$deleted" ]] || cut -d ' ' -f 2 "$deleted" >"$work/pending"
+        return
+    fi
+    offline accounts deleted --data "$accounts_data" >"$work/pending"
+    awk -v now="$(date -u +%FT%TZ)" '{ print now, $1 }' "$work/pending" | note_deleted
+}
+
+# Deletes the characters of these accounts, and says to the accounts which ones
+# are done. It fails if any is not.
+delete_characters() {
+    local code finished
+    if (($# == 0)) || ! podman volume exists ferrumland-server; then
+        return 0
+    fi
+    attempt offline server delete-characters "$@" >"$work/finished"
+    if [[ -s "$work/finished" ]] && podman volume exists ferrumland-accounts; then
+        mapfile -t finished <"$work/finished"
+        offline accounts deleted --data "$accounts_data" --clear "${finished[@]}"
+    fi
+    return "$code"
+}
+
+# Repeats all the deletions of the list on the data of a backup. And the ones of
+# the list of the backup, which may be too old for the other.
+delete_again() {
+    local code uuids
+    cat "$deleted" "$work/new/deleted" 2>/dev/null | cut -d ' ' -f 2 | sort -u >"$work/again" || true
+    [[ -s "$work/again" ]] || return 0
+    mapfile -t uuids <"$work/again"
+    if podman volume exists ferrumland-accounts; then
+        offline accounts deleted --data "$accounts_data" --add "${uuids[@]}"
+    fi
+    attempt delete_characters "${uuids[@]}" 2>>"$work/messages"
+    ((code == 0)) || echo "Warning: characters of deleted accounts came back. Nobody can use them, and 'nightly' will try again to delete them." >>"$work/messages"
+}
+
+## Every day
+
+nightly() {
+    local code copy
+    make_work
+    date -u '+%F %H:%M UTC' >"$backups/unfinished"
+    # First, because the privacy notice promises it even if the rest fails.
+    expire "$backups"
+    note_deleted </dev/null
+    copy="$backups/nightly-$(date -u +%Y%m%d-%H%M%S).tar.gz"
+    all_stopped nightly_work "$copy"
+    check_all
+    ((code == 0)) || fail "Something failed: see above."
+    rm "$backups/unfinished"
+    echo "Saved in $copy"
+}
+
+# The copy is saved even if the characters cannot be deleted, and it needs
+# `stopped`.
+nightly_work() {
+    local code failed=0 uuids
+    exec >"$work/messages" 2>&1
+    attempt note_pending
+    failed=$code
+    if ((code == 0)) && [[ -s "$work/pending" ]]; then
+        mapfile -t uuids <"$work/pending"
+        attempt delete_characters "${uuids[@]}"
+        failed=$code
+    fi
+    save "$work/copy.tar.gz"
+    # Now it is whole, so it can have its name.
+    mv "$work/copy.tar.gz" "$1"
+    return "$failed"
+}
+
+# What the service of `nightly` runs at the end, in case the script was killed
+# before it could start the services. When it ended by itself, a service that is
+# stopped is so on purpose: see check_server.
+recover() {
+    [[ "${SERVICE_RESULT:-}" =~ ^(success|exit-code)$ ]] || systemd start "${services[@]}"
+}
+
+# Deletes the copies of a folder that are 26 days old. There are 30 days, but the
+# machine may be off for some of them. Also what a killed command left: `.work-*`,
+# and the halves of rsync.
+expire() {
+    find "$1" -maxdepth 1 \( -name 'nightly-*.tar.gz' -o -name 'before-restore-*.tar.gz' \
+        -o -name '.work-*' -o -name '.nightly-*' \) \
+        -mtime +25 -exec rm -rf {} +
+}
+
+# If a folder has a copy of the last night, with some hours to spare.
+is_recent() {
+    [[ -n "$(find "$1" -maxdepth 1 -name 'nightly-*.tar.gz' -mmin -$((30 * 60)))" ]]
+}
+
+# Makes systemd run this script every day: `every_day NAME HOUR DESCRIPTION ARGUMENT...`.
+# If the machine is off at that hour, it runs when it starts.
+every_day() {
+    local unit="$timers/ferrumland-$1" script="\"${here//%/%%}/ferrumland\""
+    mkdir -p "$timers"
+    cat >"$unit.service" <<UNIT
+# Written by \`ferrumland\`, which also removes it.
+[Unit]
+Description=$3
+
+[Service]
+Type=oneshot
+ExecStart=$script ${*:4}
+TimeoutStartSec=30min
+TimeoutStopSec=5min
+UNIT
+    [[ "$1" != nightly ]] || echo "ExecStopPost=$script recover" >>"$unit.service"
+    cat >"$unit.timer" <<UNIT
+# Written by \`ferrumland\`, which also removes it.
+[Unit]
+Description=$3
+
+[Timer]
+OnCalendar=*-*-* $2 UTC
+Persistent=true
+
+[Install]
+WantedBy=timers.target
+UNIT
+    systemctl --user daemon-reload
+    systemctl --user enable --quiet "ferrumland-$1.timer"
+    systemctl --user restart "ferrumland-$1.timer"
+}
+
+not_every_day() {
+    systemctl --user disable --quiet --now "ferrumland-$1.timer"
+    # The date of the last time.
+    systemctl --user clean --what=state "ferrumland-$1.timer"
+    systemctl --user reset-failed "ferrumland-$1.service" 2>/dev/null || true
+    rm "$timers/ferrumland-$1".{service,timer}
+    systemctl --user daemon-reload
 }
 
 ## The machine
@@ -469,6 +742,62 @@ remote() {
     ssh "${options[@]}" -- "$host" "ferrumland/ferrumland$(printf ' %q' "$@")"
 }
 
+# Brings the last copies of that machine to this one, in case that one is lost.
+fetch() {
+    local folder="${XDG_STATE_HOME:-$HOME/.local/state}/ferrumland/$host" files copies tries=0
+    [[ -n "$host" ]] || fail "'fetch' brings the copies of another machine: it needs --host."
+    case "${1:-now}" in
+        on)
+            # After `nightly`.
+            every_day fetch 11:00 "Ferrumland copies of another machine" --host "$host" fetch
+            echo "The copies of $host will come every day to $folder"
+            return
+            ;;
+        off)
+            [[ ! -e "$timers/ferrumland-fetch.timer" ]] || not_every_day fetch
+            echo "Nothing deletes the old copies of $folder now: do it before they are 30 days old."
+            return
+            ;;
+    esac
+    umask 077
+    mkdir -p "$folder"
+    # First, because they must go even if the other machine does not answer.
+    expire "$folder"
+    # This machine may have just started, and still be without network.
+    until bring; do
+        ((++tries < 5)) || alarm "The copies of the server did not come."
+        sleep 60
+    done
+    # And again: if `nightly` does not work there, the ones that came may be old too.
+    expire "$folder"
+    # The other machine may lose its copies, so only the new ones push out the old.
+    copies=("$folder"/nightly-*.tar.gz)
+    while ((${#copies[@]} > 7)); do
+        rm "${copies[0]}"
+        copies=("${copies[@]:1}")
+    done
+    is_recent "$folder" || alarm "The server has made no copy since yesterday."
+    ! grep -qx unfinished <<<"$files" || alarm "The last copy of the server did not finish well."
+    echo "The last one: ${copies[-1]}"
+}
+
+# Part of `fetch`. rsync gives a file its name only when it is whole.
+bring() {
+    local ssh=(ssh -o BatchMode=yes -o ConnectTimeout=20 -o ServerAliveInterval=20) last
+    files="$("${ssh[@]}" -- "$host" 'ls ferrumland/backups 2>/dev/null || true')" || return
+    last="$(grep -xE "$copy_name" <<<"$files" | sort | tail -n 7)" || return 0
+    rsync --rsh "${ssh[*]}" --times --ignore-existing --files-from=- \
+        "$host:ferrumland/backups/" "$folder/" <<<"$last"
+}
+
+# Fails and, if nobody is looking at the terminal, also says it on the desktop.
+alarm() {
+    if [[ ! -t 2 ]] && command -v notify-send >/dev/null; then
+        notify-send --urgency critical Ferrumland "$1 See: journalctl --user --unit ferrumland-fetch" || true
+    fi
+    fail "$1"
+}
+
 on_host() {
     case "$1" in
         up | prepare)
@@ -477,7 +806,10 @@ on_host() {
             ;;
         backup)
             [[ ! -e "$2" ]] || fail "The file is already there: $2"
-            (umask 077 && remote backup - >"$2.part")
+            (umask 077 && remote backup - >"$2.part") || {
+                rm "$2.part"
+                fail "There is no backup."
+            }
             mv "$2.part" "$2"
             echo "Saved in $2"
             ;;
@@ -494,10 +826,13 @@ fi
 command=("$@")
 case "${1:-} $#" in
     "build 1" | "up 1" | "down 1" | "logs 1") set -- "$1" "${services[@]}" ;;
-    "build 2" | "up 2" | "down 2" | "logs 2") only="$2" ;;
+    "build 2" | "up 2" | "down 2") only="$2" ;;
+    "logs 2") [[ "$2" == nightly ]] || only="$2" ;;
     "restore 3") only="$3" ;;
     "admin 2") set -- "$@" admin ;;
     "status 1" | "open 1" | "close 1" | "prepare 1" | "unprepare 1") ;;
+    "nightly 1" | "recover 1" | "fetch 1") ;;
+    "fetch 2") [[ "$2" =~ ^(on|off)$ ]] || fail "It is 'fetch', 'fetch on' or 'fetch off', not: $2" ;;
     "backup 2" | "restore 2" | "admin 3" | "rename 3" | "delete 2") ;;
     "help 1" | "--help 1" | "-h 1")
         usage
@@ -510,18 +845,29 @@ case "${1:-} $#" in
 esac
 [[ "${only:-server}" =~ ^(accounts|server)$ ]] || fail "The service is accounts or server, not: $only"
 
-if [[ -n "$host" && "$1" != build ]]; then
-    on_host "${command[@]}"
-elif [[ "$1" =~ ^(up|down|backup|restore|admin|open|close)$ && -z "${FERRUMLAND_LOCK:-}" ]]; then
-    # One at a time: a backup is not safe if another command starts the services.
-    FERRUMLAND_LOCK=1 flock --close --nonblock --conflict-exit-code 75 \
-        "${XDG_RUNTIME_DIR:?}/ferrumland.lock" "$here/ferrumland" "${command[@]}" || {
-        code=$?
-        ((code != 75)) || echo "Another command is working with the services: try later." >&2
-        exit "$code"
-    }
-elif [[ "$1" =~ ^(rename|delete)$ ]]; then
-    accounts_command "$@"
-else
-    "$@"
-fi
+# Bash reads a script while it runs it, and `up` from another machine may change this
+# one meanwhile. In braces, it has read all that is left before it starts.
+{
+    if [[ -n "$host" && ! "$1" =~ ^(build|fetch)$ ]]; then
+        on_host "${command[@]}"
+    elif [[ "$1" =~ ^(up|down|backup|restore|admin|open|close|nightly|recover)$ && -z "${FERRUMLAND_LOCK:-}" ]]; then
+        # One at a time: a backup is not safe if another command starts the services.
+        # What runs without a person waits for its turn.
+        case "$1" in
+            nightly) turn=(--timeout 600) ;;
+            recover) turn=(--timeout 240) ;;
+            *) turn=(--nonblock) ;;
+        esac
+        FERRUMLAND_LOCK=1 flock --close "${turn[@]}" --conflict-exit-code 75 \
+            "${XDG_RUNTIME_DIR:?}/ferrumland.lock" "$here/ferrumland" "${command[@]}" || {
+            code=$?
+            ((code != 75)) || echo "Another command is working with the services: try later." >&2
+            exit "$code"
+        }
+    elif [[ "$1" =~ ^(rename|delete)$ ]]; then
+        accounts_command "$@"
+    else
+        "$@"
+    fi
+    exit
+}

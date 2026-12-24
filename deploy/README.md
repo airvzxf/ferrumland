@@ -54,19 +54,21 @@ and the commands run there. So you can also work inside it, without `--host`.
 | `server/process-settings.ron` | How the game closes, and its web service |
 | `server/whitelist.ron` | The list of guests of a new server |
 | `machine/*` | The two files of `prepare` |
-| `images/`, `backups/` | What `build` and `restore` leave. They are not in the repository |
+| `images/`, `backups/` | The images of `build`, and the copies of every night. They are not in the repository |
 
-Outside of the folder there are only the copies in
+Outside of the folder, the machine of the server only has the copies in
 `~/.config/containers/systemd`, where
 [Quadlet](https://docs.podman.io/en/latest/markdown/podman-systemd.unit.5.html),
-a part of Podman, turns them into systemd services, and these two files:
+a part of Podman, turns them into systemd services, the timer of
+[every night](#every-night), `ferrumland-nightly.*` in `~/.config/systemd/user`,
+and these two files:
 
 | File of `prepare` | Why |
 |---|---|
 | `/etc/sysctl.d/90-ferrumland.conf` | The accounts use the ports 80 and 443, which Linux keeps for root |
 | `/etc/systemd/journald.conf.d/90-ferrumland.conf` | The logs of the machine have the addresses of the players, and the privacy notice promises to delete them within 30 days |
 
-`down` removes the first ones, and `unprepare` the last two.
+`down` removes the services and the timer, and `unprepare` the last two.
 
 ## The address of the accounts
 
@@ -155,10 +157,13 @@ names of the players and what checks their passwords, so keep it private.
 
 `restore` replaces the data with the ones of the file. With `accounts` or `server`
 at the end, only the ones of that service. What was there before stays in
-`backups/`. Accounts that were deleted after the backup come back with it.
+`backups/`. The accounts that were deleted after the backup do not come back:
+`restore` deletes them again, with their characters. It warns you when the backup is
+too old to be sure of that, 26 days.
 
-The file also says the commit of each image: `tar -xzOf FILE commits`. To go back to an older version, build
-the images from its commit, and restore the backup of that time.
+The file also says the commit of each image: `tar -xzOf FILE commits`. To go back
+to an older version, build the images from its commit, and restore the backup of
+that time.
 
 To move the server to another machine:
 
@@ -171,3 +176,55 @@ one to the new one: it has the images too, except the one of the proxy, which
 comes from Docker Hub.
 
 The certificates are not in the backup, because the new machine gets its own.
+
+### Every night
+
+`up` leaves a timer that runs `./ferrumland nightly` at 10:00 UTC, in the middle of
+the night in America. If the machine is off at that hour, it runs when it starts.
+It closes the two services for about a minute, and does what the privacy notice
+promises:
+
+- it deletes the characters of the accounts that their players deleted;
+- it saves a copy in `backups/`, which `restore` can read;
+- it deletes from there the copies that are 26 days old, and the data that `restore`
+  left.
+
+`backups/deleted` is the list of the accounts that were deleted in the last 27
+days. Every copy has it inside, so that `restore` knows which ones must not come
+back. So the uuid of an account can last for almost two months, as the notice says.
+
+`status` says when the last copy was made, and if something went wrong. The details
+are in `./ferrumland logs nightly`.
+
+### Copies in another machine
+
+If the machine is lost, its copies are lost with it. Keep some in another one, as the
+privacy notice says that you do. It has to enter the first by SSH without typing
+anything:
+
+```sh
+./ferrumland --host my-server fetch
+./ferrumland --host my-server fetch on
+```
+
+`fetch` brings the last 7 copies to `~/.local/state/ferrumland/my-server/`, and
+`fetch on` does it every day at 11:00 UTC, until `fetch off`. It keeps only the 7
+newest, and none that is 26 days old. When the copies do not come, or the server
+made none, it says so on the desktop. The timer is for one server only, and it uses
+this folder: if you move it, run `fetch on` again. Before you stop the server for
+good, run `fetch off`, or it will complain every day.
+
+To start again in a new machine, `prepare`, `up` and `restore` the newest copy. If
+you also need an older one, restore it after the newest, which knows more deleted
+accounts. The ones that were deleted after the last copy that came do come back,
+and nothing says which ones they are.
+
+### What does not delete itself
+
+The privacy notice promises that no copy is older than 30 days. These ones are up
+to you:
+
+- the files that you make with `backup FILE`;
+- `backups/`, after `down`, or while the machine is off;
+- the copies in another machine, after `fetch off`, or if that machine is going to be
+  off for more than 3 weeks. In that case, run `fetch off` and delete them before.

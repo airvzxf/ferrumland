@@ -181,6 +181,24 @@ impl Store {
         Ok(uuids)
     }
 
+    /// Puts these accounts in the list and, if a backup brought them back,
+    /// deletes them again.
+    pub fn delete_again(&self, uuids: &[Uuid]) -> Result<(), Error> {
+        let mut db = self.db();
+        let changes = db.transaction()?;
+        for uuid in uuids {
+            let uuid = uuid.to_string();
+            changes.execute("DELETE FROM users WHERE uuid = ?1", [&uuid])?;
+            changes.execute(
+                "INSERT OR IGNORE INTO deleted (uuid, deleted_at) VALUES (?1, ?2)",
+                params![uuid, unix_time()],
+            )?;
+        }
+        changes.commit()?;
+        empty_journal(&db);
+        Ok(())
+    }
+
     /// Removes all of them from the list or, when one is not there, says which
     /// and removes none.
     pub fn clear_deleted(&self, uuids: &[Uuid]) -> Result<Result<(), Uuid>, Error> {

@@ -63,13 +63,15 @@ They need the same `--data`, and work while the service runs.
 | `delete NAME` | Deletes an account, as its player can do on the page |
 | `deleted` | Prints the uuids of the deleted accounts, one per line |
 | `deleted --clear UUID...` | Removes them from that list |
+| `deleted --add UUID...` | Puts them in that list and, if a restored backup brought their accounts back, deletes them again |
 
 There is no command to give an account back to who lost the password and the
 recovery code: without an e-mail, nobody can prove whose it is.
 
 When an account is deleted, only its uuid and the time of the deletion stay, in
 the list of `deleted`. The page promises that its characters go away within 30
-days: delete them from the game, and then clear the list.
+days: delete them from the game, and then clear the list. `ferrumland nightly`, in
+[`deploy`](../deploy/README.md), does it every night.
 
 ## Tests
 
