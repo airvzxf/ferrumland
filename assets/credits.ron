@@ -745,8 +745,7 @@
             files: [
                 "abilities/bloodmoon_heiress_summon.ogg", "abilities/cyclops_charge.ogg", "abilities/gigas_frost_roar.ogg", "abilities/klonk.ogg",
                 "abilities/smashklonk.ogg", "abilities/steam.ogg", "abilities/strigoi_head.ogg",
-                "ambient/lightning_1.ogg",
-                "character/death_1.ogg", "character/death_2.ogg", "character/death_3.ogg",
+                "ambient/lightning_1.ogg", "ambient/portal_2.ogg",
                 "footsteps/splash_small.ogg", "footsteps/splash_medium.ogg", "footsteps/splash_big.ogg",
                 "inventory/consumable/apple.ogg", "inventory/consumable/food.ogg",
                 "inventory/add_failed.ogg", "inventory/collect_gemstone.ogg", "inventory/pickup_staff.ogg",
@@ -763,6 +762,7 @@
                     lightning_1 - sfx100v2_thunder_01.ogg
                 https://opengameart.org/content/30-cc0-sfx-loops
                     cyclops_charge - machine_02.ogg
+                    portal_2 - weird_03.ogg
                 https://opengameart.org/content/80-cc0-creture-sfx-2
                     gigas_frost_roar - roar_06.ogg
                     dagon_hurt1 - grunt_06.ogg
@@ -770,7 +770,6 @@
                 https://opengameart.org/content/80-cc0-rpg-sfx
                     klonk - metal_01.ogg
                     strigoi_head - creature_monster_03.ogg
-                    death_1, death_2, death_3 - spell_02.ogg
                     add_failed - misc_02.ogg
                     collect_gemstone - item_stone_01.ogg, item_gem_04.ogg
                     weapon_out - item_wood_03.ogg
@@ -794,7 +793,7 @@
             files: [
                 "abilities/bleep.ogg", "abilities/heal.ogg", "abilities/laser_beam.ogg", "abilities/surprise_egg_0.ogg",
                 "abilities/surprise_egg_1.ogg", "abilities/surprise_egg_2.ogg", "abilities/surprise_egg_3.ogg",
-                "ambient/portal_1.ogg", "ambient/portal_2.ogg",
+                "ambient/portal_1.ogg",
                 "character/dive_roll_cancel_1.ogg", "character/dive_roll_cancel_2.ogg",
                 "inventory/add_item.ogg", "inventory/drop_item.ogg", "inventory/pickup_sword.ogg",
             ],
@@ -805,12 +804,11 @@
                     bleep - threeTone1.mp3
                     laser_beam, portal_1 - laser6.mp3
                     surprise_egg_0 - powerUp3.mp3
-                    surprise_egg_1 - phaserDown1.mp3
+                    surprise_egg_1 - highDown.mp3
                     surprise_egg_2 - pepSound5.mp3
-                    surprise_egg_3 - zapTwoTone2.mp3
+                    surprise_egg_3 - threeTone2.mp3
                 https://opengameart.org/content/sci-fi-sounds
                     heal - forceField_002.ogg
-                    portal_2 - spaceEngineSmall_003.ogg
                 https://opengameart.org/content/50-rpg-sound-effects
                     dive_roll_cancel_1 - cloth3.ogg
                     dive_roll_cancel_2 - cloth2.ogg
@@ -883,8 +881,8 @@
             notes: "
                 https://freesound.org/people/JarredGibb/sounds/263917/
                     ice_crack - Ice 7
-                https://freesound.org/people/JarredGibb/sounds/233170/
-                    pig_calm1 - Pig - Grunt 2 - 96kHz.wav
+                https://freesound.org/people/JarredGibb/sounds/233177/
+                    pig_calm1 - Pig - Grunt and Squeal 4 - 96kHz.wav
             ",
         ),
         (
@@ -924,16 +922,27 @@
             ",
         ),
         (
-            authors: ["katzlbt", "leitzordner"],
+            authors: ["clif_creates"],
             files: [
                 "ambient/frog_croak_1.ogg",
             ],
             license: "CC0 1.0",
             license_link: "https://creativecommons.org/publicdomain/zero/1.0/",
             notes: "
-                https://freesound.org/people/katzlbt/sounds/361117/
-                    frog_croak_1 - frog_quak.mp3
-                    It comes from \"Frog.mp3\" by leitzordner, also under CC0: https://freesound.org/people/leitzordner/sounds/275845/
+                https://freesound.org/people/clif_creates/sounds/802737/
+                    frog_croak_1 - Small Frog Croaks
+            ",
+        ),
+        (
+            authors: ["IndyArts"],
+            files: [
+                "character/death_1.ogg", "character/death_2.ogg", "character/death_3.ogg",
+            ],
+            license: "CC0 1.0",
+            license_link: "https://creativecommons.org/publicdomain/zero/1.0/",
+            notes: "
+                https://freesound.org/people/IndyArts/sounds/756357/
+                    death_1, death_2, death_3 - Echoing Retro Impact
             ",
         ),
         (

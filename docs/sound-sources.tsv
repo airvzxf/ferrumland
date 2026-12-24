@@ -16,18 +16,18 @@ abilities/smashklonk.ogg	rubberduck	metal_sheet_01.ogg	https://opengameart.org/c
 abilities/steam.ogg	rubberduck	sfx100v2_misc_05.ogg	https://opengameart.org/content/100-cc0-sfx-2	CC0 1.0	2026-12-23	72cb1939e193775acb47cadc8347c3ad5f22141e26025bc9dabe9a14cf8880f7
 abilities/strigoi_head.ogg	rubberduck	creature_monster_03.ogg	https://opengameart.org/content/80-cc0-rpg-sfx	CC0 1.0	2026-12-23	b13abf8c710750bb3699ae61b450fc7c12e92cb9c180581b0f1a681f7f692c8b
 abilities/surprise_egg_0.ogg	Kenney	powerUp3.mp3	https://opengameart.org/content/63-digital-sound-effects-lasers-phasers-space-etc	CC0 1.0	2026-12-23	1f1092292b31a41a2bb0e4338ab53e5665f37771b3d3de101ac1433ebfa40a23
-abilities/surprise_egg_1.ogg	Kenney	phaserDown1.mp3	https://opengameart.org/content/63-digital-sound-effects-lasers-phasers-space-etc	CC0 1.0	2026-12-23	e97969fdecefc3b81e6bdc512c889c0b94993402986e3104747467cfc99fa4a8
+abilities/surprise_egg_1.ogg	Kenney	highDown.mp3	https://opengameart.org/content/63-digital-sound-effects-lasers-phasers-space-etc	CC0 1.0	2026-12-23	b379d826591502fabc6f20d34924d9380e58ded873e15138bb7b8fe9e2003973
 abilities/surprise_egg_2.ogg	Kenney	pepSound5.mp3	https://opengameart.org/content/63-digital-sound-effects-lasers-phasers-space-etc	CC0 1.0	2026-12-23	7c02a8b8ba8b6d7dae76429980294f48fd58453c669ce8269f02f77a7bf648ea
-abilities/surprise_egg_3.ogg	Kenney	zapTwoTone2.mp3	https://opengameart.org/content/63-digital-sound-effects-lasers-phasers-space-etc	CC0 1.0	2026-12-23	4aacbd7dad092222f1e042d5c03e10da90edbd862e398e74c9cbaef4245e0cf2
+abilities/surprise_egg_3.ogg	Kenney	threeTone2.mp3	https://opengameart.org/content/63-digital-sound-effects-lasers-phasers-space-etc	CC0 1.0	2026-12-23	d7ffd17031a0271e974763d3d1ec27fdfe61801025709480eb360ace0cddf8fe
 abilities/swoosh.ogg	Paul368	Very Big Whoosh	https://freesound.org/people/Paul368/sounds/237980/	CC0 1.0	2026-12-23	ff26feaa28f6f744f0623db8081a48ff79a80e315787120288b0b967811f1b41
 abilities/whoosh.ogg abilities/yeet.ogg	qubodup	Whoosh	https://freesound.org/people/qubodup/sounds/60013/	CC0 1.0	2026-12-23	eb8ac4dc0345f6d608dd96e517f27001e8f3ada58cca9b680f87409a3197c814
 abilities/yeet.ogg	Kenney	bookPlace1.ogg	https://opengameart.org/content/50-rpg-sound-effects	CC0 1.0	2026-12-23	26f3ce60fbde85b678b0ad7f6624d80535fe540d88232ad1e38e47a96662d977
 ambient/bees_1.ogg	venaportae	Wild bees .wav	https://freesound.org/people/venaportae/sounds/165486/	CC0 1.0	2026-12-23	72bec82c311e538728de92f2fd94ecd3fcd46d48c9e7476a2b533ce4bd30b893
-ambient/frog_croak_1.ogg	katzlbt	frog_quak.mp3	https://freesound.org/people/katzlbt/sounds/361117/	CC0 1.0	2026-12-23	2cdf7528178c5f75e03d4972cc5daa4e270834a3c374f9d49f4e73a15239d715
+ambient/frog_croak_1.ogg	clif_creates	Small Frog Croaks	https://freesound.org/people/clif_creates/sounds/802737/	CC0 1.0	2026-12-23	2b9f544ce60f8c0f39ca8ca8226c42c9515c41861a53cefe3080c9f500cea730
 ambient/lightning_1.ogg	rubberduck	sfx100v2_thunder_01.ogg	https://opengameart.org/content/100-cc0-sfx-2	CC0 1.0	2026-12-23	8a4f1dee999546b363f989eff92174375eeae7c241dc9beaa0892fb131ef12a9
 ambient/owl_1.ogg	Breviceps	Owl Hoot	https://freesound.org/people/Breviceps/sounds/465697/	CC0 1.0	2026-12-23	82a359847bbc7c592fa1f492e933a221785d4cafb5034615f561e68846872f2c
-ambient/portal_2.ogg	Kenney	spaceEngineSmall_003.ogg	https://opengameart.org/content/sci-fi-sounds	CC0 1.0	2026-12-23	78f6c1f0a46e3693f56ed6922bd23e5af9a4093aac9b653c1ce9ee7b33081c29
-character/death_1.ogg character/death_2.ogg character/death_3.ogg	rubberduck	spell_02.ogg	https://opengameart.org/content/80-cc0-rpg-sfx	CC0 1.0	2026-12-23	bf9c48b76921e56aa266172d969a2c08215d6ce0ffae7c3584f23fa05d3f8bd4
+ambient/portal_2.ogg	rubberduck	weird_03.ogg	https://opengameart.org/content/30-cc0-sfx-loops	CC0 1.0	2026-12-23	c03c74bc98dff8c93618b686896ff11f3d7f7feead0bf98bba023bcfa9d47e17
+character/death_1.ogg character/death_2.ogg character/death_3.ogg	IndyArts	Echoing Retro Impact	https://freesound.org/people/IndyArts/sounds/756357/	CC0 1.0	2026-12-23	3ec58eac0ae704b1e4281c7eb02b2979af76e613f3f9deb71da4d9a080de8623
 character/dive_roll_cancel_1.ogg	Kenney	cloth3.ogg	https://opengameart.org/content/50-rpg-sound-effects	CC0 1.0	2026-12-23	a48632d17a4f1416541d261a32a31612e01267144c407fa3ecab3ff410f0085b
 character/dive_roll_cancel_2.ogg	Kenney	cloth2.ogg	https://opengameart.org/content/50-rpg-sound-effects	CC0 1.0	2026-12-23	8a7451193c38bc05483aec25dd193e163a15d44cf7fff04ac7912573231b0201
 character/glider_close.ogg	RossBell	Comforter Cloth Pass.wav	https://freesound.org/people/RossBell/sounds/389417/	CC0 1.0	2026-12-23	327d893cc38d38360911750178437a5170a21d44f70214b750172c6a154e6f93
@@ -69,7 +69,7 @@ inventory/pickup_sword.ogg	Kenney	knifeSlice2.ogg	https://opengameart.org/conten
 utterance/dagon_hurt1.ogg	rubberduck	grunt_06.ogg	https://opengameart.org/content/80-cc0-creture-sfx-2	CC0 1.0	2026-12-23	406b88a519f2b067f99dedbce1b3dc2f472c7f5a50f8443e8dddbcf5e0edaf53
 utterance/dagon_hurt2.ogg	rubberduck	grunt_01.ogg	https://opengameart.org/content/80-cc0-creature-sfx	CC0 1.0	2026-12-23	73ee84f2bb3e1b371a72dd66a09f150c98c9000bcb735c3bdd7f607e59385206
 utterance/phoenix_angry_0.ogg utterance/phoenix_angry_1.ogg utterance/phoenix_hurt_0.ogg utterance/phoenix_hurt_1.ogg	Framing_Noise	Hawk,Cry,Bird,Ext.wav	https://freesound.org/people/Framing_Noise/sounds/319619/	CC0 1.0	2026-12-23	bd71cef0c40c68efdf2e72662e6f5913a9a943082d076f5a9b3eb282b8534c07
-utterance/pig_calm1.ogg	JarredGibb	Pig - Grunt 2 - 96kHz.wav	https://freesound.org/people/JarredGibb/sounds/233170/	CC0 1.0	2026-12-23	abfe0b5237a2fa69bb86d73e4e51d98103a002be31590eae85c28b844fea5a1b
+utterance/pig_calm1.ogg	JarredGibb	Pig - Grunt and Squeal 4 - 96kHz.wav	https://freesound.org/people/JarredGibb/sounds/233177/	CC0 1.0	2026-12-23	f34504f3f09d8f52dc8a0bc217f29752060a0717bf7f411fe5a9cdf678e08773
 utterance/saurok_angry1.ogg	rubberduck	monster_06.ogg	https://opengameart.org/content/80-cc0-creature-sfx	CC0 1.0	2026-12-23	6b8df01eb7821fb0fcf66b4683a8eb997ca728fded26b6937734b84ff05852f9
 utterance/sea_crocodile_angry1.ogg utterance/sea_crocodile_angry2.ogg	D.jones	Alligator Growls 02.wav	https://freesound.org/people/D.jones/sounds/527844/	CC0 1.0	2026-12-23	090f8bcca3fe689c5dd79b6057ad5574bf53d713882139c2fd8d11a0b0622b28
 utterance/sheep_calm1.ogg	ftha	sheep_1-2.aif	https://freesound.org/people/ftha/sounds/28326/	CC0 1.0	2026-12-23	843deea2b323542397f024349ec35e0e51a8097f71c7240cd56cca7e39bcc31e
