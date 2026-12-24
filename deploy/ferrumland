@@ -84,7 +84,7 @@ stopped() (
 ## Images and services
 
 build() {
-    local root="$here/.." service tag version
+    local root="$here/.." service tag version commit
     [[ -e "$root/Cargo.lock" ]] || fail "The images are built from the whole repository, not only from this folder."
     cd "$root"
     # Without LFS, the image would carry pointers instead of files.
@@ -94,7 +94,9 @@ build() {
     fi
     tag="$(git describe --exact-match --tags --match 'v*' HEAD 2>/dev/null || true)"
     version="$tag/$(git log -n 1 --pretty=format:%h/%ct --abbrev=8)"
+    commit="$(git rev-parse HEAD)"
     if [[ -n "$(git status --porcelain)" ]]; then
+        commit+=-with-changes
         echo "Warning: the images will have changes that are in no commit." >&2
     fi
     mkdir -p "$here/images"
@@ -103,7 +105,7 @@ build() {
             --file "deploy/$service/Containerfile" \
             --ignorefile "deploy/$service/Containerfile.containerignore" \
             --build-arg "GIT_VERSION=$version" \
-            --label "org.ferrumland.commit=$(git rev-parse HEAD)" \
+            --label "org.ferrumland.commit=$commit" \
             --tag "localhost/ferrumland-$service:latest" .
         # Not compressed, so that `send` finds what did not change.
         rm -f "$here/images/$service.tar"
@@ -265,7 +267,7 @@ change_guests() {
     stopped server podman run --rm --network none --entrypoint bash \
         --volume ferrumland-server:/var/lib/ferrumland localhost/ferrumland-server:latest \
         -euc "cd /var/lib/ferrumland/server/server_config; $1"
-    wait_for_server
+    check_server
 }
 
 open() {
@@ -276,7 +278,6 @@ open() {
 
 close() {
     change_guests '[[ ! -e whitelist.closed.ron ]] || mv whitelist.closed.ron whitelist.ron'
-    [[ "$(guests)" != 0 ]] || fail "The list of guests is empty: everybody can still enter."
     status
 }
 
@@ -409,12 +410,15 @@ restore() {
     status
 }
 
-# Saves the data of now in a file, and puts the ones of $work/new.
+# Saves the data of now in a file, and puts the ones of $work/new. It needs
+# `stopped`.
 replace() {
     local service
     if podman volume exists ferrumland-accounts || podman volume exists ferrumland-server; then
         save "$1"
     fi
+    # From here on, the services would start with only a part of the data.
+    trap 'echo "It failed halfway, so the services are stopped. To go back: ferrumland restore $1" >&2' EXIT
     for service in "${@:2}"; do
         if podman volume exists "ferrumland-$service"; then
             podman volume rm "ferrumland-$service" >/dev/null
@@ -422,6 +426,8 @@ replace() {
         podman volume create "ferrumland-$service" >/dev/null
         podman volume import "ferrumland-$service" "$work/new/$service.tar"
     done
+    trap - EXIT
+    systemd start "${services[@]}"
 }
 
 ## The machine
@@ -436,8 +442,9 @@ prepare() {
 
 unprepare() {
     sudo rm -f /etc/sysctl.d/90-ferrumland.conf /etc/systemd/journald.conf.d/90-ferrumland.conf
+    # The value of Linux, and then the one of the machine, if it has another.
     echo 1024 | sudo tee /proc/sys/net/ipv4/ip_unprivileged_port_start >/dev/null
-    sudo systemctl restart systemd-journald
+    sudo systemctl restart systemd-sysctl systemd-journald
     echo "Done. The accounts cannot start again until the next 'ferrumland prepare'."
 }
 
@@ -505,6 +512,14 @@ esac
 
 if [[ -n "$host" && "$1" != build ]]; then
     on_host "${command[@]}"
+elif [[ "$1" =~ ^(up|down|backup|restore|admin|open|close)$ && -z "${FERRUMLAND_LOCK:-}" ]]; then
+    # One at a time: a backup is not safe if another command starts the services.
+    FERRUMLAND_LOCK=1 flock --close --nonblock --conflict-exit-code 75 \
+        "${XDG_RUNTIME_DIR:?}/ferrumland.lock" "$here/ferrumland" "${command[@]}" || {
+        code=$?
+        ((code != 75)) || echo "Another command is working with the services: try later." >&2
+        exit "$code"
+    }
 elif [[ "$1" =~ ^(rename|delete)$ ]]; then
     accounts_command "$@"
 else

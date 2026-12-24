@@ -167,6 +167,7 @@ To move the server to another machine:
 3. In the new one, `prepare`, `up` and `restore FILE`.
 
 Without the machine where you build, copy the folder `~/ferrumland` from the old
-one to the new one: it has the images too.
+one to the new one: it has the images too, except the one of the proxy, which
+comes from Docker Hub.
 
 The certificates are not in the backup, because the new machine gets its own.
