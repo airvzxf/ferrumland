@@ -1,0 +1,4 @@
+# The images, the sounds and the models come from our own server: deploy/README.md,
+# "The LFS files". Only for `origin`, so the ones of Veloren still come from Veloren.
+[remote "origin"]
+	lfsurl = https://lfs.ferrumland.org

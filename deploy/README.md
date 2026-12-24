@@ -173,6 +173,15 @@ ones of a merge from Veloren. The store does not need them:
 GIT_LFS_SKIP_PUSH=1 git push
 ```
 
+Somebody from outside attaches the new files to the pull request. Look at them and
+at their license, get the commit, and give each one to Git LFS before `lfs COMMIT`:
+
+```sh
+git fetch origin pull/NUMBER/head
+git lfs clean < the-new-file.png > /dev/null
+./ferrumland --host my-server lfs FETCH_HEAD
+```
+
 The files of before stay in the store, so the older commits keep working. Only the ones
 in `.github/scripts/files-not-allowed.txt`, which we took out of the game because of
 their license, are refused, and deleted if they were there.

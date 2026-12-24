@@ -70,6 +70,15 @@ rest of the game.
    ```
 
 4. Write code, comments and commit messages in English.
+5. If you add or change a picture, a model or a sound, attach it to the pull
+   request in a zip file. Only we can add files to the server that gives them, so
+   `git push` fails and says that it does not have yours. This sends the rest:
+
+   ```sh
+   GIT_LFS_SKIP_PUSH=1 git push
+   ```
+
+   The CI fails until we add them.
 
 This repository keeps merging the work of Veloren, so put new code in new files
 when you can, and do not rename the crates or the `VELOREN_*` variables. For how

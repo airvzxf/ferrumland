@@ -1,8 +1,7 @@
 name: LFS files
 description: >-
   Puts the LFS files in the checkout. They come from a cache when there is one,
-  because every download counts against the account's monthly LFS bandwidth
-  (10 GiB, and a full checkout is almost 0.5 GiB).
+  so that each run does not download almost 0.5 GiB from our own server.
 
 runs:
   using: composite
