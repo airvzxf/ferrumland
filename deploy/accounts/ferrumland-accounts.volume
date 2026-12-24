@@ -1,0 +1,7 @@
+# The database of the accounts.
+[Volume]
+VolumeName=ferrumland-accounts
+
+[Quadlet]
+# The same as in ferrumland-accounts.pod.
+DefaultDependencies=false

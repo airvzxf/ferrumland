@@ -1,0 +1,21 @@
+# The accounts and the proxy that adds HTTPS share a network, so the accounts
+# listen only on the loopback address of this pod.
+
+[Unit]
+Description=Ferrumland accounts, with their proxy
+
+[Quadlet]
+# Quadlet waits up to 90 seconds for the network, and on machines where nothing
+# reports it, always all of them. The services can start before the network.
+DefaultDependencies=false
+
+[Pod]
+PodName=ferrumland-accounts
+# It keeps the addresses of the players, which the limits need.
+Network=pasta
+# To get the certificate and to send people to HTTPS.
+PublishPort=80:80/tcp
+PublishPort=443:443/tcp
+
+[Install]
+WantedBy=default.target

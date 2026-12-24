@@ -29,7 +29,7 @@ PublishPort=127.0.0.1:14005:14005/tcp
 Volume=ferrumland-server.volume:/var/lib/ferrumland
 Volume=./game-settings.ron:/var/lib/ferrumland/server/server_config/settings.ron:ro,Z
 Volume=./description.ron:/var/lib/ferrumland/server/server_config/description.ron:ro,Z
-Volume=./banned-words.ron:/var/lib/ferrumland/server/server_config/banned-words.ron:ro,Z
+Volume=./banned-words.ron:/var/lib/ferrumland/server/server_config/banned-words.ron:ro,z
 Volume=./process-settings.ron:/var/lib/ferrumland/server-cli/settings.ron:ro,Z
 
 Environment=RUST_LOG=info

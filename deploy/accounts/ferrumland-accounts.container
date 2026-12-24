@@ -1,0 +1,31 @@
+# Podman turns this file into the systemd service `ferrumland-accounts`.
+# `ferrumland-accounts up` puts it in ~/.config/containers/systemd/ferrumland.
+
+[Unit]
+Description=Ferrumland accounts
+
+[Quadlet]
+DefaultDependencies=false
+
+[Container]
+ContainerName=ferrumland-accounts
+Image=localhost/ferrumland-accounts:latest
+Pull=never
+Pod=ferrumland-accounts.pod
+
+Volume=ferrumland-accounts.volume:/var/lib/ferrumland-accounts
+Volume=./banned-words.ron:/etc/ferrumland/banned-words.ron:ro,z
+Exec=serve --data /var/lib/ferrumland-accounts --banned-words /etc/ferrumland/banned-words.ron
+
+RunInit=true
+ReadOnly=true
+DropCapability=all
+NoNewPrivileges=true
+PidsLimit=64
+# A dump of the memory could have passwords.
+Ulimit=core=0
+
+[Service]
+Restart=always
+RestartSec=5
+MemoryMax=20%

@@ -1,0 +1,51 @@
+# The service of the accounts. Build it with
+# `deploy/accounts/ferrumland-accounts build`.
+
+FROM docker.io/library/debian:trixie-slim AS build
+
+RUN apt-get update \
+    && apt-get install --yes --no-install-recommends \
+        ca-certificates gcc libc6-dev mold pkg-config rustup \
+    && rm -rf /var/lib/apt/lists/*
+
+WORKDIR /src
+COPY rust-toolchain ./
+RUN rustup toolchain install --profile minimal "$(cat rust-toolchain)"
+
+# Cargo reads all the crates of the workspace, and compiles only this one.
+COPY Cargo.toml Cargo.lock ./
+COPY .cargo ./.cargo
+COPY accounts ./accounts
+COPY client ./client
+COPY common ./common
+COPY network ./network
+COPY plugin ./plugin
+COPY rtsim ./rtsim
+COPY server ./server
+COPY server-cli ./server-cli
+COPY voxygen ./voxygen
+COPY world ./world
+
+RUN --mount=type=cache,id=ferrumland-cargo-registry,target=/root/.cargo/registry \
+    --mount=type=cache,id=ferrumland-cargo-git,target=/root/.cargo/git \
+    --mount=type=cache,id=ferrumland-accounts-target,target=/src/target \
+    cargo build --locked --release --package ferrumland-accounts \
+    && cp target/release/ferrumland-accounts /usr/local/bin/
+
+
+FROM docker.io/library/debian:trixie-slim
+
+# `ferrumland-accounts up` looks for it, to delete the images that are replaced.
+LABEL org.ferrumland.image=accounts
+
+RUN useradd --uid 1000 --no-create-home --shell /usr/sbin/nologin ferrumland \
+    && install -d -o ferrumland -g ferrumland -m 700 /var/lib/ferrumland-accounts
+
+COPY LICENSE /usr/share/doc/ferrumland/LICENSE
+COPY --from=build /usr/local/bin/ferrumland-accounts /usr/local/bin/
+
+USER 1000
+WORKDIR /var/lib/ferrumland-accounts
+VOLUME /var/lib/ferrumland-accounts
+
+ENTRYPOINT ["/usr/local/bin/ferrumland-accounts"]

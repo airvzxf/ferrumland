@@ -1,0 +1,8 @@
+# The certificates. Without them the proxy asks for new ones, and Let's Encrypt
+# gives only a few per week for the same name.
+[Volume]
+VolumeName=ferrumland-proxy
+
+[Quadlet]
+# The same as in ferrumland-accounts.pod.
+DefaultDependencies=false

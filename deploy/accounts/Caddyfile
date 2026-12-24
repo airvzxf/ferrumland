@@ -1,0 +1,25 @@
+{
+	# Nobody changes the proxy while it runs.
+	admin off
+	persist_config off
+	# HTTP/3 needs 443/udp, which is closed.
+	servers {
+		protocols h1 h2
+	}
+}
+
+auth.ferrumland.org {
+	# Only the game server uses these, and they have no limits. It is on the same
+	# machine, so it arrives from the address that Podman gives to the machine
+	# itself (host.containers.internal), which nobody has on the internet.
+	@internal {
+		path /verify /uuid_to_username /username_to_uuid
+		not remote_ip 169.254.1.2
+	}
+	respond @internal 404
+
+	reverse_proxy 127.0.0.1:19253 {
+		# It replaces the one of the caller, who could escape the limits with it.
+		header_up X-Real-IP {remote_host}
+	}
+}
