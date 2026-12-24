@@ -41,7 +41,7 @@ cargo run --release --bin veloren-server-cli
 ```
 
 To leave a server running, on this machine or on another one,
-[`deploy/server`](deploy/server) starts it in a Podman container.
+[`deploy`](deploy) starts it, with its accounts, in Podman containers.
 
 The programs, the crates and the `VELOREN_*` variables keep their original
 names, so that the changes from Veloren merge cleanly. For the same reason, most

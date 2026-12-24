@@ -1,0 +1,527 @@
+#!/usr/bin/env bash
+# Builds, starts and looks after a Ferrumland server: the accounts and the game,
+# in Podman containers, on this machine or on another one. README.md explains it.
+set -euo pipefail
+
+usage() {
+    cat <<'HELP'
+Usage: ferrumland [--host SSH_HOST] COMMAND
+
+SERVICE is `accounts` or `server`, the game. Without it, the command is for both.
+
+  build [SERVICE]         Build the images, always on this machine
+  up [SERVICE]            (Re)start with the images and the settings of this folder
+  down [SERVICE]          Stop and remove the services; their data stay
+  status                  Show if they run, who can enter and how loaded the game is
+  logs [SERVICE]          Follow the log
+
+  backup FILE             Stop, save the accounts, the characters and the world in
+                          FILE, and start again
+  restore FILE [SERVICE]  Replace the data with the ones of a backup
+
+  admin NAME [ROLE]       Make an account admin (or moderator), and restart the game
+  open                    Let everybody in, and restart the game
+  close                   Let in only the admins and the guests of before, and
+                          restart the game
+  rename NAME NEW_NAME    Change the name of an account
+  delete NAME             Delete an account
+
+  prepare                 Open the ports 80 and 443 to normal users, and delete the
+                          logs of the machine after 28 days. It uses sudo
+  unprepare               Undo it
+
+With --host, or FERRUMLAND_HOST, `up` copies this folder to ~/ferrumland on that
+machine, and the commands run there.
+HELP
+}
+
+here="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+host="${FERRUMLAND_HOST:-}"
+services=(accounts server)
+# Podman reads the services from here: ferrumland-accounts and ferrumland-server.
+units="${XDG_CONFIG_HOME:-$HOME/.config}/containers/systemd"
+words=banned-words.ron
+# What systemd calls the parts of each service. All of them, because the pod alone
+# is ready before its containers.
+# shellcheck disable=SC2034 # Used by name, as "${service}_units". The files, too.
+accounts_units=(ferrumland-accounts-pod ferrumland-accounts ferrumland-proxy)
+# shellcheck disable=SC2034
+server_units=(ferrumland-server)
+# The files of each folder that Podman needs there.
+# shellcheck disable=SC2034
+accounts_files=(ferrumland-accounts.{pod,container,volume} ferrumland-proxy.{container,volume} Caddyfile)
+# shellcheck disable=SC2034
+server_files=(ferrumland-server.{container,volume} game-settings.ron process-settings.ron description.ron)
+
+fail() {
+    echo "$1" >&2
+    exit 1
+}
+
+is_installed() {
+    [[ -d "$units/ferrumland-$1" ]]
+}
+
+# `systemd start|stop|restart SERVICE...`, for the ones that this machine has.
+systemd() {
+    local service
+    for service in "${@:2}"; do
+        local -n parts="${service}_units"
+        ! is_installed "$service" || systemctl --user "$1" "${parts[@]}"
+    done
+}
+
+# Runs a command with some services stopped, and starts them whatever happens:
+# `stopped "SERVICE..." COMMAND...`. It prints nothing, because without
+# somebody to read it (a lost connection) the script would end there.
+stopped() (
+    read -ra names <<<"$1"
+    trap 'systemd start "${names[@]}"' EXIT
+    systemd stop "${names[@]}"
+    "${@:2}"
+)
+
+## Images and services
+
+build() {
+    local root="$here/.." service tag version commit
+    [[ -e "$root/Cargo.lock" ]] || fail "The images are built from the whole repository, not only from this folder."
+    cd "$root"
+    # Without LFS, the image would carry pointers instead of files.
+    if [[ " $* " == *' server '* ]] \
+        && grep -rqI '^version https://git-lfs' assets/common assets/server assets/world; then
+        fail "The assets are LFS pointers: run 'git lfs pull' first."
+    fi
+    tag="$(git describe --exact-match --tags --match 'v*' HEAD 2>/dev/null || true)"
+    version="$tag/$(git log -n 1 --pretty=format:%h/%ct --abbrev=8)"
+    commit="$(git rev-parse HEAD)"
+    if [[ -n "$(git status --porcelain)" ]]; then
+        commit+=-with-changes
+        echo "Warning: the images will have changes that are in no commit." >&2
+    fi
+    mkdir -p "$here/images"
+    for service in "$@"; do
+        podman build \
+            --file "deploy/$service/Containerfile" \
+            --ignorefile "deploy/$service/Containerfile.containerignore" \
+            --build-arg "GIT_VERSION=$version" \
+            --label "org.ferrumland.commit=$commit" \
+            --tag "localhost/ferrumland-$service:latest" .
+        # Not compressed, so that `send` finds what did not change.
+        rm -f "$here/images/$service.tar"
+        podman save --quiet --uncompressed --format oci-archive \
+            --output "$here/images/$service.tar" "localhost/ferrumland-$service:latest"
+    done
+}
+
+# The commit of the image of a service.
+commit() {
+    podman image inspect --format '{{index .Labels "org.ferrumland.commit"}}' \
+        "localhost/ferrumland-$1:latest" 2>/dev/null || echo unknown
+}
+
+up() {
+    local service
+    for service in "$@"; do
+        "up_$service"
+        # The image that this one replaces.
+        podman image prune --force --filter "label=org.ferrumland.image=$service" >/dev/null
+    done
+    if [[ "$(loginctl show-user "$(id -un)" --property Linger --value)" != yes ]]; then
+        echo "The services will stop when you log out. To keep them: loginctl enable-linger"
+    fi
+    status
+}
+
+# Gives a service to systemd, and (re)starts it.
+install_service() {
+    local -n files="$1_files"
+    if [[ -e "$here/images/$1.tar" ]]; then
+        podman load --quiet --input "$here/images/$1.tar" >/dev/null
+    fi
+    podman image exists "localhost/ferrumland-$1:latest" \
+        || fail "There is no image of $1: run 'ferrumland build' first."
+    mkdir -p "$units/ferrumland-$1"
+    # The user inside the container is another one, and must be able to read them.
+    (cd "$here/$1" && install -m 644 -t "$units/ferrumland-$1" "${files[@]}" "../$words")
+    systemctl --user daemon-reload
+    systemd restart "$1"
+}
+
+down() {
+    local service
+    for service in "$@"; do
+        is_installed "$service" || continue
+        local -n files="${service}_files"
+        systemd stop "$service"
+        (cd "$units/ferrumland-$service" && rm -f "${files[@]}" "$words")
+        rmdir "$units/ferrumland-$service"
+        systemctl --user daemon-reload
+        echo "The data of $service are still in the volume ferrumland-$service."
+    done
+}
+
+## The accounts
+
+# The address that the game uses.
+accounts_address() {
+    sed -nE 's/^ *auth_server_address: Some\("(.+)"\),$/\1/p' "$here/server/game-settings.ron"
+}
+
+# Asks the accounts of this machine, the ones that the game uses, wherever their
+# name leads now.
+accounts_answer() {
+    curl --silent --fail --max-time 10 --output /dev/null \
+        --connect-to '::127.0.0.1:' "$(accounts_address)/ping"
+}
+
+up_accounts() {
+    if (($(</proc/sys/net/ipv4/ip_unprivileged_port_start) > 80)); then
+        fail "This user cannot open the ports 80 and 443: run 'ferrumland prepare' first."
+    fi
+    install_service accounts
+    wait_for_accounts
+}
+
+# The first time, they have to get the certificate.
+wait_for_accounts() {
+    echo "Waiting for the accounts..."
+    for _ in {1..60}; do
+        if accounts_answer; then
+            return
+        fi
+        sleep 2
+    done
+    fail "$(accounts_address) does not answer. See: ferrumland logs accounts"
+}
+
+accounts_command() {
+    podman exec ferrumland-accounts ferrumland-accounts "$1" \
+        --data /var/lib/ferrumland-accounts -- "${@:2}"
+}
+
+## The game
+
+up_server() {
+    if [[ -n "$(accounts_address)" ]] && ! accounts_answer; then
+        fail "Nobody could enter: $(accounts_address) does not answer. Start it with 'ferrumland up accounts'."
+    fi
+    install_service server
+    check_server
+}
+
+# Asks the web service of the game, from inside its container.
+ask() {
+    podman exec ferrumland-server timeout 10 bash -c "exec 3<>/dev/tcp/127.0.0.1/14005 \
+        && printf 'GET $1 HTTP/1.0\r\n\r\n' >&3 && cat <&3" 2>/dev/null
+}
+
+wait_for_server() {
+    echo "Waiting for the game..."
+    for _ in {1..150}; do
+        if [[ "$(ask /health)" == *'200 OK'* ]]; then
+            return
+        fi
+        sleep 2
+    done
+    fail "The game does not answer. See: ferrumland logs server"
+}
+
+# Waits for the game, and stops it if it started in a way that is not safe.
+check_server() {
+    local log problem=
+    wait_for_server
+    log="$(podman logs ferrumland-server 2>&1)"
+    if grep -F -A 3 'Failed to parse setting file' <<<"$log" >&2; then
+        # It does not stop by itself: it takes the default values, with more
+        # players than the machine may bear.
+        problem="The game could not read its settings"
+    elif grep -E "Couldn't (open|read) banned words" <<<"$log" >&2; then
+        # Without its words, the filter lets everything through.
+        problem="The game could not read the banned words"
+    elif [[ "$(guests)" == 0 ]] && ! is_open; then
+        # A list that the game cannot read is set aside, and an empty one takes its
+        # place: the server would be open without anybody asking for it.
+        problem="The list of guests is empty and nobody ran 'open'"
+    fi
+    if [[ -n "$problem" ]]; then
+        systemd stop server
+        fail "$problem, so the game is stopped."
+    fi
+}
+
+# How many records the list of guests has.
+guests() {
+    podman exec ferrumland-server cat server/server_config/whitelist.ron \
+        | grep -cE '^ *"[0-9a-f-]{36}": ?\(' || true
+}
+
+# `open` keeps the list of guests in this file, and `close` puts it back.
+is_open() {
+    podman exec ferrumland-server test -e server/server_config/whitelist.closed.ron
+}
+
+# Changes the list of guests with the game stopped: while it runs, it has the
+# list in memory and does not read the file again.
+change_guests() {
+    stopped server podman run --rm --network none --entrypoint bash \
+        --volume ferrumland-server:/var/lib/ferrumland localhost/ferrumland-server:latest \
+        -euc "cd /var/lib/ferrumland/server/server_config; $1"
+    check_server
+}
+
+open() {
+    change_guests '[[ -e whitelist.closed.ron ]] || cp whitelist.ron whitelist.closed.ron
+        echo "V1({})" >whitelist.ron'
+    status
+}
+
+close() {
+    change_guests '[[ ! -e whitelist.closed.ron ]] || mv whitelist.closed.ron whitelist.ron'
+    status
+}
+
+admin() {
+    [[ "$1" =~ ^[A-Za-z0-9_-]+$ ]] || fail "That is not the name of an account: $1"
+    [[ "$2" =~ ^(admin|moderator)$ ]] || fail "The role is admin or moderator, not: $2"
+    podman exec ferrumland-server veloren-server-cli admin add "$1" "$2"
+    # The game does not fail when the account does not exist.
+    podman exec ferrumland-server grep -qiF "Some(\"$1\")" server/server_config/admins.ron \
+        || fail "$1 is not an admin: does that account exist?"
+    systemd restart server
+    wait_for_server
+}
+
+status() {
+    local service state
+    for service in "${services[@]}"; do
+        state="$(podman ps --filter "name=^ferrumland-$service\$" --format '{{.Status}}')"
+        if [[ -z "$state" ]]; then
+            echo "$service: not running"
+            continue
+        fi
+        echo "$service: $state, commit $(commit "$service")"
+        podman stats --no-stream --format '  Memory: {{.MemUsage}}  Processor: {{.CPUPerc}}' "ferrumland-$service"
+        "status_$service"
+    done
+}
+
+status_accounts() {
+    if accounts_answer; then
+        echo "  $(accounts_address) answers"
+    else
+        echo "  $(accounts_address) DOES NOT ANSWER"
+    fi
+}
+
+status_server() {
+    if [[ "$(guests)" == 0 ]]; then
+        echo "  Who can enter: EVERYBODY, the list of guests is empty"
+    else
+        echo "  Who can enter: the admins and the list of guests"
+    fi
+    # Twice, to know how the game is now and not since it started.
+    { ask /metrics && sleep 3 && ask /metrics; } | awk '
+        $1 == "clients_connected" { online = $2 }
+        /^clients_disconnected/ { online -= $2 }
+        $1 == "chonks_count" { chunks = $2 }
+        $1 == "entity_count" { entities = $2 }
+        $1 == "tick_time_hist_sum" { seconds = $2 - last_seconds; last_seconds = $2 }
+        $1 == "tick_time_hist_count" { ticks = $2 - last_ticks; last_ticks = $2; reads++ }
+        $1 == "tick_time_hist_bucket{le=\"0.033\"}" { in_time = $2 - last_in_time; last_in_time = $2 }
+        END {
+            if (reads < 2) { print "  The game gives no metrics."; exit }
+            printf "  Connected: %d  Chunks: %d  Entities: %d\n", online, chunks, entities
+            # The game runs at 30 ticks per second, so 33 ms is the limit.
+            printf "  Average tick: %.1f ms  Over 33 ms: %.0f %%\n",
+                ticks ? 1000 * seconds / ticks : 0, ticks ? 100 * (1 - in_time / ticks) : 0
+        }'
+}
+
+logs() {
+    local service options=()
+    for service in "$@"; do
+        local -n parts="${service}_units"
+        options+=("${parts[@]/#/--unit=}")
+    done
+    journalctl --user "${options[@]}" --lines 50 --follow
+}
+
+## The data
+
+# Leaves in $work a folder for private files, which goes away with the script.
+make_work() {
+    umask 077
+    mkdir -p "$here/backups"
+    work="$(mktemp -d "$here/backups/.work-XXXXXX")"
+    trap 'rm -rf "${work:?}"' EXIT
+}
+
+# Saves the volumes of the services in a file, which `restore` can read. The
+# databases are only safe to copy with the services stopped.
+save() {
+    local service parts=(commits)
+    mkdir "$work/save"
+    for service in "${services[@]}"; do
+        if podman volume exists "ferrumland-$service"; then
+            podman volume export --output "$work/save/$service.tar" "ferrumland-$service"
+            echo "$service $(commit "$service")" >>"$work/save/commits"
+            parts+=("$service.tar")
+        fi
+    done
+    tar -C "$work/save" -czf "$1" "${parts[@]}"
+}
+
+backup() {
+    [[ "$1" == - || ! -e "$1" ]] || fail "The file is already there: $1"
+    make_work
+    stopped "${services[*]}" save "$work/backup.tar.gz"
+    if [[ "$1" == - ]]; then
+        cat "$work/backup.tar.gz"
+    else
+        mv "$work/backup.tar.gz" "$1"
+        echo "Saved in $1"
+    fi
+}
+
+restore() {
+    local service before
+    make_work
+    # All of it is here, and complete, before anything changes.
+    mkdir "$work/new"
+    tar -C "$work/new" -xzf "$1"
+    shift
+    if (($# == 0)); then
+        for service in "${services[@]}"; do
+            [[ ! -e "$work/new/$service.tar" ]] || set -- "$@" "$service"
+        done
+    fi
+    (($# > 0)) || fail "That file is not a backup of 'ferrumland backup'."
+    for service in "$@"; do
+        tar -tf "$work/new/$service.tar" >/dev/null || fail "That backup does not have the data of $service."
+    done
+    echo "It was saved with these commits:"
+    cat "$work/new/commits"
+    before="$here/backups/before-restore-$(date -u +%Y%m%d-%H%M%S).tar.gz"
+    echo "The data of now, if there are any, go to $before"
+    stopped "${services[*]}" replace "$before" "$@"
+    ! is_installed accounts || wait_for_accounts
+    ! is_installed server || check_server
+    status
+}
+
+# Saves the data of now in a file, and puts the ones of $work/new. It needs
+# `stopped`.
+replace() {
+    local service
+    if podman volume exists ferrumland-accounts || podman volume exists ferrumland-server; then
+        save "$1"
+    fi
+    # From here on, the services would start with only a part of the data.
+    trap 'echo "It failed halfway, so the services are stopped. To go back: ferrumland restore $1" >&2' EXIT
+    for service in "${@:2}"; do
+        if podman volume exists "ferrumland-$service"; then
+            podman volume rm "ferrumland-$service" >/dev/null
+        fi
+        podman volume create "ferrumland-$service" >/dev/null
+        podman volume import "ferrumland-$service" "$work/new/$service.tar"
+    done
+    trap - EXIT
+    systemd start "${services[@]}"
+}
+
+## The machine
+
+# These two files are all that there is outside of the containers.
+prepare() {
+    sudo install -D -m 644 "$here/machine/sysctl.conf" /etc/sysctl.d/90-ferrumland.conf
+    sudo install -D -m 644 "$here/machine/journald.conf" /etc/systemd/journald.conf.d/90-ferrumland.conf
+    sudo systemctl restart systemd-sysctl systemd-journald
+    echo "Ready: ports from $(</proc/sys/net/ipv4/ip_unprivileged_port_start), logs of 28 days."
+}
+
+unprepare() {
+    sudo rm -f /etc/sysctl.d/90-ferrumland.conf /etc/systemd/journald.conf.d/90-ferrumland.conf
+    # The value of Linux, and then the one of the machine, if it has another.
+    echo 1024 | sudo tee /proc/sys/net/ipv4/ip_unprivileged_port_start >/dev/null
+    sudo systemctl restart systemd-sysctl systemd-journald
+    echo "Done. The accounts cannot start again until the next 'ferrumland prepare'."
+}
+
+## The other machine
+
+# Copies this folder. Of the images, only what changed.
+send() {
+    echo "Sending this folder to $host..."
+    rsync --recursive --links --perms --times --compress --inplace --no-whole-file \
+        --exclude /backups "$here/" "$host:ferrumland/"
+}
+
+# Runs this script with the same arguments there.
+remote() {
+    local options=()
+    # Only what a person has to see or answer: when a connection with a terminal
+    # is lost, the command ends halfway.
+    if [[ "$1" =~ ^(logs|prepare|unprepare)$ && -t 0 ]]; then
+        options=(-t)
+    fi
+    # shellcheck disable=SC2029 # It is expanded here on purpose.
+    ssh "${options[@]}" -- "$host" "ferrumland/ferrumland$(printf ' %q' "$@")"
+}
+
+on_host() {
+    case "$1" in
+        up | prepare)
+            send
+            remote "$@"
+            ;;
+        backup)
+            [[ ! -e "$2" ]] || fail "The file is already there: $2"
+            (umask 077 && remote backup - >"$2.part")
+            mv "$2.part" "$2"
+            echo "Saved in $2"
+            ;;
+        restore) remote restore - "${@:3}" <"$2" ;;
+        *) remote "$@" ;;
+    esac
+}
+
+if [[ "${1:-}" == --host ]]; then
+    host="${2:?--host needs the name of the machine}"
+    shift 2
+fi
+
+command=("$@")
+case "${1:-} $#" in
+    "build 1" | "up 1" | "down 1" | "logs 1") set -- "$1" "${services[@]}" ;;
+    "build 2" | "up 2" | "down 2" | "logs 2") only="$2" ;;
+    "restore 3") only="$3" ;;
+    "admin 2") set -- "$@" admin ;;
+    "status 1" | "open 1" | "close 1" | "prepare 1" | "unprepare 1") ;;
+    "backup 2" | "restore 2" | "admin 3" | "rename 3" | "delete 2") ;;
+    "help 1" | "--help 1" | "-h 1")
+        usage
+        exit
+        ;;
+    *)
+        usage >&2
+        exit 2
+        ;;
+esac
+[[ "${only:-server}" =~ ^(accounts|server)$ ]] || fail "The service is accounts or server, not: $only"
+
+if [[ -n "$host" && "$1" != build ]]; then
+    on_host "${command[@]}"
+elif [[ "$1" =~ ^(up|down|backup|restore|admin|open|close)$ && -z "${FERRUMLAND_LOCK:-}" ]]; then
+    # One at a time: a backup is not safe if another command starts the services.
+    FERRUMLAND_LOCK=1 flock --close --nonblock --conflict-exit-code 75 \
+        "${XDG_RUNTIME_DIR:?}/ferrumland.lock" "$here/ferrumland" "${command[@]}" || {
+        code=$?
+        ((code != 75)) || echo "Another command is working with the services: try later." >&2
+        exit "$code"
+    }
+elif [[ "$1" =~ ^(rename|delete)$ ]]; then
+    accounts_command "$@"
+else
+    "$@"
+fi

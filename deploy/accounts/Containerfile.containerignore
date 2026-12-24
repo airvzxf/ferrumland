@@ -1,0 +1,18 @@
+# Only what the image needs, so that Podman does not read the 30 GB of `target`.
+*
+!.cargo
+!Cargo.lock
+!Cargo.toml
+!LICENSE
+!accounts
+!client
+!common
+!network
+!plugin
+!rtsim
+!rust-toolchain
+!server
+!server-cli
+!voxygen
+!world
+**/target

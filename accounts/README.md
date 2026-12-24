@@ -59,7 +59,7 @@ They need the same `--data`, and work while the service runs.
 
 | Command | What it does |
 |---|---|
-| `rename NAME NEW_NAME` | Changes an offensive name. The characters stay |
+| `rename NAME NEW_NAME` | Changes an offensive name. The characters stay. Only this command can give a name that looks official, such as `Ferrumland` |
 | `delete NAME` | Deletes an account, as its player can do on the page |
 | `deleted` | Prints the uuids of the deleted accounts, one per line |
 | `deleted --clear UUID...` | Removes them from that list |

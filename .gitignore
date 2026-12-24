@@ -104,3 +104,9 @@ perf.*
 
 ## wgpu with the "trace" feature enabled
 wgpu-trace/
+
+
+# Ferrumland
+## What `deploy/ferrumland` creates: images, and copies of the data of players
+/deploy/images/
+/deploy/backups/

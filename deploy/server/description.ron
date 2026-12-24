@@ -1,0 +1,53 @@
+// What the players read when they arrive: `motd` in the chat, and `rules` in a
+// window that they have to accept. The rules are the same as in
+// `accounts/texts`, and a test checks it.
+V2((
+    default_locale: "en",
+    descriptions: {
+        "en": (
+            motd: "Welcome to Ferrumland! Be kind: the rules are for everybody.",
+            rules: Some("Be kind. These rules are for the Ferrumland server, its chat and the names of accounts, characters and groups.
+
+- No harassment, threats, or hate towards anybody for who they are.
+- No sexual content, and no offensive names.
+- No spam and no advertising.
+- Do not share private data of other people.
+- No cheating. If you find a bug that gives an advantage, report it instead.
+- Do not pretend to be a moderator or another player.
+
+The chat has automatic filters. A moderator can mute, disconnect or ban an account or an address, for a time or for ever, and can change an offensive name.
+
+To report a player, or if you think that a ban is a mistake, open an issue at https://github.com/airvzxf/ferrumland/issues with the name of the character, the day and the hour. Anybody can read an issue: do not write private data there."),
+        ),
+        "es": (
+            motd: "¡Te damos la bienvenida a Ferrumland! Sé amable: las reglas valen para todos.",
+            rules: Some("Sé amable. Estas reglas valen para el servidor de Ferrumland, su chat y los nombres de cuentas, personajes y grupos.
+
+- Nada de acoso, amenazas ni odio hacia nadie por ser quien es.
+- Nada de contenido sexual ni de nombres ofensivos.
+- Nada de spam ni de publicidad.
+- No compartas datos privados de otras personas.
+- Nada de trampas. Si encuentras un error que da ventaja, avisa de él.
+- No te hagas pasar por un moderador ni por otro jugador.
+
+El chat tiene filtros automáticos. Un moderador puede silenciar, desconectar o vetar una cuenta o una dirección, por un tiempo o para siempre, y cambiar un nombre ofensivo.
+
+Para denunciar a un jugador, o si crees que un veto es un error, abre un issue en https://github.com/airvzxf/ferrumland/issues con el nombre del personaje, el día y la hora. Un issue lo puede leer cualquiera: no pongas en él datos privados."),
+        ),
+        "es-419": (
+            motd: "¡Te damos la bienvenida a Ferrumland! Sé amable: las reglas valen para todos.",
+            rules: Some("Sé amable. Estas reglas valen para el servidor de Ferrumland, su chat y los nombres de cuentas, personajes y grupos.
+
+- Nada de acoso, amenazas ni odio hacia nadie por ser quien es.
+- Nada de contenido sexual ni de nombres ofensivos.
+- Nada de spam ni de publicidad.
+- No compartas datos privados de otras personas.
+- Nada de trampas. Si encuentras un error que da ventaja, avisa de él.
+- No te hagas pasar por un moderador ni por otro jugador.
+
+El chat tiene filtros automáticos. Un moderador puede silenciar, desconectar o vetar una cuenta o una dirección, por un tiempo o para siempre, y cambiar un nombre ofensivo.
+
+Para denunciar a un jugador, o si crees que un veto es un error, abre un issue en https://github.com/airvzxf/ferrumland/issues con el nombre del personaje, el día y la hora. Un issue lo puede leer cualquiera: no pongas en él datos privados."),
+        ),
+    },
+))

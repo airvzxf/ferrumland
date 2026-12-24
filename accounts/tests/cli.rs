@@ -71,6 +71,9 @@ async fn rename() {
     site.token("some-body", PASSWORD).await;
     // Only the case.
     succeed(&site, &["rename", "some-body", "SOME-BODY"]);
+    // The page refuses this one, because it looks official.
+    succeed(&site, &["rename", "some-body", "Ferrumland"]);
+    assert_eq!(uuid(&site, "ferrumland").await, before);
 }
 
 #[tokio::test]
