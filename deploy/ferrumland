@@ -32,6 +32,10 @@ SERVICE is `accounts` or `server`, the game. Without it, the command is for both
   rename NAME NEW_NAME    Change the name of an account
   delete NAME             Delete an account
 
+  lfs [COMMIT]            Add the files that a commit of this repository has in Git
+                          LFS, the last one without COMMIT, to the store that gives
+                          them to whoever clones it
+
   prepare                 Open the ports 80 and 443 to normal users, and delete the
                           logs of the machine after 28 days. It uses sudo
   unprepare               Undo it
@@ -65,7 +69,8 @@ server_units=(ferrumland-server)
 nightly_units=(ferrumland-nightly)
 # The files of each folder that Podman needs there.
 # shellcheck disable=SC2034
-accounts_files=(ferrumland-accounts.{pod,container,volume} ferrumland-proxy.{container,volume} Caddyfile)
+accounts_files=(ferrumland-accounts.{pod,container,volume} ferrumland-{proxy,lfs}.volume
+    ferrumland-proxy.container Caddyfile lfs-batch.json)
 # shellcheck disable=SC2034
 server_files=(ferrumland-server.{container,volume} game-settings.ron process-settings.ron description.ron)
 # Where the container of each service has its data.
@@ -251,6 +256,53 @@ accounts_command() {
     podman exec ferrumland-accounts ferrumland-accounts "$1" --data "$accounts_data" -- "${@:2}"
 }
 
+## The LFS store
+
+# It belongs to the service of the accounts, which has the proxy that gives the files.
+lfs_folder=(podman volume inspect --format '{{.Mountpoint}}' ferrumland-lfs)
+
+# Adds the files of a commit to the store of this machine, or of the other one. The
+# ones of before stay, because an older commit may need them.
+lfs() {
+    local on=() options=() objects folder files not_allowed
+    local taken_out=.github/scripts/files-not-allowed.txt
+    cd "$here/.."
+    [[ -z "$host" ]] || on=(ssh -- "$host")
+    files="$(git lfs ls-files --long "$1" | cut -d ' ' -f 1 | sort -u)"
+    [[ -n "$files" ]] || fail "That commit has no LFS files: $1"
+    # It finds nothing (1) when all is well.
+    not_allowed="$(grep -F -f - "$taken_out" <<<"$files")" || (($? == 1))
+    [[ -z "$not_allowed" ]] || fail "We cannot give these files to anybody, because of their license:
+$not_allowed"
+    objects="$(git lfs env | sed -n 's/^LocalMediaDir=//p')"
+    folder="$("${on[@]}" "${lfs_folder[@]}")/objects" \
+        || fail "There is no store yet: 'ferrumland up accounts' makes it."
+    # The ones that were taken out after they got there.
+    sed -nE "s,^((..)(..)[0-9a-f]{60}) .*,$folder/\\2/\\3/\\1,p" "$taken_out" | "${on[@]}" xargs rm -f
+    [[ ! -t 1 ]] || options=(--info=progress2)
+    # A file has its name only when it is whole, so nobody gets half of one.
+    sed -E 's,^(..)(..).*,\1/\2/&,' <<<"$files" \
+        | rsync --files-from=- --times --compress --ignore-existing "${options[@]}" \
+            "$objects/" "${host:+$host:}$folder/" \
+        || fail "Not all the files arrived. If this clone lacks some: git lfs fetch REMOTE $1"
+    sed -E "s,^(..)(..).*,&  $folder/\\1/\\2/&," <<<"$files" | "${on[@]}" sha256sum --check --quiet \
+        || fail "Delete these files from the store, and run this again."
+    echo "The store has the $(wc -l <<<"$files") files of $1."
+}
+
+status_lfs() {
+    local name files
+    name="$(sed -nE 's/^(lfs\..+) \{$/\1/p' "$here/accounts/Caddyfile")"
+    [[ -n "$name" ]] || return 0
+    files="$(find "$("${lfs_folder[@]}")/objects" -type f 2>/dev/null | wc -l)" || true
+    if curl --silent --fail --max-time 10 --output /dev/null --connect-to '::127.0.0.1:' \
+        --data '{"operation": "download", "objects": []}' "https://$name/objects/batch"; then
+        echo "  https://$name answers, with $files files"
+    else
+        echo "  https://$name DOES NOT ANSWER"
+    fi
+}
+
 ## The game
 
 up_server() {
@@ -367,6 +419,7 @@ status_accounts() {
     fi
     pending="$(accounts_command deleted | wc -l)" || pending=UNKNOWN
     echo "  Deleted accounts that wait for the night to lose their characters: $pending"
+    status_lfs
 }
 
 status_server() {
@@ -830,10 +883,11 @@ case "${1:-} $#" in
     "logs 2") [[ "$2" == nightly ]] || only="$2" ;;
     "restore 3") only="$3" ;;
     "admin 2") set -- "$@" admin ;;
+    "lfs 1") set -- lfs HEAD ;;
     "status 1" | "open 1" | "close 1" | "prepare 1" | "unprepare 1") ;;
     "nightly 1" | "recover 1" | "fetch 1") ;;
     "fetch 2") [[ "$2" =~ ^(on|off)$ ]] || fail "It is 'fetch', 'fetch on' or 'fetch off', not: $2" ;;
-    "backup 2" | "restore 2" | "admin 3" | "rename 3" | "delete 2") ;;
+    "backup 2" | "restore 2" | "admin 3" | "rename 3" | "delete 2" | "lfs 2") ;;
     "help 1" | "--help 1" | "-h 1")
         usage
         exit
@@ -848,7 +902,7 @@ esac
 # Bash reads a script while it runs it, and `up` from another machine may change this
 # one meanwhile. In braces, it has read all that is left before it starts.
 {
-    if [[ -n "$host" && ! "$1" =~ ^(build|fetch)$ ]]; then
+    if [[ -n "$host" && ! "$1" =~ ^(build|fetch|lfs)$ ]]; then
         on_host "${command[@]}"
     elif [[ "$1" =~ ^(up|down|backup|restore|admin|open|close|nightly|recover)$ && -z "${FERRUMLAND_LOCK:-}" ]]; then
         # One at a time: a backup is not safe if another command starts the services.

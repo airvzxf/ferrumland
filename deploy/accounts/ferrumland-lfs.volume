@@ -1,0 +1,7 @@
+# The LFS files of the repository, as in its .git/lfs: `objects/12/34/1234...`.
+[Volume]
+VolumeName=ferrumland-lfs
+
+[Quadlet]
+# The same as in ferrumland-accounts.pod.
+DefaultDependencies=false
