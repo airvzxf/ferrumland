@@ -1,0 +1,37 @@
+# The protocol, and the design of the service, come from the auth server of
+# Veloren: https://gitlab.com/veloren/auth
+[package]
+name = "ferrumland-accounts"
+description = "The accounts of the players of Ferrumland, and the web page to manage them"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+
+[lints]
+workspace = true
+
+[dependencies]
+# Keep the `rev` of both equal to the one of `authc` in client/Cargo.toml.
+auth-common = { git = "https://gitlab.com/veloren/auth.git", rev = "ae0e16783a9f9041951296885f082308e155db79" }
+
+axum = { version = "0.8" }
+censor = "0.3"
+clap = { workspace = true }
+fxhash = { workspace = true }
+hex = { workspace = true }
+rand = { workspace = true }
+ron = { workspace = true }
+rusqlite = { workspace = true }
+rust-argon2 = { version = "2.1.0", default-features = false }
+serde = { workspace = true }
+serde_json = { workspace = true }
+tokio = { workspace = true, features = ["macros", "net", "rt-multi-thread", "signal", "sync", "time"] }
+tracing = { workspace = true }
+tracing-subscriber = { workspace = true }
+uuid = { version = "1.4.1", features = ["serde", "v4"] }
+
+[dev-dependencies]
+authc = { git = "https://gitlab.com/veloren/auth.git", rev = "ae0e16783a9f9041951296885f082308e155db79" }
+tempfile = "3.27.0"
+tokio = { workspace = true, features = ["io-util"] }
+tower = { version = "0.5", default-features = false, features = ["util"] }

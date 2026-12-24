@@ -14,6 +14,7 @@ RUN rustup toolchain install --profile minimal "$(cat rust-toolchain)"
 
 COPY Cargo.toml Cargo.lock ./
 COPY .cargo ./.cargo
+COPY accounts ./accounts
 COPY client ./client
 COPY common ./common
 COPY network ./network

@@ -2616,6 +2616,31 @@ dependencies = [
 ]
 
 [[package]]
+name = "ferrumland-accounts"
+version = "0.18.0"
+dependencies = [
+ "auth-common",
+ "authc",
+ "axum",
+ "censor",
+ "clap",
+ "fxhash",
+ "hex",
+ "rand 0.10.3",
+ "ron",
+ "rusqlite",
+ "rust-argon2",
+ "serde",
+ "serde_json",
+ "tempfile",
+ "tokio",
+ "tower",
+ "tracing",
+ "tracing-subscriber",
+ "uuid",
+]
+
+[[package]]
 name = "filedescriptor"
 version = "0.8.3"
 source = "registry+https://github.com/rust-lang/crates.io-index"
