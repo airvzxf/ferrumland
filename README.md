@@ -40,6 +40,10 @@ cargo run --release --bin veloren-voxygen
 cargo run --release --bin veloren-server-cli
 ```
 
+The images, the sounds and the models come from `lfs.ferrumland.org`, but only when
+the remote is called `origin`, as `git clone` does. To use another name, add it to
+the command: `-o NAME -c remote.NAME.lfsurl=https://lfs.ferrumland.org`.
+
 To leave a server running, on this machine or on another one,
 [`deploy`](deploy) starts it, with its accounts, in Podman containers.
 
