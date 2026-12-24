@@ -1,5 +1,4 @@
-# The service of the accounts. Build it with
-# `deploy/accounts/ferrumland-accounts build`.
+# The service of the accounts. Build it with `deploy/ferrumland build accounts`.
 
 FROM docker.io/library/debian:trixie-slim AS build
 
@@ -35,7 +34,7 @@ RUN --mount=type=cache,id=ferrumland-cargo-registry,target=/root/.cargo/registry
 
 FROM docker.io/library/debian:trixie-slim
 
-# `ferrumland-accounts up` looks for it, to delete the images that are replaced.
+# `ferrumland up` looks for it, to delete the images that are replaced.
 LABEL org.ferrumland.image=accounts
 
 RUN useradd --uid 1000 --no-create-home --shell /usr/sbin/nologin ferrumland \

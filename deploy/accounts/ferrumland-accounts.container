@@ -1,5 +1,5 @@
 # Podman turns this file into the systemd service `ferrumland-accounts`.
-# `ferrumland-accounts up` puts it in ~/.config/containers/systemd/ferrumland.
+# `ferrumland up` puts it in ~/.config/containers/systemd/ferrumland-accounts.
 
 [Unit]
 Description=Ferrumland accounts
@@ -14,7 +14,7 @@ Pull=never
 Pod=ferrumland-accounts.pod
 
 Volume=ferrumland-accounts.volume:/var/lib/ferrumland-accounts
-Volume=./banned-words.ron:/etc/ferrumland/banned-words.ron:ro,z
+Volume=./banned-words.ron:/etc/ferrumland/banned-words.ron:ro,Z
 Exec=serve --data /var/lib/ferrumland-accounts --banned-words /etc/ferrumland/banned-words.ron
 
 RunInit=true

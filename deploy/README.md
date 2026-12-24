@@ -1,0 +1,172 @@
+# A Ferrumland server in containers
+
+Everything that defines the server is in this folder. It is two services:
+
+- `accounts`: the page where the players create their account, and what checks
+  their password ([more about it](../accounts/README.md)), behind a proxy that
+  adds HTTPS;
+- `server`: the game.
+
+## Start it
+
+The machine needs systemd, Podman 5 with what it uses to run without root
+(`passt` and `uidmap`), and `curl`. If it is not yours, also SSH and `rsync`.
+Nothing else is installed there.
+
+```sh
+cd deploy
+
+# Build the images. It needs the LFS files, and it takes a while.
+./ferrumland build
+
+# Once per machine, with sudo: two files, which are explained below.
+./ferrumland prepare
+loginctl enable-linger
+
+# Start the server on this machine.
+./ferrumland up
+```
+
+For another machine that you reach by SSH, add its name to every command but
+`build`:
+
+```sh
+./ferrumland --host my-server prepare
+./ferrumland --host my-server up
+```
+
+`up` is also how you update it: after another `build` or a change in the
+settings, run it again. `./ferrumland help` lists all the commands, and with
+`accounts` or `server` at the end some of them work on one service only.
+
+With `--host`, this folder with its images goes to `~/ferrumland` on that machine,
+and the commands run there. So you can also work inside it, without `--host`.
+
+| File | What it defines |
+|---|---|
+| `ferrumland` | The commands |
+| `*/Containerfile` | The images: how each service is compiled and what it has |
+| `*/*.container`, `*.pod`, `*.volume` | The services: ports, limits, restarts, permissions, and what must survive |
+| `banned-words.ron` | The words that the chat and the names refuse |
+| `accounts/Caddyfile` | The proxy: the address, and who can use what |
+| `server/game-settings.ron` | Players, view distance, name, accounts and filter of the chat |
+| `server/description.ron` | The message of the day and the rules, in each language |
+| `server/process-settings.ron` | How the game closes, and its web service |
+| `server/whitelist.ron` | The list of guests of a new server |
+| `machine/*` | The two files of `prepare` |
+| `images/`, `backups/` | What `build` and `restore` leave. They are not in the repository |
+
+Outside of the folder there are only the copies in
+`~/.config/containers/systemd`, where
+[Quadlet](https://docs.podman.io/en/latest/markdown/podman-systemd.unit.5.html),
+a part of Podman, turns them into systemd services, and these two files:
+
+| File of `prepare` | Why |
+|---|---|
+| `/etc/sysctl.d/90-ferrumland.conf` | The accounts use the ports 80 and 443, which Linux keeps for root |
+| `/etc/systemd/journald.conf.d/90-ferrumland.conf` | The logs of the machine have the addresses of the players, and the privacy notice promises to delete them within 30 days |
+
+`down` removes the first ones, and `unprepare` the last two.
+
+## The address of the accounts
+
+The proxy gets the certificate by itself, but the name has to lead to the machine
+before `up`, with the ports 80 and 443 open. Use only an A record: the game
+reaches the accounts of its own machine through IPv4.
+
+With another domain, change it in `accounts/Caddyfile`,
+`server/ferrumland-server.container` and `server/game-settings.ron`. The game asks
+its players once if they trust accounts that are not in `auth.ferrumland.org`.
+
+## Who can enter
+
+A new server is closed: only its admins and guests can enter. Make an account
+admin with its name, and invite the others from the game:
+
+```sh
+./ferrumland admin my_name
+```
+
+```
+/whitelist add their_name
+```
+
+**With an empty list of guests, the game lets everybody in.** The list of a new
+server has a guest that nobody can be, so it does not get empty by accident.
+Change the list from the game and not by hand: when the game cannot read it, it
+starts with an empty one.
+
+To let everybody in on purpose, run `./ferrumland open`. It keeps the list aside,
+and `./ferrumland close` puts it back. `up` stops a game that has an empty list
+when nobody ran `open`.
+
+## Ports
+
+| Port | Use | Open to |
+|---|---|---|
+| 80/tcp, 443/tcp | The accounts | Everybody |
+| 14004/tcp | The game | Everybody |
+| 14006/udp | Lets a client ask if the server is there | Everybody |
+| 14005/tcp | Metrics of the game | Only the machine itself |
+
+Many hosting providers have a firewall of their own in front of the machine.
+Open all but the last one there.
+
+## How many players
+
+The settings, 20 players who see up to 10 chunks away, are for a machine with 2
+processors. Nobody has tried more players far from each other. This is what such
+a machine (AMD EPYC Milan, 8 GB of memory) did on 2026-12-23 with 20 bots far
+from each other:
+
+| 20 bots, view distance 10 | Average tick | 99 % of the ticks | Processors | Memory |
+|---|---|---|---|---|
+| All arrive in new land at once | up to 15 ms | under 24 ms | up to 1.4 | 1.7 GB |
+| Still, with their land loaded | 9 ms | under 16 ms | 0.5 | 1.7 GB |
+| All walk through new land | up to 10 ms | under 24 ms | up to 1.3 | 1.7 GB |
+
+The game runs at 30 ticks per second, so it slows down when a tick takes more
+than 33 ms. Real players ask for more than these bots, which neither fight nor
+visit towns: read the table as the best case, and look at `status` while people
+play.
+
+What runs out first is not the tick but the land. With 2 processors the game
+creates it with only one, about 50 chunks per second, and a player who walks
+through new land needs 2 × distance × 0.28 of them per second. So about 8
+players can explore different places at once with a view distance of 10, and
+only 4 with 20. With more, nothing slows down, but they see less far until they
+stop: the 20 bots that walked had about half of their land. Players who are
+together share it.
+
+With another machine, change `max_players` and `max_view_distance` in
+`server/game-settings.ron`. The bots are in `client/src/bin/swarm.rs`.
+
+## Data
+
+```sh
+./ferrumland backup FILE
+./ferrumland restore FILE
+```
+
+`backup` closes the two services, saves the accounts, the characters and the world
+in one file, and starts them again. Do it before an update: a new version may
+change the databases, and then the old one cannot read them. The file has the
+names of the players and what checks their passwords, so keep it private.
+
+`restore` replaces the data with the ones of the file. With `accounts` or `server`
+at the end, only the ones of that service. What was there before stays in
+`backups/`. Accounts that were deleted after the backup come back with it.
+
+The file also says the commit of each image: `tar -xzOf FILE commits`. To go back to an older version, build
+the images from its commit, and restore the backup of that time.
+
+To move the server to another machine:
+
+1. Save the data of the old one, and stop it: `backup FILE` and `down`.
+2. Make the name of the accounts, and the one of the game, lead to the new one.
+3. In the new one, `prepare`, `up` and `restore FILE`.
+
+Without the machine where you build, copy the folder `~/ferrumland` from the old
+one to the new one: it has the images too.
+
+The certificates are not in the backup, because the new machine gets its own.

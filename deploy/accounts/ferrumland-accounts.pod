@@ -10,7 +10,8 @@ Description=Ferrumland accounts, with their proxy
 DefaultDependencies=false
 
 [Pod]
-PodName=ferrumland-accounts
+# Not the name of the container: Podman does not let them share it.
+PodName=ferrumland-accounts-pod
 # It keeps the addresses of the players, which the limits need.
 Network=pasta
 # To get the certificate and to send people to HTTPS.

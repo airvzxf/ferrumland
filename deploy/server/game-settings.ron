@@ -1,10 +1,10 @@
 // What differs from the default values, which are in server/src/settings/mod.rs.
-// The game never writes this file: change it here and run `ferrumland-server up`.
+// The game never writes this file: change it here and run `ferrumland up server`.
 (
     server_name: "Ferrumland",
     // The same address, letter by letter, that the game trusts by default.
     auth_server_address: Some("https://auth.ferrumland.org"),
-    // For a machine with 2 processors. README.md has the measurements.
+    // For a machine with 2 processors. ../README.md has the measurements.
     max_players: 20,
     max_view_distance: Some(10),
     // Refuses the messages and the names with those words, and mutes for some
