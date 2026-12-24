@@ -1,0 +1,136 @@
+:root {
+    color-scheme: light dark;
+    --back: #faf8f5;
+    --text: #23201d;
+    --soft: #625b53;
+    --line: #8a8178;
+    --link: #8a3b12;
+    --button: #8a3b12;
+    --on-button: #ffffff;
+    --error: #a3121f;
+}
+
+@media (prefers-color-scheme: dark) {
+    :root {
+        --back: #1b1917;
+        --text: #ece7e1;
+        --soft: #b3aaa0;
+        --line: #857c72;
+        --link: #f0a070;
+        --button: #f0a070;
+        --on-button: #1b1917;
+        --error: #ff9a9a;
+    }
+}
+
+* {
+    box-sizing: border-box;
+}
+
+body {
+    max-width: 38rem;
+    margin: 0 auto;
+    padding: 1rem;
+    background: var(--back);
+    color: var(--text);
+    font: 1.0625rem/1.55 system-ui, sans-serif;
+    overflow-wrap: break-word;
+}
+
+header {
+    display: flex;
+    justify-content: space-between;
+    font-weight: 600;
+}
+
+h1 {
+    font-size: 1.6rem;
+    line-height: 1.25;
+}
+
+h2 {
+    margin-top: 2rem;
+    font-size: 1.2rem;
+}
+
+a {
+    color: var(--link);
+}
+
+label {
+    display: block;
+    margin-top: 1rem;
+    font-weight: 600;
+}
+
+input:not([type="checkbox"]),
+button {
+    width: 100%;
+    padding: 0.6rem;
+    border: 1px solid var(--line);
+    border-radius: 0.3rem;
+    background: transparent;
+    color: inherit;
+    font: inherit;
+}
+
+button {
+    margin-top: 1.5rem;
+    border-color: var(--button);
+    background: var(--button);
+    color: var(--on-button);
+    font-weight: 600;
+    cursor: pointer;
+}
+
+:focus-visible {
+    outline: 3px solid var(--link);
+    outline-offset: 2px;
+}
+
+.hint {
+    margin: 0.25rem 0 0;
+    color: var(--soft);
+    font-size: 0.95rem;
+}
+
+.box {
+    display: flex;
+    align-items: baseline;
+    gap: 0.6rem;
+}
+
+.box label {
+    margin: 0;
+    font-weight: 400;
+}
+
+.error {
+    padding: 0.6rem;
+    border-left: 0.3rem solid var(--error);
+    color: var(--error);
+    font-weight: 600;
+}
+
+.code {
+    padding: 1rem 0.5rem;
+    border: 2px dashed var(--line);
+    font-size: 1.25rem;
+    text-align: center;
+    user-select: all;
+}
+
+footer {
+    margin-top: 3rem;
+    border-top: 1px solid var(--line);
+    color: var(--soft);
+    font-size: 0.95rem;
+}
+
+footer ul {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.25rem 1.25rem;
+    padding: 0;
+    list-style: none;
+}

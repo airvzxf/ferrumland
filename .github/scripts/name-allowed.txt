@@ -1,3 +1,7 @@
+accounts/src/names.rs: "veloren",
+accounts/src/texts.rs: credit: "Basado en <a href=\"https://veloren.net\">Veloren</a>, creado por su comunidad",
+accounts/src/texts.rs: credit: "Based on <a href=\"https://veloren.net\">Veloren</a>, created by its community",
+accounts/tests/page.rs: "href=\"https://veloren.net\"",
 assets/voxygen/i18n/en/ferrumland/origin.ftl: origin-accounts = Online accounts belong to { $original } (auth.veloren.net): { $game } has no account server of its own yet.
 assets/voxygen/i18n/en/item/armor/armor.ftl: .desc = The perfect headwear for those who feel at home on the highways and byways of Veloren.
 assets/voxygen/i18n/en/main.ftl: - Veloren is a non-profit community project, and everybody working on it is a volunteer.
