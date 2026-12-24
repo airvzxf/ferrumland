@@ -56,7 +56,7 @@ and the commands run there. So you can also work inside it, without `--host`.
 | `machine/*` | The two files of `prepare` |
 | `images/`, `backups/` | The images of `build`, and the copies of every night. They are not in the repository |
 
-Outside of the folder there are only the copies in
+Outside of the folder, the machine of the server only has the copies in
 `~/.config/containers/systemd`, where
 [Quadlet](https://docs.podman.io/en/latest/markdown/podman-systemd.unit.5.html),
 a part of Podman, turns them into systemd services, the timer of
@@ -158,7 +158,8 @@ names of the players and what checks their passwords, so keep it private.
 `restore` replaces the data with the ones of the file. With `accounts` or `server`
 at the end, only the ones of that service. What was there before stays in
 `backups/`. The accounts that were deleted after the backup do not come back:
-`restore` deletes them again, with their characters.
+`restore` deletes them again, with their characters. It warns you when the backup is
+too old to be sure of that, 26 days.
 
 The file also says the commit of each image: `tar -xzOf FILE commits`. To go back
 to an older version, build the images from its commit, and restore the backup of
@@ -190,15 +191,16 @@ promises:
 
 `backups/deleted` is the list of the accounts that were deleted in the last 27
 days. Every copy has it inside, so that `restore` knows which ones must not come
-back.
+back. So the uuid of an account can last for almost two months, as the notice says.
 
 `status` says when the last copy was made, and if something went wrong. The details
 are in `./ferrumland logs nightly`.
 
 ### Copies in another machine
 
-If the machine is lost, its copies are lost with it. Keep some in another one, which
-has to enter the first by SSH without typing anything:
+If the machine is lost, its copies are lost with it. Keep some in another one, as the
+privacy notice says that you do. It has to enter the first by SSH without typing
+anything:
 
 ```sh
 ./ferrumland --host my-server fetch
@@ -209,7 +211,8 @@ has to enter the first by SSH without typing anything:
 `fetch on` does it every day at 11:00 UTC, until `fetch off`. It keeps only the 7
 newest, and none that is 26 days old. When the copies do not come, or the server
 made none, it says so on the desktop. The timer is for one server only, and it uses
-this folder: if you move it, run `fetch on` again.
+this folder: if you move it, run `fetch on` again. Before you stop the server for
+good, run `fetch off`, or it will complain every day.
 
 To start again in a new machine, `prepare`, `up` and `restore` the newest copy. If
 you also need an older one, restore it after the newest, which knows more deleted
@@ -222,6 +225,6 @@ The privacy notice promises that no copy is older than 30 days. These ones are u
 to you:
 
 - the files that you make with `backup FILE`;
-- `backups/`, after `down`;
+- `backups/`, after `down`, or while the machine is off;
 - the copies in another machine, after `fetch off`, or if that machine is going to be
   off for more than 3 weeks. In that case, run `fetch off` and delete them before.
