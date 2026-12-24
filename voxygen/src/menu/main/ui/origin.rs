@@ -7,7 +7,9 @@ use crate::ui::{
     fonts::IcedFonts as Fonts,
     ice::{Element, IcedRenderer},
 };
-use common_base::branding::{GAME_NAME, MODIFIED_SINCE, ORIGINAL_NAME, ORIGINAL_URL, SOURCE_URL};
+use common_base::branding::{
+    ACCOUNTS_URL, GAME_NAME, MODIFIED_SINCE, ORIGINAL_NAME, ORIGINAL_URL, SOURCE_URL,
+};
 use i18n::{Localization, LocalizationHandle, REFERENCE_LANG};
 use iced::{Column, HorizontalAlignment, Length, Space, Text};
 
@@ -36,6 +38,7 @@ fn text(i18n: &Localization, key: &str) -> String {
         "original_url" => ORIGINAL_URL,
         "since" => MODIFIED_SINCE,
         "source_url" => SOURCE_URL,
+        "accounts_url" => ACCOUNTS_URL,
     };
     i18n.try_msg_ctx(key, &args)
         .unwrap_or_else(|| {
@@ -100,6 +103,7 @@ mod tests {
             assert!(text(&i18n, "origin-tagline").contains(ORIGINAL_NAME));
             assert!(text(&i18n, "origin-modified").contains(MODIFIED_SINCE));
             assert!(text(&i18n, "origin-source").contains(SOURCE_URL));
+            assert!(text(&i18n, "origin-accounts").contains(ACCOUNTS_URL));
         }
     }
 }

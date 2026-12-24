@@ -220,7 +220,7 @@ impl Default for Settings {
                     address: SocketAddr::from((Ipv4Addr::UNSPECIFIED, 14004)),
                 },
             ],
-            auth_server_address: Some("https://auth.veloren.net".into()),
+            auth_server_address: Some(common_base::branding::ACCOUNTS_URL.into()),
             query_address: Some(SocketAddr::from((Ipv4Addr::UNSPECIFIED, 14006))),
             world_seed: DEFAULT_WORLD_SEED,
             server_name: format!("{} Server", common_base::branding::GAME_NAME),

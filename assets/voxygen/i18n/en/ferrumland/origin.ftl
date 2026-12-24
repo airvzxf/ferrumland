@@ -7,4 +7,4 @@ origin-modified = { $game } is a modified version of { $original } ({ $original_
 origin-copyright = Copyright (C) the contributors to { $original } and the contributors to { $game }.
 origin-license = Free software under the GNU General Public License, version 3 or later. You may share and change it under its terms: https://www.gnu.org/licenses/gpl-3.0.html. It comes with ABSOLUTELY NO WARRANTY.
 origin-source = Source code: { $source_url }
-origin-accounts = Online accounts belong to { $original } (auth.veloren.net): { $game } has no account server of its own yet.
+origin-accounts = Online accounts are { $game }'s own: create yours at { $accounts_url }. An account of { $original } does not work here.

@@ -59,7 +59,7 @@ fn main() {
 
     let provider = StaticCredentialProvider {
         credentials_by_auth: [(
-            Some("https://auth.veloren.net".to_string()),
+            Some(common_base::branding::ACCOUNTS_URL.to_string()),
             Credentials::UsernamePassword(username.to_string(), password.to_string()),
         )]
         .into(),
