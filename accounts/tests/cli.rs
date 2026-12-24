@@ -117,6 +117,39 @@ async fn delete_and_the_list() {
     assert_eq!(listed(&site), uuids[2..]);
 }
 
+/// A restored backup has the accounts that were deleted after it.
+#[tokio::test]
+async fn delete_again_after_a_backup() {
+    let site = Site::new();
+    let mut uuids = Vec::new();
+    for name in ["gone", "stays", "cleared"] {
+        site.create(name).await;
+        uuids.push(uuid(&site, name).await.unwrap());
+    }
+    let token = site.token("gone", PASSWORD).await;
+    succeed(&site, &["delete", "cleared"]);
+
+    // One that the backup brought back, one that is in the list already, and one
+    // that was created and deleted after the backup.
+    let unknown = "00000000-0000-0000-0000-000000000000";
+    let add = ["deleted", "--add", &uuids[0], &uuids[2], unknown];
+    for _ in 0..2 {
+        assert_eq!(succeed(&site, &add), "");
+        let list = succeed(&site, &["deleted"]);
+        let mut listed: Vec<&str> = list.lines().collect();
+        listed.sort_unstable();
+        let mut expected = [&uuids[0], &uuids[2], unknown];
+        expected.sort_unstable();
+        assert_eq!(listed, expected);
+    }
+    site.assert_not_in_files(&["gone"]);
+    assert_eq!(site.verify(&token).await.status, StatusCode::BAD_REQUEST);
+    site.token("stays", PASSWORD).await;
+
+    let both = ["deleted", "--add", unknown, "--clear", unknown];
+    assert_eq!(run(&site, &both).status.code(), Some(2));
+}
+
 /// Nobody can prove whose an account is, so the owner cannot give one away.
 #[tokio::test]
 async fn there_is_no_command_to_recover_an_account() {

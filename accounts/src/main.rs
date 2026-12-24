@@ -61,6 +61,10 @@ enum Command {
         /// Removes these from the list, after deleting their characters
         #[arg(long, value_name = "UUID", num_args = 1..)]
         clear: Vec<Uuid>,
+        /// Puts these in the list, and deletes their accounts if a restored
+        /// backup brought them back
+        #[arg(long, value_name = "UUID", num_args = 1.., conflicts_with = "clear")]
+        add: Vec<Uuid>,
         #[command(flatten)]
         data: Data,
     },
@@ -111,9 +115,11 @@ fn run(command: Command) -> Result<(), Box<dyn Error>> {
             data,
         } => owner::rename(&data.open()?, &name, &new_name)?,
         Command::Delete { name, data } => owner::delete(&data.open()?, &name)?,
-        Command::Deleted { clear, data } => {
+        Command::Deleted { clear, add, data } => {
             let store = data.open()?;
-            if clear.is_empty() {
+            if !add.is_empty() {
+                store.delete_again(&add)?;
+            } else if clear.is_empty() {
                 for uuid in store.deleted()? {
                     println!("{uuid}");
                 }
