@@ -57,8 +57,8 @@ game. Veloren reads the same variable, so do not set it for your whole session.
 Unless you do, the two games share no files and can be installed side by side.
 
 Versions of the two games do not mix: play on a server built from this
-repository. Online accounts are still those of Veloren (`auth.veloren.net`),
-because Ferrumland has no account server of its own yet.
+repository. Online accounts are Ferrumland's own, from `auth.ferrumland.org`; an
+account of Veloren does not work there.
 
 If Discord is open, it shows that you are playing and where. You can turn that
 off in the game, in Settings → Networking.

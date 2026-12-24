@@ -17,3 +17,10 @@ pub const MODIFIED_SINCE: &str = "2026-09-23";
 
 pub const SOURCE_URL: &str = "https://github.com/airvzxf/ferrumland";
 pub const ISSUES_URL: &str = "https://github.com/airvzxf/ferrumland/issues/new";
+
+/// Where players make their accounts. Without a final slash: the game compares
+/// the address that a server announces with the trusted ones as plain text.
+pub const ACCOUNTS_URL: &str = "https://auth.ferrumland.org";
+
+/// The address of our game server.
+pub const GAME_SERVER: &str = "play.ferrumland.org";

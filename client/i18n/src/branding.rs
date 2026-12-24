@@ -6,11 +6,13 @@
 //! A text that really speaks about Veloren takes the name as an argument, as
 //! `ferrumland/origin.ftl` does.
 
-use common_base::branding::{GAME_NAME, ORIGINAL_NAME};
+use common_base::branding::{ACCOUNTS_URL, GAME_NAME, ORIGINAL_NAME};
 
 /// The name as the translations write it. The first match wins, so a longer
 /// text goes before the shorter one it contains.
-const RENAMES: [(&str, &str); 5] = [
+const RENAMES: [(&str, &str); 6] = [
+    // The page to create an account, which is not the one of Veloren.
+    ("https://veloren.net/account", ACCOUNTS_URL),
     (ORIGINAL_NAME, GAME_NAME),
     ("Велорен", "Феррумленд"),
     // The Korean particle changes after a vowel.
@@ -70,6 +72,7 @@ mod tests {
             for (old, _) in RENAMES {
                 assert!(!renamed.contains(old), "{old} is still in {path:?}");
             }
+            assert!(!renamed.contains("veloren.net"), "a link in {path:?}");
             assert_eq!(src.split('\n').count(), renamed.split('\n').count());
         });
         assert!(files > 0);
@@ -77,8 +80,23 @@ mod tests {
 
     #[test]
     fn keys_and_links_do_not_change() {
-        let src = "veloren-core-sword = Sword\nlink = https://veloren.net/account/";
+        let src = "veloren-core-sword = Sword\nlink = https://veloren.net/blog/";
         assert_eq!(rename(src), src);
+    }
+
+    #[test]
+    fn account_link_goes_to_our_page() {
+        assert_eq!(
+            rename("link = https://veloren.net/account/."),
+            format!("link = {ACCOUNTS_URL}/.")
+        );
+    }
+
+    // Fails if a sync with Veloren changes the link in the texts.
+    #[test]
+    fn login_text_has_our_accounts_page() {
+        let i18n = LocalizationHandle::load_expect(REFERENCE_LANG).read();
+        assert!(i18n.get_msg("main-login_process").contains(ACCOUNTS_URL));
     }
 
     #[test]

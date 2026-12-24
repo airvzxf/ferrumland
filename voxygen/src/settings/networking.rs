@@ -1,3 +1,4 @@
+use common_base::branding::{ACCOUNTS_URL, GAME_SERVER};
 use hashbrown::HashSet;
 use serde::{Deserialize, Serialize};
 
@@ -21,12 +22,9 @@ impl Default for NetworkingSettings {
     fn default() -> Self {
         Self {
             username: "".to_string(),
-            servers: vec!["localhost".to_string()],
-            default_server: "localhost".to_string(),
-            trusted_auth_servers: ["https://auth.veloren.net"]
-                .iter()
-                .map(|s| s.to_string())
-                .collect(),
+            servers: vec![GAME_SERVER.to_string(), "localhost".to_string()],
+            default_server: GAME_SERVER.to_string(),
+            trusted_auth_servers: [ACCOUNTS_URL].iter().map(|s| s.to_string()).collect(),
             use_srv: true,
             use_quic: false,
             validate_tls: true,
