@@ -378,8 +378,10 @@ impl Service {
 pub mod owner {
     use super::*;
 
+    /// The new name can be one that looks official, so that only the owner can
+    /// give it: a player who writes it on the page is refused.
     pub fn rename(store: &Store, name: &str, new_name: &str) -> Result<(), Error> {
-        names::check_new(new_name, &Censor::empty())?;
+        names::check_format(new_name)?;
         store.rename(name, new_name)?;
         info!("account renamed");
         Ok(())
