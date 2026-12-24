@@ -1,6 +1,7 @@
 #!/usr/bin/env bash
 # Builds, starts and looks after a Ferrumland server: the accounts and the game,
 # in Podman containers, on this machine or on another one. README.md explains it.
+# shellcheck disable=SC2329 # The functions are called by the name of the command.
 set -euo pipefail
 
 usage() {
@@ -389,7 +390,7 @@ status_server() {
             # The game runs at 30 ticks per second, so 33 ms is the limit.
             printf "  Average tick: %.1f ms  Over 33 ms: %.0f %%\n",
                 ticks ? 1000 * seconds / ticks : 0, ticks ? 100 * (1 - in_time / ticks) : 0
-        }'
+        }' || true # When the game does not answer, `status` still has more to say.
 }
 
 status_nightly() {
@@ -767,6 +768,8 @@ fetch() {
         ((++tries < 5)) || alarm "The copies of the server did not come."
         sleep 60
     done
+    # And again: if `nightly` does not work there, the ones that came may be old too.
+    expire "$folder"
     # The other machine may lose its copies, so only the new ones push out the old.
     copies=("$folder"/nightly-*.tar.gz)
     while ((${#copies[@]} > 7)); do
@@ -842,24 +845,29 @@ case "${1:-} $#" in
 esac
 [[ "${only:-server}" =~ ^(accounts|server)$ ]] || fail "The service is accounts or server, not: $only"
 
-if [[ -n "$host" && ! "$1" =~ ^(build|fetch)$ ]]; then
-    on_host "${command[@]}"
-elif [[ "$1" =~ ^(up|down|backup|restore|admin|open|close|nightly|recover)$ && -z "${FERRUMLAND_LOCK:-}" ]]; then
-    # One at a time: a backup is not safe if another command starts the services.
-    # What runs without a person waits for its turn.
-    case "$1" in
-        nightly) turn=(--timeout 600) ;;
-        recover) turn=(--timeout 240) ;;
-        *) turn=(--nonblock) ;;
-    esac
-    FERRUMLAND_LOCK=1 flock --close "${turn[@]}" --conflict-exit-code 75 \
-        "${XDG_RUNTIME_DIR:?}/ferrumland.lock" "$here/ferrumland" "${command[@]}" || {
-        code=$?
-        ((code != 75)) || echo "Another command is working with the services: try later." >&2
-        exit "$code"
-    }
-elif [[ "$1" =~ ^(rename|delete)$ ]]; then
-    accounts_command "$@"
-else
-    "$@"
-fi
+# Bash reads a script while it runs it, and `up` from another machine may change this
+# one meanwhile. In braces, it has read all that is left before it starts.
+{
+    if [[ -n "$host" && ! "$1" =~ ^(build|fetch)$ ]]; then
+        on_host "${command[@]}"
+    elif [[ "$1" =~ ^(up|down|backup|restore|admin|open|close|nightly|recover)$ && -z "${FERRUMLAND_LOCK:-}" ]]; then
+        # One at a time: a backup is not safe if another command starts the services.
+        # What runs without a person waits for its turn.
+        case "$1" in
+            nightly) turn=(--timeout 600) ;;
+            recover) turn=(--timeout 240) ;;
+            *) turn=(--nonblock) ;;
+        esac
+        FERRUMLAND_LOCK=1 flock --close "${turn[@]}" --conflict-exit-code 75 \
+            "${XDG_RUNTIME_DIR:?}/ferrumland.lock" "$here/ferrumland" "${command[@]}" || {
+            code=$?
+            ((code != 75)) || echo "Another command is working with the services: try later." >&2
+            exit "$code"
+        }
+    elif [[ "$1" =~ ^(rename|delete)$ ]]; then
+        accounts_command "$@"
+    else
+        "$@"
+    fi
+    exit
+}
