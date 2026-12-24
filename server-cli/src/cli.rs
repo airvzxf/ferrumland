@@ -3,7 +3,7 @@
 )]
 
 use clap::{Parser, builder::ValueParser};
-use common::comp;
+use common::{comp, uuid::Uuid};
 use serde::{Deserialize, Serialize};
 use server::persistence::SqlLogMode;
 use std::{str::FromStr, sync::mpsc::Sender};
@@ -132,6 +132,15 @@ pub enum ArgvCommand {
     /// Load an area, run the server for some time, and then exit (useful for
     /// profiling).
     Bench(BenchParams),
+    /// Delete, for ever, every character of some accounts. The server must be
+    /// stopped
+    ///
+    /// Prints the uuid of each account that has no characters left.
+    DeleteCharacters {
+        /// The accounts
+        #[arg(required = true, value_name = "UUID")]
+        accounts: Vec<Uuid>,
+    },
 }
 
 #[derive(Parser)]

@@ -9219,6 +9219,7 @@ dependencies = [
  "slotmap",
  "specs",
  "strum",
+ "tempfile",
  "tokio",
  "tracing",
  "vek 0.17.2",

@@ -12,6 +12,7 @@ static GLOBAL: mimalloc::MiMalloc = mimalloc::MiMalloc;
 /// `server-cli` interface commands not to be confused with the commands sent
 /// from the client to the server
 mod cli;
+mod deleted_accounts;
 mod settings;
 mod shutdown_coordinator;
 mod tui_runner;
@@ -58,6 +59,15 @@ fn main() -> io::Result<()> {
 
     use clap::Parser;
     let app = ArgvApp::parse();
+
+    // Before the log starts, which writes on standard output, and before the
+    // settings are loaded, which writes files.
+    if let Some(ArgvCommand::DeleteCharacters { accounts }) = &app.command {
+        let db_dir = common_base::userdata_dir()
+            .join(server::DEFAULT_DATA_DIR_NAME)
+            .join(PERSISTENCE_DB_DIR);
+        std::process::exit(deleted_accounts::delete_characters(&db_dir, accounts));
+    }
 
     let basic = !app.tui || app.command.is_some();
     let noninteractive = app.non_interactive;
@@ -193,6 +203,7 @@ fn main() -> io::Result<()> {
                 // annoying, might require a more involved refactor to get
                 // working nicely
             },
+            ArgvCommand::DeleteCharacters { .. } => unreachable!("done before the log starts"),
         };
     }
 

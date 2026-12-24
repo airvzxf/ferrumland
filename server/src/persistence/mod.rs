@@ -7,6 +7,7 @@
 pub(in crate::persistence) mod character;
 pub mod character_loader;
 pub mod character_updater;
+pub mod deleted_accounts;
 mod diesel_to_rusqlite;
 pub mod error;
 mod json_models;
