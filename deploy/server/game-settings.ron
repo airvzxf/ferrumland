@@ -2,9 +2,16 @@
 // The game never writes this file: change it here and run `ferrumland-server up`.
 (
     server_name: "Ferrumland",
-    // Accounts are still the ones of Veloren.
-    auth_server_address: Some("https://auth.veloren.net"),
+    // The same address, letter by letter, that the game trusts by default.
+    auth_server_address: Some("https://auth.ferrumland.org"),
     // For a machine with 2 processors. README.md has the measurements.
     max_players: 20,
     max_view_distance: Some(10),
+    // Refuses the messages and the names with those words, and mutes for some
+    // minutes who writes too much. Admins and moderators are exempt.
+    moderation: (
+        banned_words_files: ["banned-words.ron"],
+        automod: true,
+        admins_exempt: true,
+    ),
 )

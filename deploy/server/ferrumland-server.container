@@ -16,6 +16,9 @@ Pull=never
 
 # It keeps the addresses of the players, which bans need.
 Network=pasta
+# With this network the container has the address of the machine, so without
+# this line it would look for the accounts in itself when both share a machine.
+AddHost=auth.ferrumland.org:host-gateway
 # The game, and the query that lets a client see if the server is there.
 PublishPort=14004:14004/tcp
 PublishPort=14006:14006/udp
@@ -25,6 +28,8 @@ PublishPort=127.0.0.1:14005:14005/tcp
 # Everything that must survive: characters, world, guests, admins and bans.
 Volume=ferrumland-server.volume:/var/lib/ferrumland
 Volume=./game-settings.ron:/var/lib/ferrumland/server/server_config/settings.ron:ro,Z
+Volume=./description.ron:/var/lib/ferrumland/server/server_config/description.ron:ro,Z
+Volume=./banned-words.ron:/var/lib/ferrumland/server/server_config/banned-words.ron:ro,Z
 Volume=./process-settings.ron:/var/lib/ferrumland/server-cli/settings.ron:ro,Z
 
 Environment=RUST_LOG=info

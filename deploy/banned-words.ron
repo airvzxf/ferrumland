@@ -1,0 +1,56 @@
+// Words that the chat of the game, and the names of characters and accounts,
+// refuse. They are hate, sexual content and serious insults: plain swearing is
+// not against the rules.
+//
+// The filter looks for them anywhere, also inside a word and across spaces, so
+// "grape you" has the word "rape" and "por no" has the word "porno". Before you
+// add one, think of the innocent texts that contain it: the tests in
+// `server/src/settings/deploy.rs` try it with all the texts of the game.
+// Write them in lower case, without accents or spaces.
+[
+    // English
+    "blowjob",
+    "childporn",
+    "cocksucker",
+    "cumshot",
+    "dildo",
+    "faggot",
+    "gasthejews",
+    "gokillyourself",
+    "handjob",
+    "masturbat",
+    "motherfucker",
+    "nigga",
+    "nigger",
+    "pornhub",
+    "shemale",
+    "suckmycock",
+    "suckmydick",
+    "tranny",
+    "wetback",
+
+    // Spanish
+    "chupamela",
+    "chupapolla",
+    "chupaverga",
+    "hijaputa",
+    "hijodeputa",
+    "hijoputa",
+    "hijosdeputa",
+    "hijueputa",
+    "indiodemierda",
+    "judiodemierda",
+    "mamaverga",
+    "maricon",
+    "masturbar",
+    "morodemierda",
+    "negrademierda",
+    "negrodemierda",
+    "pornografia",
+    "subnormal",
+    "sudaca",
+
+    // Both
+    "hitler",
+    "siegheil",
+]

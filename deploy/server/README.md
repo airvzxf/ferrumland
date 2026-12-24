@@ -25,11 +25,13 @@ through SSH, without any registry in between.
 | `Containerfile` | The image: how the server is compiled and which assets it has |
 | `ferrumland-server.container` | The service: ports, limits, restarts and permissions |
 | `ferrumland-server.volume` | The volume with everything that must survive |
-| `game-settings.ron` | Players, view distance, name and accounts |
+| `game-settings.ron` | Players, view distance, name, accounts and filter of the chat |
+| `description.ron` | The message of the day and the rules, in each language |
+| `../banned-words.ron` | The words that the chat and the names refuse |
 | `process-settings.ron` | How the server closes, and its web service |
 | `whitelist.ron` | The list of guests of a new server |
 
-`up` copies four of them to `~/.config/containers/systemd/ferrumland`, where
+`up` copies all but the first and the last to `~/.config/containers/systemd/ferrumland`, where
 [Quadlet](https://docs.podman.io/en/latest/markdown/podman-systemd.unit.5.html),
 a part of Podman, turns them into a systemd service. To start it with the
 machine, its user needs `loginctl enable-linger` once.
@@ -51,6 +53,10 @@ admin with the name of your account, and invite the others from the game:
 server has a guest that nobody can be, so it does not get empty by accident.
 Change the list from the game and not by hand: when the game cannot read it, it
 starts with an empty one.
+
+To let everybody in on purpose, run `./ferrumland-server open`. It keeps the list
+aside, and `./ferrumland-server close` puts it back. `up` stops a server that has
+an empty list when nobody ran `open`.
 
 ## Ports
 
