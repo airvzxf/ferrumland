@@ -244,10 +244,12 @@ promises:
 - it deletes the characters of the deleted accounts;
 - it saves a copy in `backups/`, which `restore` can read;
 - it deletes from there the copies that are 13 days old, and the data that `restore`
-  left.
+  left, which go at 12 because they can be of any hour and may live almost a day more.
 
-So nothing stays 30 days after a player asks for the deletion: the account goes in less
-than 16 days, and the last copy that has it in 14 at most.
+So nothing stays 30 days after a player asks for the deletion. The account goes 15.4 days
+after that at most (asked for at 00:00 of the day D, and this runs at 10:00 of D + 15),
+and the last copy that has it in 13 more at most. They are 28.4 days, which leaves room
+for one night without this.
 
 `backups/deleted` is the list of the accounts that were deleted in the last 15
 days. Every copy has it inside, so that `restore` knows which ones must not come
@@ -285,9 +287,10 @@ are.
 ### What does not delete itself
 
 The privacy notice promises that nothing of an account stays 30 days after its player
-asks for the deletion, so no copy may get to be 14 days old. These ones are up to you:
+asks for the deletion, and what is here can break that promise. It is up to you:
 
-- the files that you make with `backup FILE`;
+- the files of `backup FILE`. **Nothing deletes them**: whoever makes one has to delete
+  it before it is 13 days old, or the privacy notice is not true;
 - `backups/`, after `down`, or while the machine is off. The accounts that wait to be
   deleted stay in their volume too, because only `nightly` deletes them;
 - the copies in another machine, after `fetch off`, or if that machine is going to be
