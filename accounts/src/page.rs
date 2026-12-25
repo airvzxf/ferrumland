@@ -1,6 +1,7 @@
 //! The web page: forms on the server, without scripts or cookies.
 
 use crate::{
+    dates::Day,
     error::Error,
     names,
     service::{Code, Service},
@@ -26,6 +27,7 @@ pub fn router() -> Router<Arc<Service>> {
         .route("/password", show(PASSWORD).post(password))
         .route("/recover", show(RECOVER).post(recover))
         .route("/delete", show(DELETE).post(delete))
+        .route("/keep", show(KEEP).post(keep))
         .route("/rules", get(rules))
         .route("/privacy", get(privacy))
         .route("/style.css", get(style))
@@ -38,7 +40,8 @@ pub fn router() -> Router<Arc<Service>> {
 #[serde(default)]
 struct Fields {
     name: String,
-    /// The current one.
+    /// The current one. To delete the account or keep it, also the recovery
+    /// code.
     password: String,
     new_password: String,
     again: String,
@@ -75,7 +78,9 @@ const PASSWORD: View = View {
     texts: |t| &t.password,
     inputs: |lang, fields| {
         let t = lang.texts();
-        name_input(t, fields) + &current_password_input(t) + &new_password_inputs(t, t.new_password)
+        name_input(t, fields)
+            + &password_input(t.current_password)
+            + &new_password_inputs(t, t.new_password)
     },
 };
 
@@ -100,7 +105,18 @@ const DELETE: View = View {
     texts: |t| &t.delete,
     inputs: |lang, fields| {
         let t = lang.texts();
-        name_input(t, fields) + &current_password_input(t) + &checkbox(t.confirm, fields)
+        name_input(t, fields) + &password_input(t.password_or_code) + &checkbox(t.confirm, fields)
+    },
+};
+
+const KEEP: View = View {
+    path: "/keep",
+    texts: |t| &t.keep,
+    inputs: |lang, fields| {
+        let t = lang.texts();
+        name_input(t, fields)
+            + &password_input(t.password_or_code)
+            + &new_password_inputs(t, t.new_password)
     },
 };
 
@@ -125,8 +141,7 @@ fn new_name_input(t: &Texts, fields: &Fields) -> String {
     )
 }
 
-fn current_password_input(t: &Texts) -> String {
-    let label = t.current_password;
+fn password_input(label: &str) -> String {
     format!(
         r#"<label for="password">{label}</label>
 <input id="password" name="password" type="password" autocomplete="current-password" required>
@@ -173,7 +188,11 @@ fn show(form: View, lang: Lang, fields: &Fields, error: Option<Error>) -> Respon
     let action = link(form.path, lang);
     let inputs = (form.inputs)(lang, fields);
     let message = error.map_or(String::new(), |error| {
-        format!("<p class=\"error\" role=\"alert\">{}</p>\n", t.error(error))
+        let mut text = t.error(error).to_owned();
+        if let Error::Waits(last_day) = error {
+            text = until(&text, lang, last_day);
+        }
+        format!("<p class=\"error\" role=\"alert\">{text}</p>\n")
     });
     let mut body = format!(
         r#"<p>{about}</p>
@@ -183,7 +202,7 @@ fn show(form: View, lang: Lang, fields: &Fields, error: Option<Error>) -> Respon
 "#
     );
     if form.path == CREATE.path {
-        let others = [PASSWORD, RECOVER, DELETE].map(|other| {
+        let others = [PASSWORD, RECOVER, DELETE, KEEP].map(|other| {
             let (link, title) = (link(other.path, lang), (other.texts)(t).title);
             format!("<li><a href=\"{link}\">{title}</a></li>\n")
         });
@@ -193,19 +212,41 @@ fn show(form: View, lang: Lang, fields: &Fields, error: Option<Error>) -> Respon
     (status, layout(lang, Some(form.path), title, &body)).into_response()
 }
 
-/// The page after a form that worked, with the new recovery code if there is
-/// one.
-fn done(form: View, lang: Lang, code: Option<&str>) -> Response {
+/// Fills a text that says until when a deletion can be cancelled, and where.
+fn until(text: &str, lang: Lang, last_day: Day) -> String {
+    text.replace("{date}", &lang.texts().date(last_day))
+        .replace("{keep}", &link(KEEP.path, lang))
+}
+
+/// What a form that worked has to show, besides its text.
+enum Done {
+    Nothing,
+    /// The new recovery code.
+    Code(Code),
+    /// The last day to cancel the deletion.
+    Until(Day),
+}
+
+impl From<Option<Code>> for Done {
+    fn from(code: Option<Code>) -> Self { code.map_or(Self::Nothing, Self::Code) }
+}
+
+/// The page after a form that worked.
+fn done(form: View, lang: Lang, result: &Done) -> Response {
     let t = lang.texts();
     let Section {
         done_title, done, ..
     } = (form.texts)(t);
     let mut body = format!("<p>{done}</p>\n");
-    if let Some(code) = code {
-        let (title, about) = (t.new_code, t.new_code_about);
-        body += &format!(
-            "<h2>{title}</h2>\n<p class=\"code\"><code>{code}</code></p>\n<p>{about}</p>\n"
-        );
+    match result {
+        Done::Nothing => {},
+        Done::Code(code) => {
+            let (title, code, about) = (t.new_code, &code.text, t.new_code_about);
+            body += &format!(
+                "<h2>{title}</h2>\n<p class=\"code\"><code>{code}</code></p>\n<p>{about}</p>\n"
+            );
+        },
+        Done::Until(last_day) => body = until(&body, lang, *last_day),
     }
     layout(lang, None, done_title, &body).into_response()
 }
@@ -275,14 +316,9 @@ fn check_box(fields: &Fields) -> Result<(), Error> {
 }
 
 /// Shows the result of a form.
-fn answer(
-    form: View,
-    lang: Lang,
-    fields: &Fields,
-    result: Result<Option<Code>, Error>,
-) -> Response {
+fn answer(form: View, lang: Lang, fields: &Fields, result: Result<Done, Error>) -> Response {
     match result {
-        Ok(code) => done(form, lang, code.as_ref().map(|code| &*code.text)),
+        Ok(result) => done(form, lang, &result),
         Err(error) => show(form, lang, fields, Some(error)),
     }
 }
@@ -300,9 +336,13 @@ async fn create(
         check_box(&fields)?;
         let sent = fields.clone();
         service
-            .give_code(move |service| service.create(address, &sent.name, &sent.new_password))
+            .give_code(move |service| {
+                service
+                    .create(address, &sent.name, &sent.new_password)
+                    .map(Some)
+            })
             .await
-            .map(Some)
+            .map(Done::from)
     };
     answer(CREATE, lang, &fields, result.await)
 }
@@ -322,7 +362,7 @@ async fn password(
                 service.change_password(&sent.name, &sent.password, &sent.new_password)
             })
             .await
-            .map(|()| None)
+            .map(|()| Done::Nothing)
     };
     answer(PASSWORD, lang, &fields, result.await)
 }
@@ -338,9 +378,13 @@ async fn recover(
         names::check_new_password(&fields.name, &fields.new_password, &fields.again)?;
         let sent = fields.clone();
         service
-            .give_code(move |service| service.recover(&sent.name, &sent.code, &sent.new_password))
+            .give_code(move |service| {
+                service
+                    .recover(&sent.name, &sent.code, &sent.new_password)
+                    .map(Some)
+            })
             .await
-            .map(Some)
+            .map(Done::from)
     };
     answer(RECOVER, lang, &fields, result.await)
 }
@@ -358,9 +402,27 @@ async fn delete(
         service
             .work(move |service| service.delete(&sent.name, &sent.password))
             .await
-            .map(|()| None)
+            .map(Done::Until)
     };
     answer(DELETE, lang, &fields, result.await)
+}
+
+async fn keep(
+    State(service): App,
+    lang: Lang,
+    Caller(address): Caller,
+    Form(fields): Form<Fields>,
+) -> Response {
+    let result = async {
+        service.count_secret(address)?;
+        names::check_new_password(&fields.name, &fields.new_password, &fields.again)?;
+        let sent = fields.clone();
+        service
+            .give_code(move |service| service.keep(&sent.name, &sent.password, &sent.new_password))
+            .await
+            .map(Done::from)
+    };
+    answer(KEEP, lang, &fields, result.await)
 }
 
 async fn rules(lang: Lang) -> Html<String> {

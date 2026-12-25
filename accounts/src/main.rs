@@ -2,6 +2,7 @@
 
 use clap::{Args, Parser};
 use ferrumland_accounts::{
+    dates::Dates,
     limits::Limits,
     service::{Service, owner},
     store::Store,
@@ -16,7 +17,7 @@ use std::{
     path::{Path, PathBuf},
     process::ExitCode,
     sync::Arc,
-    time::Instant,
+    time::{Instant, SystemTime},
 };
 use tokio::net::TcpListener;
 use tracing::info;
@@ -49,9 +50,25 @@ enum Command {
         #[command(flatten)]
         data: Data,
     },
-    /// Deletes an account, as its player can do on the page
+    /// Deletes an account at once, without the days that the page gives to
+    /// cancel it
     Delete {
         name: String,
+        #[command(flatten)]
+        data: Data,
+    },
+    /// Deletes the accounts whose players asked for it 14 days ago, and the
+    /// ones that nobody used in 24 months
+    DeleteDue {
+        #[command(flatten)]
+        data: Data,
+    },
+    /// Prints a line for each account: its uuid, the last day that it was used,
+    /// 1 if it waits to be deleted, and when that was asked for or cancelled
+    Dates {
+        /// Reads those lines, and gives to each account the newest dates
+        #[arg(long)]
+        merge: bool,
         #[command(flatten)]
         data: Data,
     },
@@ -79,7 +96,7 @@ struct Data {
 
 impl Data {
     fn open(&self) -> Result<Store, Box<dyn Error>> {
-        Store::open(&self.folder)
+        Store::open(&self.folder, Box::new(SystemTime::now))
             .map_err(|error| format!("cannot open the data in {:?}: {error}", self.folder).into())
     }
 }
@@ -115,6 +132,17 @@ fn run(command: Command) -> Result<(), Box<dyn Error>> {
             data,
         } => owner::rename(&data.open()?, &name, &new_name)?,
         Command::Delete { name, data } => owner::delete(&data.open()?, &name)?,
+        Command::DeleteDue { data } => owner::delete_due(&data.open()?)?,
+        Command::Dates { merge: false, data } => {
+            for dates in data.open()?.dates()? {
+                println!("{dates}");
+            }
+        },
+        Command::Dates { merge: true, data } => {
+            // All of them, before anything changes.
+            let dates = read_dates(&io::read_to_string(io::stdin())?)?;
+            data.open()?.merge_dates(&dates)?;
+        },
         Command::Deleted { clear, add, data } => {
             let store = data.open()?;
             if !add.is_empty() {
@@ -142,7 +170,7 @@ async fn serve(
             .map_err(|error| format!("cannot read the banned words in {path:?}: {error}"))?,
         None => Vec::new(),
     };
-    let store = Store::create(folder)
+    let store = Store::create(folder, Box::new(SystemTime::now))
         .map_err(|error| format!("cannot open the data in {folder:?}: {error}"))?;
     let clock = Box::new(Instant::now);
     let service = Arc::new(Service::new(store, banned_words, Limits::default(), clock));
@@ -155,6 +183,14 @@ async fn serve(
     web::serve(listener, service, stop).await?;
     info!("closed");
     Ok(())
+}
+
+fn read_dates(lines: &str) -> Result<Vec<Dates>, String> {
+    let read = |(n, line): (usize, &str)| {
+        let error = |()| format!("line {} is not valid. Nothing was changed.", n + 1);
+        line.parse().map_err(error)
+    };
+    lines.lines().enumerate().map(read).collect()
 }
 
 fn read_words(path: &Path) -> Result<Vec<String>, Box<dyn Error>> {

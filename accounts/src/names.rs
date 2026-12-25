@@ -89,11 +89,16 @@ pub fn check_format(name: &str) -> Result<(), Error> {
     }
 }
 
+/// If a name looks official, so that only the owner can give it.
+pub fn is_reserved(name: &str) -> bool {
+    let letters = name.replace(['-', '_'], "").to_ascii_lowercase();
+    RESERVED.contains(&letters.as_str())
+}
+
 /// The rules for a new name.
 pub fn check_new(name: &str, banned: &Censor) -> Result<(), Error> {
     check_format(name)?;
-    let letters = name.replace(['-', '_'], "").to_ascii_lowercase();
-    if RESERVED.contains(&letters.as_str()) || banned.check(name) {
+    if is_reserved(name) || banned.check(name) {
         return Err(Error::NameRefused);
     }
     Ok(())
