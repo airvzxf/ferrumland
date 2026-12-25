@@ -58,6 +58,12 @@ lfs.ferrumland.org {
 		}
 	}
 
+	# When the last night of the server ended, and if all was well.
+	handle /last-night {
+		root * /srv/lfs
+		file_server
+	}
+
 	# With this code, Git LFS does not ask again if somebody locked a file.
 	respond /locks/verify 501
 	respond 404

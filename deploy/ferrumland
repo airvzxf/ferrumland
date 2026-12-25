@@ -30,9 +30,6 @@ SERVICE is `accounts` or `server`, the game. Without it, the command is for both
                           encrypted. It needs a browser on this machine
   drive get               Bring to backups/ the copies of the Drive that it lacks
   drive off               Forget the Drive. The copies that are there stay
-  watch [on|off]          Only with --host: look if that machine and its copies are
-                          well, now, or every day from now on (on) or no more (off),
-                          and say on the desktop what is wrong
 
   admin NAME [ROLE]       Make an account admin (or moderator), and restart the game
   open                    Let everybody in, and restart the game
@@ -423,7 +420,7 @@ admin() {
     wait_for_server
 }
 
-# Says what is wrong. `watch` looks for the `!`.
+# Says what is wrong. `tell_last_night` looks for the `!`.
 problem() {
     echo "  ! $1"
 }
@@ -750,9 +747,24 @@ nightly() {
     # Even if something failed: then the copy may be needed more than ever.
     attempt with_drive drive_send
     ((code == 0)) || failed=1
+    if ((failed == 0)); then
+        rm "$backups/unfinished"
+        echo "Saved in $copy"
+    fi
+    tell_last_night
     ((failed == 0)) || fail "Something failed: see above."
-    rm "$backups/unfinished"
-    echo "Saved in $copy"
+}
+
+# Leaves at https://lfs.ferrumland.org/last-night when the night ended, and if all was
+# well then. A machine that is lost cannot say so, so .github/workflows/server.yml looks
+# there every day from outside. Everybody can read it, so it does not say what is wrong.
+tell_last_night() {
+    local state result=good
+    podman volume exists ferrumland-lfs || return 0
+    state="$(status)" || result=bad
+    echo "$state"
+    ! grep -qF '!' <<<"$state" || result=bad
+    echo "$(date -u +%FT%TZ) $result" >"$("${lfs_folder[@]}")/last-night"
 }
 
 # The copy is saved even if the accounts or the characters cannot be deleted, and
@@ -1073,35 +1085,6 @@ bring() {
         "$host:ferrumland/backups/" "$folder/" <<<"$last"
 }
 
-# Looks at that machine from this one, because when it is lost it cannot say so.
-watch() {
-    local state problems tries=0
-    [[ -n "$host" ]] || fail "'watch' looks at another machine: it needs --host."
-    case "${1:-now}" in
-        on)
-            # After `nightly`.
-            every_day watch 11:00 "Ferrumland server in another machine" --host "$host" watch
-            echo "This machine will look at $host every day."
-            return
-            ;;
-        off)
-            [[ ! -e "$timers/ferrumland-watch.timer" ]] || not_every_day watch
-            echo "Nobody looks at $host now."
-            return
-            ;;
-    esac
-    until state="$("${quiet_ssh[@]}" -- "$host" ferrumland/ferrumland status)"; do
-        ((++tries < 5)) || alarm "The server does not answer. If it is lost, nothing deletes its copies of the Drive."
-        sleep 60
-    done
-    echo "$state"
-    problems="$(grep -F '!' <<<"$state")" || true
-    [[ -z "$problems" ]] || alarm "Something is wrong in the server: $problems."
-    # As the players do, with its name and its certificate.
-    curl --silent --fail --max-time 30 --output /dev/null "$(accounts_address)/ping" \
-        || alarm "$(accounts_address) does not answer from here."
-}
-
 # Fails and, if nobody is looking at the terminal, also says it on the desktop.
 alarm() {
     if [[ ! -t 2 ]] && command -v notify-send >/dev/null; then
@@ -1144,8 +1127,8 @@ case "${1:-} $#" in
     "admin 2") set -- "$@" admin ;;
     "lfs 1") set -- lfs HEAD ;;
     "status 1" | "open 1" | "close 1" | "prepare 1" | "unprepare 1") ;;
-    "nightly 1" | "recover 1" | "fetch 1" | "watch 1") ;;
-    "fetch 2" | "watch 2") [[ "$2" =~ ^(on|off)$ ]] || fail "It is '$1', '$1 on' or '$1 off', not: $2" ;;
+    "nightly 1" | "recover 1" | "fetch 1") ;;
+    "fetch 2") [[ "$2" =~ ^(on|off)$ ]] || fail "It is '$1', '$1 on' or '$1 off', not: $2" ;;
     "drive 2") [[ "$2" =~ ^(on|get|off|set)$ ]] || fail "It is 'drive on', 'drive get' or 'drive off', not: $2" ;;
     "backup 2" | "restore 2" | "admin 3" | "rename 3" | "delete 2" | "lfs 2") ;;
     "help 1" | "--help 1" | "-h 1")
@@ -1160,7 +1143,7 @@ esac
 [[ "${only:-server}" =~ ^(accounts|server)$ ]] || fail "The service is accounts or server, not: $only"
 
 # What runs on this machine also with --host, and what cannot run at the same time as others.
-from_here='^(build|fetch|watch|lfs|drive on)( |$)'
+from_here='^(build|fetch|lfs|drive on)( |$)'
 alone='^(up|down|backup|restore|admin|open|close|nightly|recover|drive (get|off|set))( |$)'
 
 # Bash reads a script while it runs it, and `up` from another machine may change this

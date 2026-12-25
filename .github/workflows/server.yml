@@ -1,0 +1,26 @@
+# Looks at the server every day, after its night (10:00 UTC), because a machine that is
+# lost cannot say so. When it fails, GitHub sends an e-mail to whoever changed the
+# schedule last. It has no key of the server, and it does not need any.
+name: Server
+
+on:
+  schedule:
+    # Not at the start of an hour, when GitHub is late.
+    - cron: "23 11 * * *"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  server:
+    # Not in the forks.
+    if: github.repository == 'airvzxf/ferrumland'
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          sparse-checkout: .github/scripts
+      - name: The server answers, and its last night went well
+        run: .github/scripts/check-server.sh
