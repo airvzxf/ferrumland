@@ -63,7 +63,8 @@ Outside of the folder, the machine of the server only has the copies in
 [Quadlet](https://docs.podman.io/en/latest/markdown/podman-systemd.unit.5.html),
 a part of Podman, turns them into systemd services, the timer of
 [every night](#every-night), `ferrumland-nightly.*` in `~/.config/systemd/user`,
-and these two files:
+the volume `ferrumland-drive` if you use a [Drive](#copies-in-google-drive), and these
+two files:
 
 | File of `prepare` | Why |
 |---|---|
@@ -259,11 +260,71 @@ the notice says.
 `status` says when the last copy was made, and if something went wrong. The details
 are in `./ferrumland logs nightly`.
 
+### Copies in Google Drive
+
+If the machine is lost, its copies are lost with it. With `drive on`, the ones of every
+night also go to a Google Drive, as the privacy notice says that they do. They are
+encrypted before they go, with a password that Google does not have.
+
+Use a Google account only for this, and a private window of the browser with only that
+account:
+
+1. Make a client of your own, of the type "Desktop app", in the [page of Google for
+   personal use](https://console.cloud.google.com/auth/overview/personal). It shows the
+   secret only once.
+2. In the same project, [turn on the API of
+   Drive](https://console.cloud.google.com/apis/library/drive.googleapis.com).
+3. On a machine with that browser and Podman, after the first `up`:
+
+   ```sh
+   ./ferrumland --host my-server drive on
+   ```
+
+It asks for the ID and the secret of the client, and for the password of the copies, or
+makes one. Keep the three in a password manager: without the password nobody can read the
+copies, and with another client `rclone`, which is what talks to the Drive, does not see
+them. Then it shows a link to give the permission, and sends this folder and the copies
+that there are. Nothing restarts.
+
+From then on, `nightly` sends its copy when the services are back, and deletes from the
+Drive the ones that are 13 days old, without leaving them in its trash. If the Drive does
+not answer, `status` says it, and the copy goes the next night. The permission reaches only
+the files of that client, and it is lost if nothing uses it for 6 months, or if you take it
+back in the account: then, `drive on` again with the same three.
+
+The machine has the password too, to be able to do all this alone. If somebody got into it,
+they can read the copies, and the next ones too: take the permission back in the account,
+delete the folder `ferrumland-copies`, and run `drive on` with a new password.
+
+Google [takes about two months](https://policies.google.com/technologies/retention) to
+remove what was deleted, and up to six from its own backups. The privacy notice says it.
+
+To start again in a new machine: `prepare`, `up`, `drive on` with the same client and
+password, `drive get`, which brings the copies to `backups/`, and `restore` the newest. Do it
+all in one go: the next night deletes the copies that are 13 days old, also if they are the
+only ones. If you also need an older one, restore it after the newest, which knows more
+deleted accounts. What happened after the last copy is lost with the machine: the accounts
+that were deleted then do come back, the deletions that the players asked for are forgotten,
+the ones that they cancelled go on, and nothing says which ones they are.
+
+### Look at it from another machine
+
+A machine that is lost cannot say so. Another one, which enters it by SSH without typing
+anything, can look at it every day at 11:00 UTC, and say on the desktop what is wrong: the
+server does not answer, something in `status` has a `!`, or the last copy is old.
+
+```sh
+./ferrumland --host my-server watch
+./ferrumland --host my-server watch on
+```
+
+The timer is for one server only, and it uses this folder: if you move it, run `watch on`
+again. Before you stop the server for good, run `watch off`.
+
 ### Copies in another machine
 
-If the machine is lost, its copies are lost with it. Keep some in another one, as the
-privacy notice says that you do. It has to enter the first by SSH without typing
-anything:
+Without a Drive, keep some copies in another machine of yours, and say so in the privacy
+notice. It has to enter the first by SSH without typing anything:
 
 ```sh
 ./ferrumland --host my-server fetch
@@ -277,12 +338,8 @@ made none, it says so on the desktop. The timer is for one server only, and it u
 this folder: if you move it, run `fetch on` again. Before you stop the server for
 good, run `fetch off`, or it will complain every day.
 
-To start again in a new machine, `prepare`, `up` and `restore` the newest copy. If
-you also need an older one, restore it after the newest, which knows more deleted
-accounts. What happened after the last copy that came is lost with the machine: the
-accounts that were deleted then do come back, the deletions that the players asked for
-are forgotten, the ones that they cancelled go on, and nothing says which ones they
-are.
+To start again in a new machine, `prepare`, `up` and `restore` the newest copy, with the
+same limits as with the Drive.
 
 ### What does not delete itself
 
@@ -293,5 +350,8 @@ asks for the deletion, and what is here can break that promise. It is up to you:
   it before it is 13 days old, or the privacy notice is not true;
 - `backups/`, after `down`, or while the machine is off. The accounts that wait to be
   deleted stay in their volume too, because only `nightly` deletes them;
+- the copies in the Drive, after `drive off` or `down`, or **when the machine is lost**,
+  because only `nightly` deletes them. Start again in another machine before they are 13
+  days old, or delete the folder `ferrumland-copies` in the Drive and empty its trash;
 - the copies in another machine, after `fetch off`, or if that machine is going to be
   off for more than 2 weeks. In that case, run `fetch off` and delete them before.

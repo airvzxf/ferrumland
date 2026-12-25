@@ -26,6 +26,13 @@ SERVICE is `accounts` or `server`, the game. Without it, the command is for both
                           delete what is too old. It stops the game
   fetch [on|off]          Only with --host: bring its last copies to this machine,
                           now, or every day from now on (on) or no more (off)
+  drive on                Keep the copies of every night in a Google Drive too,
+                          encrypted. It needs a browser on this machine
+  drive get               Bring to backups/ the copies of the Drive that it lacks
+  drive off               Forget the Drive. The copies that are there stay
+  watch [on|off]          Only with --host: look if that machine and its copies are
+                          well, now, or every day from now on (on) or no more (off),
+                          and say on the desktop what is wrong
 
   admin NAME [ROLE]       Make an account admin (or moderator), and restart the game
   open                    Let everybody in, and restart the game
@@ -64,6 +71,15 @@ backups="$here/backups"
 deleted="$backups/deleted"
 # The copies of `nightly`, by their date in UTC.
 copy_name='nightly-[0-9]{8}-[0-9]{6}\.tar\.gz'
+# And how many minutes they live, here and in the Drive: see `expire`.
+copy_life=$(((13 * 24 - 1) * 60))
+# What talks to the Drive. Its volume has the permission of Google and the password of
+# the copies, so it goes in no copy.
+rclone_image=docker.io/rclone/rclone:1.76.1@sha256:62dae32d3bf7a5d665b6bdb184ae8a154f94a4ef3481de0172d9f25768166134
+drive_volume=ferrumland-drive
+drive_folder=ferrumland-copies
+# For what runs without a person.
+quiet_ssh=(ssh -o BatchMode=yes -o ConnectTimeout=20 -o ServerAliveInterval=20)
 # What systemd calls the parts of each service. All of them, because the pod alone
 # is ready before its containers.
 # shellcheck disable=SC2034 # Used by name, as "${service}_units". The files, too.
@@ -226,6 +242,7 @@ down() {
     if ! is_installed accounts && ! is_installed server && [[ -e "$timers/ferrumland-nightly.timer" ]]; then
         not_every_day nightly
         echo "Nothing deletes the old copies of $backups now: do it before they are 13 days old."
+        ! podman volume exists "$drive_volume" || echo "Nor the ones in the folder $drive_folder of the Drive."
     fi
 }
 
@@ -310,7 +327,7 @@ status_lfs() {
         --data '{"operation": "download", "objects": []}' "https://$name/objects/batch"; then
         echo "  https://$name answers, with $files files"
     else
-        echo "  https://$name DOES NOT ANSWER"
+        problem "https://$name DOES NOT ANSWER"
     fi
 }
 
@@ -406,12 +423,18 @@ admin() {
     wait_for_server
 }
 
+# Says what is wrong. `watch` looks for the `!`.
+problem() {
+    echo "  ! $1"
+}
+
 status() {
     local service state
     for service in "${services[@]}"; do
         state="$(podman ps --filter "name=^ferrumland-$service\$" --format '{{.Status}}')"
         if [[ -z "$state" ]]; then
             echo "$service: not running"
+            ! is_installed "$service" || problem "The service $service should be running"
             continue
         fi
         echo "$service: $state, commit $(commit "$service")"
@@ -419,6 +442,7 @@ status() {
         "status_$service"
     done
     status_nightly
+    status_drive
 }
 
 status_accounts() {
@@ -426,11 +450,11 @@ status_accounts() {
     if accounts_answer; then
         echo "  $(accounts_address) answers"
     else
-        echo "  $(accounts_address) DOES NOT ANSWER"
+        problem "$(accounts_address) DOES NOT ANSWER"
     fi
-    waiting="$(accounts_command dates | awk '$3 == 1 { n++ } END { print n + 0 }')" || waiting=UNKNOWN
+    waiting="$(accounts_command dates | awk '$3 == 1 { n++ } END { print n + 0 }')" || waiting='UNKNOWN !'
     echo "  Accounts that wait to be deleted: $waiting"
-    pending="$(accounts_command deleted | wc -l)" || pending=UNKNOWN
+    pending="$(accounts_command deleted | wc -l)" || pending='UNKNOWN !'
     echo "  Deleted accounts that wait for the night to lose their characters: $pending"
     status_lfs
 }
@@ -451,7 +475,7 @@ status_server() {
         $1 == "tick_time_hist_count" { ticks = $2 - last_ticks; last_ticks = $2; reads++ }
         $1 == "tick_time_hist_bucket{le=\"0.033\"}" { in_time = $2 - last_in_time; last_in_time = $2 }
         END {
-            if (reads < 2) { print "  The game gives no metrics."; exit }
+            if (reads < 2) { print "  ! The game gives no metrics."; exit }
             printf "  Connected: %d  Chunks: %d  Entities: %d\n", online, chunks, entities
             # The game runs at 30 ticks per second, so 33 ms is the limit.
             printf "  Average tick: %.1f ms  Over 33 ms: %.0f %%\n",
@@ -460,21 +484,38 @@ status_server() {
 }
 
 status_nightly() {
-    local copies last
-    copies="$(find "$backups" -maxdepth 1 -printf '%f\n' 2>/dev/null | grep -xE "$copy_name" | sort)" || true
-    if [[ -z "$copies" ]]; then
-        echo "nightly: no copies yet"
-    else
-        last="$(tail -n 1 <<<"$copies" | sed -E 's/.*-(....)(..)(..)-(..)(..).*/\1-\2-\3 \4:\5 UTC/')"
-        echo "nightly: last copy $last, $(wc -l <<<"$copies") copies"
-        is_recent "$backups" || echo "  NO COPY SINCE $last"
-    fi
+    { find "$backups" -maxdepth 1 -printf '%f\n' 2>/dev/null || true; } | status_copies nightly
     if [[ -e "$backups/unfinished" ]]; then
-        echo "  THE ONE OF $(<"$backups/unfinished") HAS NOT FINISHED. See: ferrumland logs nightly"
+        problem "THE ONE OF $(<"$backups/unfinished") HAS NOT FINISHED. See: ferrumland logs nightly"
     fi
     if ! systemctl --user is-active --quiet ferrumland-nightly.timer; then
-        echo "  OFF: nothing runs it every night. 'ferrumland up' does it"
+        problem "OFF: nothing runs it every night. 'ferrumland up' does it"
     fi
+}
+
+status_drive() {
+    local names
+    podman volume exists "$drive_volume" || return 0
+    if names="$(rclone 30 lsf copies:)"; then
+        status_copies drive <<<"$names"
+    else
+        problem "The Drive DOES NOT ANSWER"
+    fi
+}
+
+# Says which is the last copy of the names that come in the input, and how many there
+# are.
+status_copies() {
+    local copies last when
+    copies="$(grep -xE "$copy_name" | sort)" || true
+    if [[ -z "$copies" ]]; then
+        problem "$1: no copies yet"
+        return
+    fi
+    last="$(tail -n 1 <<<"$copies")"
+    when="$(sed -E 's/.*-(....)(..)(..)-(..)(..).*/\1-\2-\3 \4:\5 UTC/' <<<"$last")"
+    echo "$1: last copy $when, $(wc -l <<<"$copies") copies"
+    is_recent "$last" || problem "NO COPY SINCE $when"
 }
 
 logs() {
@@ -488,11 +529,12 @@ logs() {
 
 ## The data
 
-# Leaves in $work a folder for private files, which goes away with the script.
+# Leaves in $work a folder for private files, which goes away with the script. It is
+# in backups/, or in another folder.
 make_work() {
     umask 077
-    mkdir -p "$backups"
-    work="$(mktemp -d "$backups/.work-XXXXXX")"
+    mkdir -p "${1:-$backups}"
+    work="$(mktemp -d "${1:-$backups}/.work-XXXXXX")"
     trap 'rm -rf "${work:?}"' EXIT
 }
 
@@ -692,16 +734,23 @@ delete_again() {
 ## Every day
 
 nightly() {
-    local code copy
+    local code copy failed=0
     make_work
     date -u '+%F %H:%M UTC' >"$backups/unfinished"
     # First, because the privacy notice promises it even if the rest fails.
     expire "$backups"
     note_deleted </dev/null
+    attempt with_drive drive_expire
+    ((code == 0)) || failed=1
     copy="$backups/nightly-$(date -u +%Y%m%d-%H%M%S).tar.gz"
     all_stopped nightly_work "$copy"
-    check_all
-    ((code == 0)) || fail "Something failed: see above."
+    ((code == 0)) || failed=1
+    attempt check_all
+    ((code == 0)) || failed=1
+    # Even if something failed: then the copy may be needed more than ever.
+    attempt with_drive drive_send
+    ((code == 0)) || failed=1
+    ((failed == 0)) || fail "Something failed: see above."
     rm "$backups/unfinished"
     echo "Saved in $copy"
 }
@@ -748,17 +797,16 @@ recover() {
 # It runs once a day, but some seconds earlier or later. With one hour less than the
 # 13 or 12 days, nothing stays another day because of that.
 expire() {
-    local day=$((24 * 60)) hour=60
     find "$1" -maxdepth 1 \( \
-        -name 'nightly-*.tar.gz' -mmin +$((13 * day - hour)) \
+        -name 'nightly-*.tar.gz' -mmin "+$copy_life" \
         -o \( -name 'before-restore-*.tar.gz' -o -name '.work-*' -o -name '.nightly-*' \) \
-        -mmin +$((12 * day - hour)) \
+        -mmin +$((copy_life - 24 * 60)) \
         \) -exec rm -rf {} +
 }
 
-# If a folder has a copy of the last night, with some hours to spare.
+# If a copy is of the last night, by its name, with some hours to spare.
 is_recent() {
-    [[ -n "$(find "$1" -maxdepth 1 -name 'nightly-*.tar.gz' -mmin -$((30 * 60)))" ]]
+    [[ "$1" =~ ^$copy_name$ && "$1" > "nightly-$(date -u -d '30 hours ago' +%Y%m%d-%H%M%S)" ]]
 }
 
 # Makes systemd run this script every day: `every_day NAME HOUR DESCRIPTION ARGUMENT...`.
@@ -802,6 +850,140 @@ not_every_day() {
     systemctl --user reset-failed "ferrumland-$1.service" 2>/dev/null || true
     rm "$timers/ferrumland-$1".{service,timer}
     systemctl --user daemon-reload
+}
+
+## The Drive
+
+# The copies are encrypted here before they go, so Google cannot read them. In the
+# configuration of rclone, `drive` is the Drive, and `copies` its folder, encrypted.
+
+# `in_rclone [OPTION_OF_PODMAN...] $rclone_image ARGUMENT...`, with the configuration of
+# $config, a folder, or the one that `drive on` left.
+in_rclone() {
+    podman run --rm --init --log-driver none --umask 0077 \
+        --volume "${config:-$drive_volume}:/config/rclone:z" "$@"
+}
+
+# Runs a command of rclone, for some seconds at most: `rclone SECONDS ARGUMENT...`.
+rclone() {
+    in_rclone --timeout "$1" --volume "$backups:/backups:ro,z" "$rclone_image" \
+        --contimeout 15s --timeout 30s --low-level-retries 3 --retries 2 "${@:2}"
+}
+
+# Runs a command if this machine uses a Drive.
+with_drive() {
+    ! podman volume exists "$drive_volume" || "$@"
+}
+
+# With `drive`, and not `copies`, also the ones of another password. They do not go
+# through the trash, where they would live 30 days more.
+drive_expire() {
+    rclone 120 delete "drive:$drive_folder" --min-age "${copy_life}m" \
+        || fail "The old copies of the Drive could not be deleted."
+}
+
+# Also the ones that could not go another night.
+drive_send() {
+    rclone 600 copy /backups copies: --include 'nightly-*.tar.gz' --ignore-existing \
+        || fail "The copies could not go to the Drive."
+}
+
+drive() {
+    "drive_$1"
+}
+
+# Asks for the permission of Google, which needs a browser, and gives it to the machine
+# of the server. What is secret goes through the input, because anybody in the machine
+# can see the arguments.
+drive_on() {
+    local id secret password config
+    make_work "${XDG_RUNTIME_DIR:?}"
+    config="$work"
+    echo "README.md says how to get the first two from Google."
+    read -rp "Client ID: " id
+    read -rsp "Client secret (it is not shown): " secret
+    echo
+    [[ -n "$id" && -n "$secret" ]] || fail "Both are needed."
+    echo "If the Drive already has copies, the password has to be the one that they have."
+    read -rsp "Password of the copies (it is not shown; empty, to make a new one): " password
+    echo
+    if [[ -z "$password" ]]; then
+        password="$(head -c 24 /dev/urandom | base64)"
+        printf '\n    %s\n\n' "$password"
+        echo "Keep it in a password manager, with the other two: without it nobody can read the copies."
+        read -rp "Press Enter when it is there. " _
+    fi
+    password="$(in_rclone --interactive "$rclone_image" obscure - <<<"$password")"
+    cat >"$work/rclone.conf" <<CONF
+[drive]
+type = drive
+scope = drive.file
+use_trash = false
+client_id = $id
+client_secret = $secret
+
+[copies]
+type = crypt
+remote = drive:$drive_folder
+filename_encryption = off
+directory_name_encryption = false
+password = $password
+CONF
+    echo "Now open in the browser the link with '/auth' that comes below, and accept with the"
+    echo "Google account of the copies. The error about the browser is normal."
+    in_rclone --network host "$rclone_image" config reconnect drive: --auto-confirm
+    grep -q '^token = .' "$work/rclone.conf" || fail "Google did not give its permission."
+    if [[ -n "$host" ]]; then
+        send
+        remote drive set <"$work/rclone.conf"
+    else
+        "$here/ferrumland" drive set <"$work/rclone.conf"
+    fi
+}
+
+# The part of `drive on` in the machine of the server, with the configuration in the input.
+drive_set() {
+    local config
+    make_work
+    config="$work/drive"
+    mkdir "$config"
+    cat >"$config/rclone.conf"
+    # Without `drive_expire`: if the machine of before was lost more than 13 days ago, they
+    # are the only copies. The next night deletes them.
+    rclone 60 mkdir "drive:$drive_folder" || fail "The Drive does not answer. Nothing changed."
+    # The first letter of each copy is enough to know.
+    rclone 120 cat copies: --head 1 >/dev/null \
+        || fail "The copies that the Drive already has cannot be read with this password. Nothing changed."
+    podman volume create --ignore "$drive_volume" >/dev/null
+    tar -C "$config" --owner 0 --group 0 -c rclone.conf | podman volume import "$drive_volume" -
+    unset config
+    drive_send
+    status
+}
+
+drive_get() {
+    local names name missing=()
+    podman volume exists "$drive_volume" || fail "This machine uses no Drive: run 'drive on' first."
+    make_work
+    mkdir "$work/new"
+    names="$(rclone 30 lsf copies:)" || fail "The Drive does not answer."
+    while read -r name; do
+        [[ ! "$name" =~ ^$copy_name$ || -e "$backups/$name" ]] || missing+=("$name")
+    done <<<"$names"
+    if ((${#missing[@]} == 0)); then
+        echo "The Drive has no copy that is not in $backups"
+        return
+    fi
+    printf '%s\n' "${missing[@]}" | in_rclone --interactive --timeout 900 --volume "$work/new:/new:z" \
+        "$rclone_image" copy copies: /new --files-from-raw - || fail "The copies did not come."
+    mv "$work/new"/nightly-* "$backups/"
+    echo "In $backups now, the newest at the end:"
+    printf '  %s\n' "${missing[@]}" | sort
+}
+
+drive_off() {
+    ! podman volume exists "$drive_volume" || podman volume rm "$drive_volume" >/dev/null
+    echo "Nothing deletes the old copies of the Drive now: delete its folder $drive_folder, and empty the trash, before they are 13 days old."
 }
 
 ## The machine
@@ -877,24 +1059,53 @@ fetch() {
         rm "${copies[0]}"
         copies=("${copies[@]:1}")
     done
-    is_recent "$folder" || alarm "The server has made no copy since yesterday."
+    is_recent "${copies[-1]##*/}" || alarm "The server has made no copy since yesterday."
     ! grep -qx unfinished <<<"$files" || alarm "The last copy of the server did not finish well."
     echo "The last one: ${copies[-1]}"
 }
 
 # Part of `fetch`. rsync gives a file its name only when it is whole.
 bring() {
-    local ssh=(ssh -o BatchMode=yes -o ConnectTimeout=20 -o ServerAliveInterval=20) last
-    files="$("${ssh[@]}" -- "$host" 'ls ferrumland/backups 2>/dev/null || true')" || return
+    local last
+    files="$("${quiet_ssh[@]}" -- "$host" 'ls ferrumland/backups 2>/dev/null || true')" || return
     last="$(grep -xE "$copy_name" <<<"$files" | sort | tail -n 7)" || return 0
-    rsync --rsh "${ssh[*]}" --times --ignore-existing --files-from=- \
+    rsync --rsh "${quiet_ssh[*]}" --times --ignore-existing --files-from=- \
         "$host:ferrumland/backups/" "$folder/" <<<"$last"
+}
+
+# Looks at that machine from this one, because when it is lost it cannot say so.
+watch() {
+    local state problems tries=0
+    [[ -n "$host" ]] || fail "'watch' looks at another machine: it needs --host."
+    case "${1:-now}" in
+        on)
+            # After `nightly`.
+            every_day watch 11:00 "Ferrumland server in another machine" --host "$host" watch
+            echo "This machine will look at $host every day."
+            return
+            ;;
+        off)
+            [[ ! -e "$timers/ferrumland-watch.timer" ]] || not_every_day watch
+            echo "Nobody looks at $host now."
+            return
+            ;;
+    esac
+    until state="$("${quiet_ssh[@]}" -- "$host" ferrumland/ferrumland status)"; do
+        ((++tries < 5)) || alarm "The server does not answer. If it is lost, nothing deletes its copies of the Drive."
+        sleep 60
+    done
+    echo "$state"
+    problems="$(grep -F '!' <<<"$state")" || true
+    [[ -z "$problems" ]] || alarm "Something is wrong in the server: $problems."
+    # As the players do, with its name and its certificate.
+    curl --silent --fail --max-time 30 --output /dev/null "$(accounts_address)/ping" \
+        || alarm "$(accounts_address) does not answer from here."
 }
 
 # Fails and, if nobody is looking at the terminal, also says it on the desktop.
 alarm() {
     if [[ ! -t 2 ]] && command -v notify-send >/dev/null; then
-        notify-send --urgency critical Ferrumland "$1 See: journalctl --user --unit ferrumland-fetch" || true
+        notify-send --urgency critical Ferrumland "$1 See: journalctl --user --unit ferrumland-${command[0]}" || true
     fi
     fail "$1"
 }
@@ -933,8 +1144,9 @@ case "${1:-} $#" in
     "admin 2") set -- "$@" admin ;;
     "lfs 1") set -- lfs HEAD ;;
     "status 1" | "open 1" | "close 1" | "prepare 1" | "unprepare 1") ;;
-    "nightly 1" | "recover 1" | "fetch 1") ;;
-    "fetch 2") [[ "$2" =~ ^(on|off)$ ]] || fail "It is 'fetch', 'fetch on' or 'fetch off', not: $2" ;;
+    "nightly 1" | "recover 1" | "fetch 1" | "watch 1") ;;
+    "fetch 2" | "watch 2") [[ "$2" =~ ^(on|off)$ ]] || fail "It is '$1', '$1 on' or '$1 off', not: $2" ;;
+    "drive 2") [[ "$2" =~ ^(on|get|off|set)$ ]] || fail "It is 'drive on', 'drive get' or 'drive off', not: $2" ;;
     "backup 2" | "restore 2" | "admin 3" | "rename 3" | "delete 2" | "lfs 2") ;;
     "help 1" | "--help 1" | "-h 1")
         usage
@@ -947,12 +1159,16 @@ case "${1:-} $#" in
 esac
 [[ "${only:-server}" =~ ^(accounts|server)$ ]] || fail "The service is accounts or server, not: $only"
 
+# What runs on this machine also with --host, and what cannot run at the same time as others.
+from_here='^(build|fetch|watch|lfs|drive on)( |$)'
+alone='^(up|down|backup|restore|admin|open|close|nightly|recover|drive (get|off|set))( |$)'
+
 # Bash reads a script while it runs it, and `up` from another machine may change this
 # one meanwhile. In braces, it has read all that is left before it starts.
 {
-    if [[ -n "$host" && ! "$1" =~ ^(build|fetch|lfs)$ ]]; then
+    if [[ -n "$host" && ! "$*" =~ $from_here ]]; then
         on_host "${command[@]}"
-    elif [[ "$1" =~ ^(up|down|backup|restore|admin|open|close|nightly|recover)$ && -z "${FERRUMLAND_LOCK:-}" ]]; then
+    elif [[ "$*" =~ $alone && -z "${FERRUMLAND_LOCK:-}" ]]; then
         # One at a time: a backup is not safe if another command starts the services.
         # What runs without a person waits for its turn.
         case "$1" in
