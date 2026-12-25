@@ -44,6 +44,14 @@ The images, the sounds and the models come from `lfs.ferrumland.org`, but only w
 the remote is called `origin`, as `git clone` does. To use another name, add it to
 the command: `-o NAME -c remote.NAME.lfsurl=https://lfs.ferrumland.org`.
 
+That server only has the files that the game uses since December 2026. For an older
+commit, ask Veloren for them:
+
+```sh
+GIT_LFS_SKIP_SMUDGE=1 git checkout COMMIT
+git -c remote.origin.lfsurl=https://gitlab.com/veloren/veloren.git/info/lfs lfs pull
+```
+
 To leave a server running, on this machine or on another one,
 [`deploy`](deploy) starts it, with its accounts, in Podman containers.
 
