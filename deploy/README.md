@@ -292,15 +292,20 @@ not answer, `status` says it, and the copy goes the next night. The permission r
 the files of that client, and it is lost if nothing uses it for 6 months, or if you take it
 back in the account: then, `drive on` again with the same three.
 
+The machine has the password too, to be able to do all this alone. If somebody got into it,
+they can read the copies, and the next ones too: take the permission back in the account,
+delete the folder `ferrumland-copies`, and run `drive on` with a new password.
+
 Google [takes about two months](https://policies.google.com/technologies/retention) to
 remove what was deleted, and up to six from its own backups. The privacy notice says it.
 
 To start again in a new machine: `prepare`, `up`, `drive on` with the same client and
-password, `drive get`, which brings the copies to `backups/`, and `restore` the newest. If
-you also need an older one, restore it after the newest, which knows more deleted accounts.
-What happened after the last copy is lost with the machine: the accounts that were deleted
-then do come back, the deletions that the players asked for are forgotten, the ones that
-they cancelled go on, and nothing says which ones they are.
+password, `drive get`, which brings the copies to `backups/`, and `restore` the newest. Do it
+all in one go: the next night deletes the copies that are 13 days old, also if they are the
+only ones. If you also need an older one, restore it after the newest, which knows more
+deleted accounts. What happened after the last copy is lost with the machine: the accounts
+that were deleted then do come back, the deletions that the players asked for are forgotten,
+the ones that they cancelled go on, and nothing says which ones they are.
 
 ### Look at it from another machine
 

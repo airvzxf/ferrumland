@@ -948,8 +948,9 @@ drive_set() {
     config="$work/drive"
     mkdir "$config"
     cat >"$config/rclone.conf"
+    # Without `drive_expire`: if the machine of before was lost more than 13 days ago, they
+    # are the only copies. The next night deletes them.
     rclone 60 mkdir "drive:$drive_folder" || fail "The Drive does not answer. Nothing changed."
-    drive_expire
     # The first letter of each copy is enough to know.
     rclone 120 cat copies: --head 1 >/dev/null \
         || fail "The copies that the Drive already has cannot be read with this password. Nothing changed."
@@ -965,8 +966,6 @@ drive_get() {
     podman volume exists "$drive_volume" || fail "This machine uses no Drive: run 'drive on' first."
     make_work
     mkdir "$work/new"
-    # Nothing did it since the machine of before was lost.
-    drive_expire
     names="$(rclone 30 lsf copies:)" || fail "The Drive does not answer."
     while read -r name; do
         [[ ! "$name" =~ ^$copy_name$ || -e "$backups/$name" ]] || missing+=("$name")
