@@ -27,7 +27,8 @@ Meanwhile:
 - the page `/keep` cancels the deletion, with the password or the recovery code. It
   always asks for a new password, because somebody else may know the old one. The
   code is used up, so there is a new one; with the password there is none, because
-  whoever stole the password would get it;
+  whoever stole the password would get it. So after cancelling with the password, the
+  recovery code of before still works, and the page says to use the code if possible;
 - who asks for the deletion again sees the same date.
 
 The page and the game say that an account waits only to who writes the right password

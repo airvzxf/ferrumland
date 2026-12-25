@@ -252,7 +252,8 @@ static EN: Texts = Texts {
         title: "Cancel the deletion of your account",
         about: "If your account is waiting to be deleted, you can keep it. You need your password \
                 or your recovery code, and you have to choose a new password, in case somebody \
-                else knew the old one.",
+                else knew the old one. If you have your recovery code, use it: you will get a new \
+                one, and the old one will stop working, in case somebody else knew it too.",
         button: "Keep the account",
         done_title: "You keep your account",
         done: "It will not be deleted. Use the new password to enter the game. If it was not you \
@@ -382,7 +383,9 @@ static ES: Texts = Texts {
         title: "Cancela el borrado de tu cuenta",
         about: "Si tu cuenta está esperando a que la borremos, puedes conservarla. Necesitas tu \
                 contraseña o tu código de recuperación, y tienes que elegir una contraseña nueva, \
-                por si otra persona sabía la anterior.",
+                por si otra persona sabía la anterior. Si tienes tu código de recuperación, \
+                úsalo: recibirás uno nuevo y el anterior dejará de servir, por si otra persona \
+                también lo sabía.",
         button: "Conservar la cuenta",
         done_title: "Conservas tu cuenta",
         done: "No se va a borrar. Usa la contraseña nueva para entrar en el juego. Si no fuiste \

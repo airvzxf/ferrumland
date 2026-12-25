@@ -585,6 +585,28 @@ async fn deletion() {
     assert_ne!(next.json()["uuid"], uuid);
 }
 
+/// With the password, the code of before still works, also for whoever stole
+/// it.
+#[tokio::test]
+async fn the_page_to_cancel_prefers_the_code() {
+    let site = Site::new();
+    for (lang, sentence) in [
+        (
+            "en",
+            "If you have your recovery code, use it: you will get a new one, and the old one will \
+             stop working, in case somebody else knew it too.</p>",
+        ),
+        (
+            "es",
+            "Si tienes tu código de recuperación, úsalo: recibirás uno nuevo y el anterior dejará \
+             de servir, por si otra persona también lo sabía.</p>",
+        ),
+    ] {
+        let page = site.get(&format!("/keep?lang={lang}")).await;
+        assert!(page.body.contains(sentence), "{lang}: {}", page.body);
+    }
+}
+
 #[tokio::test]
 async fn cancellation_with_the_password() {
     let site = Site::new();
