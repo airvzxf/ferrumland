@@ -293,7 +293,7 @@ the files of that client, and it is lost if nothing uses it for 6 months, or if 
 back in the account: then, `drive on` again with the same three.
 
 The machine has the password too, to be able to do all this alone. If somebody got into it,
-they can read the copies, and the next ones too: take the permission back in the account,
+they can read and delete the copies, and the next ones too: take the permission back in the account,
 delete the folder `ferrumland-copies`, and run `drive on` with a new password.
 
 Google [takes about two months](https://policies.google.com/technologies/retention) to
@@ -307,19 +307,18 @@ deleted accounts. What happened after the last copy is lost with the machine: th
 that were deleted then do come back, the deletions that the players asked for are forgotten,
 the ones that they cancelled go on, and nothing says which ones they are.
 
-### Look at it from another machine
+### Look at it from outside
 
-A machine that is lost cannot say so. Another one, which enters it by SSH without typing
-anything, can look at it every day at 11:00 UTC, and say on the desktop what is wrong: the
-server does not answer, something in `status` has a `!`, or the last copy is old.
+A machine that is lost cannot say so. At the end of every night the server leaves one line
+at <https://lfs.ferrumland.org/last-night>: when it ended, and `good`, or `bad` if `status`
+had a `!`. The workflow [`server.yml`](../.github/workflows/server.yml) reads it every day,
+and looks at the game and the accounts as the players do. When something is wrong it fails,
+and GitHub sends an e-mail to whoever changed its schedule last. It has no key of the
+server: to know what is wrong, `status`.
 
-```sh
-./ferrumland --host my-server watch
-./ferrumland --host my-server watch on
-```
-
-The timer is for one server only, and it uses this folder: if you move it, run `watch on`
-again. Before you stop the server for good, run `watch off`.
+GitHub [turns it off](https://docs.github.com/en/actions/reference/workflows-and-actions/events-that-trigger-workflows#schedule)
+when a public repository has no activity in 60 days. For another server, change the names in
+[`check-server.sh`](../.github/scripts/check-server.sh), and the repository in the workflow.
 
 ### Copies in another machine
 
