@@ -418,7 +418,7 @@ Value: medium · Effort: M · Status in the fork: unknown · Distinct players: 2
 
 ### Falls: lethal fall damage after boss knockback
 
-Fall damage feels unfair when triggered by boss knockback.
+A boss can push a player off a height, and the fall hurts too much.
 
 Value: medium · Effort: S · Status in the fork: unknown · Distinct players: 2 · Issue: #64
 
@@ -1028,7 +1028,7 @@ Players ask for a visual and sound cue at 50% and 100% charge on charged attacks
 
 Value: medium · Effort: S · Status in the fork: not done · Distinct players: 1
 
-### Weapon is withdrawn from the hands after casting an ability
+### An ability can leave the player without the weapon in hand
 
 A player reproduced a rare bug where the weapon disappears after an ability, slowing combat.
 

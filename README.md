@@ -70,7 +70,8 @@ Unless you do, the two games share no files and can be installed side by side.
 
 Versions of the two games do not mix: play on a server built from this
 repository. Online accounts are Ferrumland's own, from `auth.ferrumland.org`; an
-account of Veloren does not work there.
+account of Veloren does not work there. Our server, `play.ferrumland.org`, is not
+open to everybody yet: for now, only invited players can enter.
 
 If Discord is open, it shows that you are playing and where. You can turn that
 off in the game, in Settings → Networking.
@@ -80,6 +81,9 @@ off in the game, in Settings → Networking.
 [`CONTRIBUTING.md`](CONTRIBUTING.md) has the rules. In short: this project is
 made with the help of AI and says so, and anything made by others needs a
 license that lets us distribute it.
+
+To report a security problem, follow [`SECURITY.md`](SECURITY.md) and not the
+issues, which everybody can read.
 
 ## Ideas from players
 
