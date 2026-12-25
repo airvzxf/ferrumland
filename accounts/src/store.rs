@@ -253,12 +253,16 @@ impl Store {
     /// Asks for the deletion of the account, and gives the last day to cancel
     /// it, or nothing when the account is not as it was when `user` was read.
     /// If it waits already, only gives the day.
+    ///
+    /// Each change is newer than the one before, even in the same second or
+    /// when the clock goes back: `merge_dates` has to know which was the last.
     pub fn ask_deletion(&self, user: &User) -> Result<Option<Day>, Error> {
         let asked_at = self
             .db()
             .prepare_cached(
                 "UPDATE users SET
-                    request_changed_at = iif(delete_requested, request_changed_at, ?1),
+                    request_changed_at = iif(delete_requested, request_changed_at,
+                        max(?1, ifnull(request_changed_at + 1, ?1))),
                     delete_requested = 1
                     WHERE uuid = ?2 AND pwhash = ?3 AND recovery_hash = ?4
                     RETURNING request_changed_at",
@@ -278,6 +282,7 @@ impl Store {
 
     /// Cancels the deletion of the account and changes both hashes, or says
     /// `false` when it is not as it was when `user` was read, or does not wait.
+    /// The time is as in [`ask_deletion`](Self::ask_deletion).
     pub fn cancel_deletion(
         &self,
         user: &User,
@@ -288,7 +293,7 @@ impl Store {
         let db = self.db();
         let changed = db.execute(
             "UPDATE users SET pwhash = ?1, recovery_hash = ?2, last_used = ?3,
-                delete_requested = 0, request_changed_at = ?4
+                delete_requested = 0, request_changed_at = max(?4, request_changed_at + 1)
                 WHERE uuid = ?5 AND pwhash = ?6 AND recovery_hash = ?7 AND delete_requested = 1",
             params![
                 pwhash,
@@ -693,6 +698,46 @@ mod tests {
                 .unwrap()
         );
         assert_eq!(dates(&store, "somebody"), format!("20815 0 {cancelled}"));
+    }
+
+    /// Also in the same second, or when the clock goes back: if not, a backup
+    /// could bring back what the player changed after it.
+    #[test]
+    fn each_change_of_a_request_is_newer_than_the_one_before() {
+        let (store, time, _folder) = store();
+        store.insert("somebody", "password", "code").unwrap();
+        let now = || store.dates().unwrap().remove(0);
+        let mut before = vec![now()];
+        for (n, (clock, changed_at)) in [
+            (0, 0),
+            (0, 1),
+            (0, 2),
+            (-50, 3),
+            (-DAY, 4),
+            (100, 100),
+            (100, 101),
+            (99, 102),
+        ]
+        .into_iter()
+        .enumerate()
+        {
+            time.set(START + clock);
+            let account = user(&store, "somebody");
+            let asks = n % 2 == 0;
+            if asks {
+                store.ask_deletion(&account).unwrap().unwrap();
+            } else {
+                let pwhash = format!("password {n}");
+                assert!(store.cancel_deletion(&account, &pwhash, "code").unwrap());
+            }
+            let request = |dates: Dates| (dates.delete_requested, dates.request_changed_at);
+            let expected = (asks, Some(START + changed_at));
+            assert_eq!(request(now()), expected, "{n}");
+            // None of the copies of before wins.
+            store.merge_dates(&before).unwrap();
+            assert_eq!(request(now()), expected, "{n}");
+            before.push(now());
+        }
     }
 
     #[test]

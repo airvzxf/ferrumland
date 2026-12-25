@@ -658,7 +658,8 @@ async fn cancellation_with_the_code() {
     assert!(answer.body.contains("<h1>You keep your account</h1>"));
     let first = answer.code();
     assert_ne!(first, code);
-    assert_eq!(dates(&site), (0, false, Some(0)));
+    // In the same second, but after the request.
+    assert_eq!(dates(&site), (0, false, Some(1)));
 
     let second = site.keep("somebody", &code, NEW).await.code();
     let answer = site.keep("somebody", &code, "another one").await;
@@ -677,7 +678,7 @@ async fn cancellation_with_the_code() {
     assert_eq!(answer.status, StatusCode::OK);
     let answer = site.keep("somebody", &code, NEW).await;
     assert_error(&answer, WRONG_SECRET);
-    assert_eq!(dates(&site), (0, true, Some(0)));
+    assert_eq!(dates(&site), (0, true, Some(2)));
     let third = site.keep("somebody", &second, PASSWORD).await.code();
     site.wait(10 * 60);
     let answer = site.keep("somebody", &second, PASSWORD).await;
