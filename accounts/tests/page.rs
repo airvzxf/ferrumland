@@ -686,6 +686,36 @@ async fn cancellation_with_the_code() {
     site.recover("somebody", &third, NEW).await.code();
 }
 
+/// The day of the page is the least that we promise: until the job of the night
+/// deletes the account, there is time.
+#[tokio::test]
+async fn a_late_cancellation_works() {
+    for by_code in [false, true] {
+        let site = Site::new();
+        let code = site.create("somebody").await;
+        site.create("another").await;
+        for name in ["somebody", "another"] {
+            site.delete(name, PASSWORD).await;
+        }
+        // At 09:59 of January 8. The job runs at 10:00.
+        site.wait(15 * DAY + 10 * 60 * 60 - 60);
+        let secret = if by_code { &*code } else { PASSWORD };
+        let answer = site.keep("somebody", secret, NEW).await;
+        assert_eq!(answer.status, StatusCode::OK, "{}", answer.body);
+        assert!(answer.body.contains("<h1>You keep your account</h1>"));
+        assert_eq!(answer.body.contains("<code>"), by_code);
+
+        site.wait(60);
+        let due = |asked| Due { asked, unused: 0 };
+        assert_eq!(site.store().delete_due().unwrap(), due(1));
+        let cancelled = 15 * 86_400 + 36_000 - 60;
+        assert_eq!(dates(&site), (15, false, Some(cancelled)));
+        site.wait(30 * DAY);
+        assert_eq!(site.store().delete_due().unwrap(), due(0));
+        site.token("somebody", NEW).await;
+    }
+}
+
 /// A password can look like a recovery code.
 #[tokio::test]
 async fn a_password_like_a_code() {
