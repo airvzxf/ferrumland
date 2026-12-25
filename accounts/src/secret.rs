@@ -40,7 +40,15 @@ pub fn hash(secret: &str) -> String {
         .expect("the parameters are constant and right")
 }
 
+#[cfg(test)]
+thread_local! {
+    /// How many times this thread called [`matches`], which is what takes time.
+    pub static CHECKS: std::cell::Cell<usize> = const { std::cell::Cell::new(0) };
+}
+
 pub fn matches(hash: &str, secret: &str) -> bool {
+    #[cfg(test)]
+    CHECKS.set(CHECKS.get() + 1);
     argon2::verify_encoded(hash, secret.as_bytes()).unwrap_or(false)
 }
 
@@ -62,6 +70,11 @@ pub fn normalize_code(code: &str) -> String {
             c => c,
         })
         .collect()
+}
+
+/// If a text that [`normalize_code`] gave can be a code.
+pub fn is_code(text: &str) -> bool {
+    text.len() == CODE_LENGTH && text.bytes().all(|digit| DIGITS.contains(&digit))
 }
 
 #[cfg(test)]
@@ -92,6 +105,24 @@ mod tests {
             assert!(group.bytes().all(|digit| DIGITS.contains(&digit)));
         }
         assert_eq!(normalize_code(&code), code.replace('-', ""));
+        assert!(is_code(&normalize_code(&code)));
+    }
+
+    #[test]
+    fn what_cannot_be_a_code() {
+        assert!(is_code("0123456789ABCDEFGHJK"));
+        for text in [
+            "",
+            "0123456789ABCDEFGHJ",
+            "0123456789ABCDEFGHJKM",
+            // There is no U.
+            "0123456789ABCDEFGHJU",
+            "0123456789abcdefghjk",
+            // 20 bytes, but not 20 digits.
+            "ññññññññññ",
+        ] {
+            assert!(!is_code(text), "{text}");
+        }
     }
 
     #[test]

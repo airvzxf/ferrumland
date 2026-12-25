@@ -5,6 +5,7 @@
 //! Veloren: <https://gitlab.com/veloren/auth>.
 #![forbid(unsafe_code)]
 
+pub mod dates;
 mod error;
 pub mod limits;
 mod names;

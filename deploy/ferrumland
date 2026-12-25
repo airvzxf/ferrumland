@@ -20,8 +20,10 @@ SERVICE is `accounts` or `server`, the game. Without it, the command is for both
                           FILE, and start again
   restore FILE [SERVICE]  Replace the data with the ones of a backup
   nightly                 What `up` leaves ready to run every night: delete the
-                          characters of the deleted accounts, save a copy in
-                          backups/, and delete what is too old. It stops the game
+                          accounts whose players asked for it 14 days ago and the
+                          ones that nobody used in 24 months, delete the characters
+                          of the deleted accounts, save a copy in backups/, and
+                          delete what is too old. It stops the game
   fetch [on|off]          Only with --host: bring its last copies to this machine,
                           now, or every day from now on (on) or no more (off)
 
@@ -30,7 +32,10 @@ SERVICE is `accounts` or `server`, the game. Without it, the command is for both
   close                   Let in only the admins and the guests of before, and
                           restart the game
   rename NAME NEW_NAME    Change the name of an account
-  delete NAME             Delete an account
+  delete NAME             Delete an account at once, without the 14 days. It is for
+                          offensive names and test accounts, and never because
+                          somebody asks for it in writing: nothing that we keep
+                          proves whose an account is
 
   lfs [COMMIT]            Add the files that a commit of this repository has in Git
                           LFS, the last one without COMMIT, to the store that gives
@@ -120,11 +125,17 @@ attempt() {
 }
 
 # Runs the program of a service with its data, while the service is stopped:
-# `offline SERVICE ARGUMENT...`. With --init it obeys the signal to end, and
-# without a log the uuids of the players are not written there.
+# `offline [--interactive] SERVICE ARGUMENT...`. With --init it obeys the signal to
+# end, and without a log the uuids of the players are not written there. Only with
+# --interactive it reads the input, which for the others may be a backup.
 offline() {
+    local options=()
+    if [[ "$1" == --interactive ]]; then
+        options=("$1")
+        shift
+    fi
     local -n data="$1_data"
-    podman run --rm --init --network none --log-driver none \
+    podman run --rm --init "${options[@]}" --network none --log-driver none \
         --volume "ferrumland-$1:$data" "localhost/ferrumland-$1:latest" "${@:2}"
 }
 
@@ -214,7 +225,7 @@ down() {
     done
     if ! is_installed accounts && ! is_installed server && [[ -e "$timers/ferrumland-nightly.timer" ]]; then
         not_every_day nightly
-        echo "Nothing deletes the old copies of $backups now: do it before they are 30 days old."
+        echo "Nothing deletes the old copies of $backups now: do it before they are 13 days old."
     fi
 }
 
@@ -411,12 +422,14 @@ status() {
 }
 
 status_accounts() {
-    local pending
+    local waiting pending
     if accounts_answer; then
         echo "  $(accounts_address) answers"
     else
         echo "  $(accounts_address) DOES NOT ANSWER"
     fi
+    waiting="$(accounts_command dates | awk '$3 == 1 { n++ } END { print n + 0 }')" || waiting=UNKNOWN
+    echo "  Accounts that wait to be deleted: $waiting"
     pending="$(accounts_command deleted | wc -l)" || pending=UNKNOWN
     echo "  Deleted accounts that wait for the night to lose their characters: $pending"
     status_lfs
@@ -562,7 +575,8 @@ restore() {
     done
     echo "It was saved with these commits:"
     cat "$work/new/commits"
-    if [[ -n "$(find "$work/new/commits" -mtime +25)" ]]; then
+    # One day less than the list $deleted remembers.
+    if [[ -n "$(find "$work/new/commits" -mtime +13)" ]]; then
         echo "Warning: it is so old that some accounts that were deleted after it may come back." >&2
     fi
     before="$backups/before-restore-$(date -u +%Y%m%d-%H%M%S).tar.gz"
@@ -583,6 +597,9 @@ replace() {
     if [[ -e "$work/new/deleted" ]]; then
         note_deleted <"$work/new/deleted"
     fi
+    if [[ " ${*:2} " == *' accounts '* ]] && podman volume exists ferrumland-accounts; then
+        save_dates
+    fi
     # From here on, the services would start with only a part of the data.
     trap 'echo "It failed halfway, so the services are stopped. To go back: ferrumland restore $1" >&2' EXIT
     for service in "${@:2}"; do
@@ -592,25 +609,40 @@ replace() {
         podman volume create "ferrumland-$service" >/dev/null
         podman volume import "ferrumland-$service" "$work/new/$service.tar"
     done
+    if [[ -e "$work/dates" ]]; then
+        offline --interactive accounts dates --data "$accounts_data" --merge \
+            <"$work/dates" 2>>"$work/messages"
+    fi
     delete_again
     trap - EXIT
     systemd start "${services[@]}"
 }
 
+# Leaves in $work/dates when each account was used and if it waits to be deleted,
+# because the backup does not know what the players did after it. If the accounts of
+# now cannot be read, the restore goes on: it is also the way to repair them.
+save_dates() {
+    local code
+    attempt offline accounts dates --data "$accounts_data" >"$work/dates" 2>>"$work/messages"
+    ((code != 0)) || return 0
+    rm "$work/dates"
+    echo "Warning: the accounts of now cannot be read, so the deletions that the players asked for or cancelled after the backup are lost." >>"$work/messages"
+}
+
 ## The deleted accounts
 
-# When a player deletes the account, the characters stay until the next night: the
+# The characters of an account that `delete` deletes stay until the next night: the
 # game has to be stopped to delete them. And a backup of before would bring all
 # of it back, so the list $deleted remembers which ones to delete again.
 
 # Adds the lines of the input to the list, with the newest date of each account,
-# and removes the ones that no backup can have now: `nightly` deletes the
-# backups one day before.
+# and removes the ones that no copy can have now. A copy lives 13 days at most (see
+# expire), so with 15 there are two to spare.
 note_deleted() {
     {
         cat
         [[ ! -e "$deleted" ]] || cat "$deleted"
-    } | awk -v since="$(date -u -d '27 days ago' +%FT%TZ)" '
+    } | awk -v since="$(date -u -d '15 days ago' +%FT%TZ)" '
         NF == 2 && $1 > since && length($2) == 36 && $2 ~ /^[0-9a-f-]+$/ && $1 > newest[$2] { newest[$2] = $1 }
         END { for (uuid in newest) print newest[uuid], uuid }' | sort >"$work/deleted"
     mv "$work/deleted" "$deleted"
@@ -674,17 +706,22 @@ nightly() {
     echo "Saved in $copy"
 }
 
-# The copy is saved even if the characters cannot be deleted, and it needs
-# `stopped`.
+# The copy is saved even if the accounts or the characters cannot be deleted, and
+# it needs `stopped`.
 nightly_work() {
     local code failed=0 uuids
     exec >"$work/messages" 2>&1
+    # First, so that their characters go in the same night, and the copy has neither.
+    if podman volume exists ferrumland-accounts; then
+        attempt offline accounts delete-due --data "$accounts_data"
+        ((code == 0)) || failed=$code
+    fi
     attempt note_pending
-    failed=$code
+    ((code == 0)) || failed=$code
     if ((code == 0)) && [[ -s "$work/pending" ]]; then
         mapfile -t uuids <"$work/pending"
         attempt delete_characters "${uuids[@]}"
-        failed=$code
+        ((code == 0)) || failed=$code
     fi
     save "$work/copy.tar.gz"
     # Now it is whole, so it can have its name.
@@ -699,13 +736,24 @@ recover() {
     [[ "${SERVICE_RESULT:-}" =~ ^(success|exit-code)$ ]] || systemd start "${services[@]}"
 }
 
-# Deletes the copies of a folder that are 26 days old. There are 30 days, but the
-# machine may be off for some of them. Also what a killed command left: `.work-*`,
-# and the halves of rsync.
+# Deletes from a folder the copies of `nightly` that are 13 days old. And at 12 days
+# the rest, which can be made at any hour, so it may live almost a day more: the copies
+# of `restore`, and what a killed command left (`.work-*`, and the halves of rsync).
+#
+# The privacy notice promises that nothing stays 30 days after a player asks for the
+# deletion. The account goes 15.4 days after that at most (asked for at 00:00 of the
+# day D, and `nightly` runs at 10:00 of D + 15), and its last copy in 13 more at most.
+# They are 28.4, which leaves room for one night without `nightly`.
+#
+# It runs once a day, but some seconds earlier or later. With one hour less than the
+# 13 or 12 days, nothing stays another day because of that.
 expire() {
-    find "$1" -maxdepth 1 \( -name 'nightly-*.tar.gz' -o -name 'before-restore-*.tar.gz' \
-        -o -name '.work-*' -o -name '.nightly-*' \) \
-        -mtime +25 -exec rm -rf {} +
+    local day=$((24 * 60)) hour=60
+    find "$1" -maxdepth 1 \( \
+        -name 'nightly-*.tar.gz' -mmin +$((13 * day - hour)) \
+        -o \( -name 'before-restore-*.tar.gz' -o -name '.work-*' -o -name '.nightly-*' \) \
+        -mmin +$((12 * day - hour)) \
+        \) -exec rm -rf {} +
 }
 
 # If a folder has a copy of the last night, with some hours to spare.
@@ -808,7 +856,7 @@ fetch() {
             ;;
         off)
             [[ ! -e "$timers/ferrumland-fetch.timer" ]] || not_every_day fetch
-            echo "Nothing deletes the old copies of $folder now: do it before they are 30 days old."
+            echo "Nothing deletes the old copies of $folder now: do it before they are 13 days old."
             return
             ;;
     esac

@@ -7,7 +7,10 @@ use axum::http::{Request, StatusCode};
 use common::{PASSWORD, Site, encode};
 use ferrumland_accounts::{limits::Limits, service::Service, store::Store, web};
 use serde_json::json;
-use std::{sync::Arc, time::Instant};
+use std::{
+    sync::Arc,
+    time::{Instant, SystemTime},
+};
 use tokio::{
     io::{AsyncReadExt, AsyncWriteExt},
     net::{TcpListener, TcpStream},
@@ -17,7 +20,7 @@ use tokio::{
 #[tokio::test]
 async fn the_client_of_the_game_agrees_with_the_page() {
     let folder = tempfile::tempdir().unwrap();
-    let store = Store::create(folder.path()).unwrap();
+    let store = Store::create(folder.path(), Box::new(SystemTime::now)).unwrap();
     let clock = Box::new(Instant::now);
     let service = Arc::new(Service::new(store, Vec::new(), Limits::default(), clock));
     let listener = TcpListener::bind("127.0.0.1:0").await.unwrap();
@@ -160,10 +163,53 @@ async fn a_token_works_once_and_for_a_minute() {
     assert_eq!(site.verify(&token).await.status, StatusCode::BAD_REQUEST);
 }
 
+/// The game shows these texts as they come.
+#[tokio::test]
+async fn nobody_enters_with_an_account_that_waits_to_be_deleted() {
+    let site = Site::new();
+    site.create("somebody").await;
+    let uuid = site
+        .call("/username_to_uuid", json!({ "username": "somebody" }))
+        .await;
+    let token = site.token("somebody", PASSWORD).await;
+    let deleted = site.delete("somebody", PASSWORD).await;
+    assert_eq!(deleted.status, StatusCode::OK, "{}", deleted.body);
+
+    let answer = site.verify(&token).await;
+    assert_eq!(answer.status, StatusCode::BAD_REQUEST);
+    assert_eq!(answer.body, "The given token is invalid.");
+    let answer = site.sign_in("somebody", PASSWORD).await;
+    assert_eq!(answer.status, StatusCode::BAD_REQUEST);
+    assert_eq!(
+        answer.body,
+        "This account is waiting to be deleted. Until 2027-01-07 (UTC) you can cancel it on the \
+         page where you created it."
+    );
+    // The others do not learn that it waits.
+    let answer = site.sign_in("somebody", "wrong one").await;
+    assert_eq!(answer.status, StatusCode::BAD_REQUEST);
+    assert_eq!(
+        answer.body,
+        "The username + password combination was incorrect or the user does not exist."
+    );
+
+    // The game needs both for its bans.
+    let name = site.call("/uuid_to_username", uuid.json()).await;
+    assert_eq!(name.json()["username"], "somebody");
+    let again = site.call("/username_to_uuid", name.json()).await;
+    assert_eq!(again.json(), uuid.json());
+
+    let kept = site.keep("somebody", PASSWORD, "a new password").await;
+    assert_eq!(kept.status, StatusCode::OK, "{}", kept.body);
+    assert_eq!(site.verify(&token).await.status, StatusCode::BAD_REQUEST);
+    let token = site.token("somebody", "a new password").await;
+    assert_eq!(site.verify(&token).await.status, StatusCode::OK);
+}
+
 #[tokio::test]
 async fn big_bodies_are_refused() {
     let site = Site::new();
-    for path in ["/generate_token", "/verify", "/create", "/delete"] {
+    for path in ["/generate_token", "/verify", "/create", "/delete", "/keep"] {
         let request =
             Request::post(path).header("content-type", "application/x-www-form-urlencoded");
         let answer = site.send(request, "x".repeat(8193)).await;

@@ -4,11 +4,13 @@ mod common;
 
 use axum::http::StatusCode;
 use common::{PASSWORD, Site};
+use rusqlite::Connection;
 use serde_json::json;
 use std::{
     fs,
+    io::Write,
     path::Path,
-    process::{Command, Output},
+    process::{Command, Output, Stdio},
 };
 
 fn program(folder: &Path, command: &[&str]) -> Command {
@@ -37,6 +39,27 @@ fn fail(output: &Output, message: &str) {
     assert_eq!(output.status.code(), Some(1), "{errors}");
     assert!(errors.contains(message), "{errors}");
     assert!(output.stdout.is_empty());
+}
+
+/// Runs a command with something in its standard input.
+fn run_with(site: &Site, command: &[&str], input: &str) -> Output {
+    let mut child = program(site.folder.path(), command)
+        .stdin(Stdio::piped())
+        .stdout(Stdio::piped())
+        .stderr(Stdio::piped())
+        .spawn()
+        .unwrap();
+    let mut stdin = child.stdin.take().unwrap();
+    stdin.write_all(input.as_bytes()).unwrap();
+    drop(stdin);
+    child.wait_with_output().unwrap()
+}
+
+/// Changes the accounts by hand: the commands use the clock of the machine.
+fn update(site: &Site, changes: &str) {
+    let db = Connection::open(site.folder.path().join("accounts.db")).unwrap();
+    db.execute(&format!("UPDATE users SET {changes}"), [])
+        .unwrap();
 }
 
 async fn uuid(site: &Site, name: &str) -> Option<String> {
@@ -150,6 +173,182 @@ async fn delete_again_after_a_backup() {
     assert_eq!(run(&site, &both).status.code(), Some(2));
 }
 
+#[tokio::test]
+async fn delete_due() {
+    let site = Site::new();
+    let mut uuids = Vec::new();
+    for name in ["asked", "recent", "unused", "used", "Moderator1"] {
+        site.create(name).await;
+        uuids.push(uuid(&site, name).await.unwrap());
+    }
+    succeed(&site, &["rename", "moderator1", "Moderator"]);
+    // The program sees them at another hour, so a day of difference is not exact.
+    update(&site, "last_used = unixepoch() / 86400 - 729");
+    update(
+        &site,
+        "last_used = 0 WHERE username IN ('unused', 'moderator')",
+    );
+    for (name, days) in [("asked", 15), ("recent", 13)] {
+        site.delete(name, PASSWORD).await;
+        let changes = format!("request_changed_at = unixepoch() - {days} * 86400");
+        update(&site, &format!("{changes} WHERE username = '{name}'"));
+    }
+
+    let log = |output: Output| {
+        assert!(output.status.success() && output.stdout.is_empty());
+        String::from_utf8(output.stderr).unwrap()
+    };
+    let lines = log(run(&site, &["delete-due"]));
+    let deleted = "accounts deleted: 1 that waited for it, 1 that nobody used";
+    assert!(lines.contains(deleted), "{lines}");
+    for private in ["asked", "unused", &uuids[0], &uuids[2]] {
+        let rest = lines.replace("nobody used", "");
+        assert!(!rest.contains(private), "{private}: {lines}");
+    }
+    let lines = log(run(&site, &["delete-due"]));
+    let deleted = "accounts deleted: 0 that waited for it, 0 that nobody used";
+    assert!(lines.contains(deleted), "{lines}");
+
+    let list = succeed(&site, &["deleted"]);
+    let mut listed: Vec<&str> = list.lines().collect();
+    listed.sort_unstable();
+    let mut expected = [&*uuids[0], &uuids[2]];
+    expected.sort_unstable();
+    assert_eq!(listed, expected);
+    site.assert_not_in_files(&["asked", "unused"]);
+    for (name, stays) in [("asked", false), ("recent", true), ("used", true)] {
+        assert_eq!(uuid(&site, name).await.is_some(), stays, "{name}");
+    }
+    assert_eq!(uuid(&site, "moderator").await.as_ref(), Some(&uuids[4]));
+}
+
+/// The commands of the owner do not look at the wait.
+#[tokio::test]
+async fn rename_and_delete_an_account_that_waits() {
+    let site = Site::new();
+    let code = site.create("offensive").await;
+    site.delete("offensive", PASSWORD).await;
+    succeed(&site, &["rename", "offensive", "somebody"]);
+    let answer = site.keep("somebody", &code, "a new password").await;
+    assert_eq!(answer.status, StatusCode::OK, "{}", answer.body);
+
+    site.delete("somebody", "a new password").await;
+    let before = uuid(&site, "somebody").await.unwrap();
+    succeed(&site, &["delete", "somebody"]);
+    assert_eq!(uuid(&site, "somebody").await, None);
+    assert_eq!(succeed(&site, &["deleted"]).trim(), before);
+}
+
+/// What `ferrumland restore` does to not lose what came after the backup.
+#[tokio::test]
+async fn dates_of_a_backup() {
+    let site = Site::new();
+    let mut uuids = Vec::new();
+    for name in ["one", "two", "three"] {
+        site.create(name).await;
+        uuids.push(uuid(&site, name).await.unwrap());
+    }
+    // 2026-12-24, the day of the tests.
+    let print = |site: &Site| succeed(site, &["dates"]);
+    let mut lines: Vec<String> = uuids
+        .iter()
+        .map(|uuid| format!("{uuid} 20811 0 -"))
+        .collect();
+    lines.sort();
+    let backup = print(&site);
+    assert_eq!(backup.lines().collect::<Vec<_>>(), lines);
+
+    site.wait(common::DAY);
+    site.delete("one", PASSWORD).await;
+    site.delete("two", PASSWORD).await;
+    site.wait(60);
+    site.keep("two", PASSWORD, "a new password").await;
+    let now = print(&site);
+    let (asked, cancelled) = (
+        common::START + common::DAY,
+        common::START + common::DAY + 60,
+    );
+    assert!(now.contains(&format!("{} 20811 1 {asked}\n", uuids[0])));
+    assert!(now.contains(&format!("{} 20812 0 {cancelled}\n", uuids[1])));
+
+    // The restored data are the ones of the backup, without the third account.
+    succeed(&site, &["delete", "three"]);
+    update(
+        &site,
+        "last_used = 20811, delete_requested = 0, request_changed_at = NULL",
+    );
+    let merge = ["dates", "--merge"];
+    let restored = print(&site);
+    for (bad, line) in [
+        (format!("{now}something\n"), 4),
+        (format!("{} 20811 1 -\n{now}", uuids[0]), 1),
+        (format!("\n{now}"), 1),
+    ] {
+        let message = format!("line {line} is not valid. Nothing was changed.");
+        fail(&run_with(&site, &merge, &bad), &message);
+        assert_eq!(print(&site), restored);
+    }
+
+    let mut backwards: Vec<&str> = now.lines().chain(backup.lines()).collect();
+    backwards.reverse();
+    for input in [&*now, &now, &backup, "", &backwards.join("\n")] {
+        let output = run_with(&site, &merge, input);
+        assert!(output.status.success(), "{output:?}");
+        assert!(output.stdout.is_empty());
+        let merged: Vec<&str> = now
+            .lines()
+            .filter(|line| !line.contains(&uuids[2]))
+            .collect();
+        assert_eq!(print(&site).lines().collect::<Vec<_>>(), merged);
+    }
+    let answer = site.sign_in("one", PASSWORD).await;
+    assert!(answer.body.contains("Until 2027-01-08 (UTC)"));
+    site.token("two", "a new password").await;
+}
+
+/// The one of the first version of the program, which had no dates.
+#[test]
+fn many_commands_open_an_old_database_at_once() {
+    let folder = tempfile::tempdir().unwrap();
+    let db = Connection::open(folder.path().join("accounts.db")).unwrap();
+    let uuid = "67e55044-10b1-426f-9247-bb680e5fe0c8";
+    db.execute_batch(&format!(
+        "PRAGMA journal_mode = WAL;
+        CREATE TABLE users (
+            uuid TEXT NOT NULL PRIMARY KEY,
+            username TEXT NOT NULL UNIQUE,
+            display_username TEXT NOT NULL,
+            pwhash TEXT NOT NULL,
+            recovery_hash TEXT NOT NULL,
+            created_at INTEGER NOT NULL
+        ) STRICT;
+        CREATE TABLE deleted (
+            uuid TEXT NOT NULL PRIMARY KEY,
+            deleted_at INTEGER NOT NULL
+        ) STRICT;
+        INSERT INTO users VALUES ('{uuid}', 'somebody', 'Somebody', 'x', 'x', 1);"
+    ))
+    .unwrap();
+    drop(db);
+
+    let children: Vec<_> = (0..8)
+        .map(|_| {
+            let mut command = program(folder.path(), &["dates"]);
+            command.stdout(Stdio::piped()).stderr(Stdio::piped());
+            command.spawn().unwrap()
+        })
+        .collect();
+    for child in children {
+        let output = child.wait_with_output().unwrap();
+        assert!(output.status.success(), "{output:?}");
+        let printed = String::from_utf8(output.stdout).unwrap();
+        let day = printed.strip_prefix(&format!("{uuid} ")).unwrap();
+        let day = day.strip_suffix(" 0 -\n").unwrap();
+        // The day of today, whichever it is.
+        assert!(day.parse::<u32>().unwrap() > 20_800, "{printed}");
+    }
+}
+
 /// Nobody can prove whose an account is, so the owner cannot give one away.
 #[tokio::test]
 async fn there_is_no_command_to_recover_an_account() {
@@ -164,7 +363,12 @@ async fn there_is_no_command_to_recover_an_account() {
 #[test]
 fn a_wrong_folder_is_not_an_empty_database() {
     let folder = tempfile::tempdir().unwrap();
-    for command in [&["deleted"][..], &["delete", "somebody"]] {
+    for command in [
+        &["deleted"][..],
+        &["delete", "somebody"],
+        &["delete-due"],
+        &["dates"],
+    ] {
         let output = program(folder.path(), command).output().unwrap();
         fail(&output, "cannot open the data");
     }
@@ -264,7 +468,11 @@ fn serves_until_it_is_told_to_stop() {
         assert!(service.wait().unwrap().success(), "{signal}");
 
         log.read_to_string(&mut lines).unwrap();
-        for event in ["account created", "wrong name or password", "closed"] {
+        for event in [
+            "account created",
+            "wrong name, password or recovery code",
+            "closed",
+        ] {
             assert!(lines.contains(event), "{event}: {lines}");
         }
         for private in ["somebody", PASSWORD, "wrong one", code, "203.0.113.99"] {

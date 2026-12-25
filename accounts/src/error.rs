@@ -1,5 +1,6 @@
 //! Everything that can go wrong with a request.
 
+use crate::dates::Day;
 use axum::http::StatusCode;
 use std::fmt;
 
@@ -16,10 +17,18 @@ pub enum Error {
     PasswordRepeats,
     PasswordCommon,
     PasswordsDiffer,
+    /// The new password is the current one.
+    PasswordSame,
     /// The box of the form is not checked.
     NotConfirmed,
     WrongPassword,
     WrongCode,
+    /// It is neither the password nor the recovery code.
+    WrongSecret,
+    /// The account waits to be deleted, and this is the last day to cancel it.
+    /// Only for who proved to know the password or the code.
+    Waits(Day),
+    NothingToCancel,
     UnknownUser,
     InvalidToken,
     TooManyCalls,
@@ -46,6 +55,13 @@ impl Error {
 impl fmt::Display for Error {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         f.write_str(match self {
+            Self::Waits(last_day) => {
+                return write!(
+                    f,
+                    "This account is waiting to be deleted. Until {last_day} (UTC) you can cancel \
+                     it on the page where you created it."
+                );
+            },
             Self::NameLength => {
                 "The request was invalid in some form. Reason: Username must be between 3 and 32 \
                  characters inclusive."
@@ -60,11 +76,14 @@ impl fmt::Display for Error {
             Self::PasswordRepeats => "The password is only one character, repeated.",
             Self::PasswordCommon => "The password is one of the most common ones.",
             Self::PasswordsDiffer => "The passwords are not the same.",
+            Self::PasswordSame => "The new password is the same as the current one.",
             Self::NotConfirmed => "The box is not checked.",
             Self::WrongPassword => {
                 "The username + password combination was incorrect or the user does not exist."
             },
             Self::WrongCode => "The username or the recovery code is wrong.",
+            Self::WrongSecret => "The username, the password or the recovery code is wrong.",
+            Self::NothingToCancel => "The account is not waiting to be deleted.",
             Self::UnknownUser => "That user does not exist.",
             Self::InvalidToken => "The given token is invalid.",
             Self::TooManyCalls | Self::TooManyAccounts => {

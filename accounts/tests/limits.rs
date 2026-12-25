@@ -3,12 +3,11 @@
 mod common;
 
 use axum::http::{Request, StatusCode};
-use common::{PASSWORD, Site, new_account};
+use common::{DAY, PASSWORD, Site, new_account};
 use ferrumland_accounts::limits::Limits;
 use serde_json::json;
 
 const MINUTE: u64 = 60;
-const DAY: u64 = 24 * 60 * MINUTE;
 
 fn site() -> Site { Site::with(Limits::default(), &[]) }
 
@@ -27,16 +26,16 @@ async fn calls_that_check_a_secret() {
     ];
 
     // 15 together, not 15 of each.
-    for _ in 0..12 {
+    for _ in 0..11 {
         let answer = site.call("/generate_token", game.clone()).await;
         assert_eq!(answer.status, StatusCode::BAD_REQUEST);
     }
-    for path in ["/password", "/recover", "/delete"] {
+    for path in ["/password", "/recover", "/delete", "/keep"] {
         let answer = site.form(path, &form).await;
         assert_eq!(answer.status, StatusCode::BAD_REQUEST, "{path}");
     }
 
-    for path in ["/password", "/recover", "/delete"] {
+    for path in ["/password", "/recover", "/delete", "/keep"] {
         let answer = site.form(path, &form).await;
         assert_eq!(answer.status, StatusCode::TOO_MANY_REQUESTS, "{path}");
         assert!(answer.body.contains("Too many attempts."), "{path}");

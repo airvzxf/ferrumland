@@ -1,6 +1,6 @@
 //! All that the page says, in each language.
 
-use crate::error::Error;
+use crate::{dates::Day, error::Error};
 use axum::{
     extract::FromRequestParts,
     http::{header, request::Parts},
@@ -89,21 +89,27 @@ pub struct Section {
     pub done: &'static str,
 }
 
-/// They are HTML. `{rules}` and `{privacy}` are the addresses of those pages.
+/// They are HTML. `{rules}`, `{privacy}` and `{keep}` are the addresses of
+/// those pages, and `{date}` is the last day to cancel a deletion.
 pub struct Texts {
     /// The name of the language.
     pub language: &'static str,
+    /// How a date is written, with `{day}`, `{month}` and `{year}`.
+    pub date: &'static str,
+    pub months: [&'static str; 12],
 
     pub create: Section,
     pub password: Section,
     pub recover: Section,
     pub delete: Section,
+    pub keep: Section,
     pub more: &'static str,
     pub back: &'static str,
 
     pub name: &'static str,
     pub name_hint: &'static str,
     pub current_password: &'static str,
+    pub password_or_code: &'static str,
     pub first_password: &'static str,
     pub new_password: &'static str,
     pub password_hint: &'static str,
@@ -136,9 +142,13 @@ pub struct Texts {
     pub password_repeats: &'static str,
     pub password_common: &'static str,
     pub passwords_differ: &'static str,
+    pub password_same: &'static str,
     pub not_confirmed: &'static str,
     pub wrong_password: &'static str,
     pub wrong_code: &'static str,
+    pub wrong_secret: &'static str,
+    pub waits: &'static str,
+    pub nothing_to_cancel: &'static str,
     pub too_many_calls: &'static str,
     pub too_many_accounts: &'static str,
     pub busy: &'static str,
@@ -146,6 +156,15 @@ pub struct Texts {
 }
 
 impl Texts {
+    /// As people write it: "January 7, 2027".
+    pub fn date(&self, day: Day) -> String {
+        let (year, month, day) = day.date();
+        self.date
+            .replace("{day}", &day.to_string())
+            .replace("{month}", self.months[month - 1])
+            .replace("{year}", &year.to_string())
+    }
+
     pub fn error(&self, error: Error) -> &'static str {
         match error {
             Error::NameLength => self.name_length,
@@ -157,9 +176,13 @@ impl Texts {
             Error::PasswordRepeats => self.password_repeats,
             Error::PasswordCommon => self.password_common,
             Error::PasswordsDiffer => self.passwords_differ,
+            Error::PasswordSame => self.password_same,
             Error::NotConfirmed => self.not_confirmed,
             Error::WrongPassword => self.wrong_password,
             Error::WrongCode => self.wrong_code,
+            Error::WrongSecret => self.wrong_secret,
+            Error::Waits(_) => self.waits,
+            Error::NothingToCancel => self.nothing_to_cancel,
             Error::TooManyCalls => self.too_many_calls,
             Error::TooManyAccounts => self.too_many_accounts,
             Error::Busy => self.busy,
@@ -171,6 +194,21 @@ impl Texts {
 
 static EN: Texts = Texts {
     language: "English",
+    date: "{month} {day}, {year}",
+    months: [
+        "January",
+        "February",
+        "March",
+        "April",
+        "May",
+        "June",
+        "July",
+        "August",
+        "September",
+        "October",
+        "November",
+        "December",
+    ],
 
     create: Section {
         title: "Create your Ferrumland account",
@@ -200,12 +238,27 @@ static EN: Texts = Texts {
     },
     delete: Section {
         title: "Delete your account",
-        about: "The account goes away at once, and its characters within 30 days. This cannot be \
-                undone.",
+        about: "You need your password or your recovery code. The account closes at once, and \
+                after 14 days it is deleted for ever, with its characters. Until then you can \
+                change your mind.",
         button: "Delete the account",
-        done_title: "Your account is deleted",
-        done: "Its characters will be deleted within 30 days. If the game is open with this \
-               account, it stays connected until you leave.",
+        done_title: "Your account will be deleted",
+        done: "Until {date} (UTC) you can <a href=\"{keep}\">cancel it here</a> with your \
+               password or your recovery code. After that day, the account and its characters are \
+               deleted for ever. Meanwhile nobody can enter the game with it. If the game is open \
+               with this account, it stays connected until you leave or the server restarts.",
+    },
+    keep: Section {
+        title: "Cancel the deletion of your account",
+        about: "If your account is waiting to be deleted, you can keep it. You need your password \
+                or your recovery code, and you have to choose a new password, in case somebody \
+                else knew the old one. If you have your recovery code, use it: you will get a new \
+                one, and the old one will stop working, in case somebody else knew it too.",
+        button: "Keep the account",
+        done_title: "You keep your account",
+        done: "It will not be deleted. Use the new password to enter the game. If it was not you \
+               who asked to delete it, somebody knew your password or your recovery code: change \
+               the password wherever you use the same one.",
     },
     more: "If you already have an account",
     back: "Go to the first page",
@@ -214,6 +267,7 @@ static EN: Texts = Texts {
     name_hint: "From 3 to 32 characters: letters without accents, digits, - and _. Other players \
                 see it.",
     current_password: "Current password",
+    password_or_code: "Password or recovery code",
     first_password: "Password",
     new_password: "New password",
     password_hint: "From 8 to 128 characters. It cannot contain your user name, nor be a very \
@@ -253,9 +307,14 @@ static EN: Texts = Texts {
     password_common: "That password is one of the most common ones, the first that others try. \
                       Choose another one.",
     passwords_differ: "The two passwords are not the same. Write them again.",
+    password_same: "The new password has to be different from the one of now.",
     not_confirmed: "You have to check the box to go on.",
     wrong_password: "The name or the password is wrong.",
     wrong_code: "The name or the recovery code is wrong.",
+    wrong_secret: "The name, the password or the recovery code is wrong.",
+    waits: "This account is waiting to be deleted. Until {date} (UTC) you can <a \
+            href=\"{keep}\">cancel it here</a>.",
+    nothing_to_cancel: "This account is not waiting to be deleted: there is nothing to cancel.",
     too_many_calls: "Too many attempts. Wait 15 minutes and try again.",
     too_many_accounts: "Too many new accounts today. Try again tomorrow.",
     busy: "The service is busy. Try again in a moment.",
@@ -264,6 +323,21 @@ static EN: Texts = Texts {
 
 static ES: Texts = Texts {
     language: "Español",
+    date: "{day} de {month} de {year}",
+    months: [
+        "enero",
+        "febrero",
+        "marzo",
+        "abril",
+        "mayo",
+        "junio",
+        "julio",
+        "agosto",
+        "septiembre",
+        "octubre",
+        "noviembre",
+        "diciembre",
+    ],
 
     create: Section {
         title: "Crea tu cuenta de Ferrumland",
@@ -294,12 +368,29 @@ static ES: Texts = Texts {
     },
     delete: Section {
         title: "Borra tu cuenta",
-        about: "La cuenta desaparece al momento, y sus personajes antes de 30 días. No se puede \
-                deshacer.",
+        about: "Necesitas tu contraseña o tu código de recuperación. La cuenta se cierra al \
+                momento y, después de 14 días, se borra para siempre con sus personajes. Hasta \
+                entonces puedes arrepentirte.",
         button: "Borrar la cuenta",
-        done_title: "Tu cuenta está borrada",
-        done: "Sus personajes se borrarán antes de 30 días. Si el juego está abierto con esta \
-               cuenta, sigue conectado hasta que salgas.",
+        done_title: "Tu cuenta se va a borrar",
+        done: "Hasta el {date} (hora UTC) puedes <a href=\"{keep}\">cancelarlo aquí</a> con tu \
+               contraseña o tu código de recuperación. Después de ese día, la cuenta y sus \
+               personajes se borran para siempre. Mientras tanto, nadie puede entrar en el juego \
+               con ella. Si el juego está abierto con esta cuenta, sigue conectado hasta que \
+               salgas o se reinicie el servidor.",
+    },
+    keep: Section {
+        title: "Cancela el borrado de tu cuenta",
+        about: "Si tu cuenta está esperando a que la borremos, puedes conservarla. Necesitas tu \
+                contraseña o tu código de recuperación, y tienes que elegir una contraseña nueva, \
+                por si otra persona sabía la anterior. Si tienes tu código de recuperación, \
+                úsalo: recibirás uno nuevo y el anterior dejará de servir, por si otra persona \
+                también lo sabía.",
+        button: "Conservar la cuenta",
+        done_title: "Conservas tu cuenta",
+        done: "No se va a borrar. Usa la contraseña nueva para entrar en el juego. Si no fuiste \
+               tú quien pidió borrarla, alguien sabía tu contraseña o tu código de recuperación: \
+               cambia la contraseña en todos los sitios donde uses la misma.",
     },
     more: "Si ya tienes una cuenta",
     back: "Ir a la primera página",
@@ -308,6 +399,7 @@ static ES: Texts = Texts {
     name_hint: "De 3 a 32 caracteres: letras sin acentos ni eñes, números, - y _. Los demás \
                 jugadores lo ven.",
     current_password: "Contraseña actual",
+    password_or_code: "Contraseña o código de recuperación",
     first_password: "Contraseña",
     new_password: "Contraseña nueva",
     password_hint: "De 8 a 128 caracteres. No puede contener tu nombre de usuario ni ser una de \
@@ -347,9 +439,14 @@ static ES: Texts = Texts {
     password_common: "Esa contraseña es una de las más comunes, las primeras que otros prueban. \
                       Elige otra.",
     passwords_differ: "Las dos contraseñas no son iguales. Escríbelas otra vez.",
+    password_same: "La contraseña nueva tiene que ser distinta de la actual.",
     not_confirmed: "Tienes que marcar la casilla para seguir.",
     wrong_password: "El nombre o la contraseña no son correctos.",
     wrong_code: "El nombre o el código de recuperación no son correctos.",
+    wrong_secret: "El nombre, la contraseña o el código de recuperación no son correctos.",
+    waits: "Esta cuenta está esperando a que la borremos. Hasta el {date} (hora UTC) puedes <a \
+            href=\"{keep}\">cancelarlo aquí</a>.",
+    nothing_to_cancel: "Esta cuenta no está esperando a que la borremos: no hay nada que cancelar.",
     too_many_calls: "Demasiados intentos. Espera 15 minutos y prueba otra vez.",
     too_many_accounts: "Demasiadas cuentas nuevas hoy. Prueba otra vez mañana.",
     busy: "El servicio está ocupado. Prueba otra vez en un momento.",
@@ -359,6 +456,18 @@ static ES: Texts = Texts {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn dates() {
+        for (day, english, spanish) in [
+            (20_818, "December 31, 2026", "31 de diciembre de 2026"),
+            (20_819, "January 1, 2027", "1 de enero de 2027"),
+            (20_825, "January 7, 2027", "7 de enero de 2027"),
+        ] {
+            assert_eq!(EN.date(Day(day)), english);
+            assert_eq!(ES.date(Day(day)), spanish);
+        }
+    }
 
     #[test]
     fn accept_language() {
