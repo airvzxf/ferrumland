@@ -110,7 +110,7 @@ Particles run at 10 fps while game runs 100.
 
 Value: low · Effort: M · Status in the fork: unknown · Distinct players: 1
 
-### Rain sound freezes for a fraction of a second
+### The sound of the rain stops for an instant
 
 A player notices the rain soundscape stutters every now and then.
 
