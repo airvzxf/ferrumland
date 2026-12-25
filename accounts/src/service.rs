@@ -444,13 +444,13 @@ impl Service {
     /// [`Repeats`]. The password is already the new one, and does not change.
     fn keep_again(&self, user: &User, secret: &str, new: &str) -> Result<Option<String>, Error> {
         let used = lock(&self.repeats).kept.get(&user.uuid).cloned();
-        let proof = used.and_then(|(when, hash)| {
-            let same = is_recent(when, (self.clock)())
-                && user.waits_until.is_none()
-                && secret::matches(&user.pwhash, &secret::net_prehash(new));
+        let proof = used
+            .filter(|(when, _)| is_recent(*when, (self.clock)()) && user.waits_until.is_none())
             // It is the hash of only one of the two, so it says which one it was.
-            same.then(|| find_proof(&hash, &hash, secret)).flatten()
-        });
+            .and_then(|(_, hash)| find_proof(&hash, &hash, secret))
+            // At the end: if not, who does not know the old secret would wait longer for the
+            // answer when the new password is the current one.
+            .filter(|_| secret::matches(&user.pwhash, &secret::net_prehash(new)));
         match proof {
             Some(Proof::Password) => Ok(None),
             Some(Proof::Code) => {
@@ -762,6 +762,26 @@ mod tests {
             assert_eq!(kept, Err(Error::WrongSecret));
         }
         assert!(waits(&service));
+    }
+
+    /// If the answer took longer, it would say to somebody without the old
+    /// secret that they guessed the current password.
+    #[test]
+    fn a_cancellation_again_looks_at_the_old_secret_first() {
+        let (service, _, _folder) = service_with_account();
+        service.delete("somebody", "password").unwrap();
+        service.keep("somebody", "password", "another one").unwrap();
+        for secret in ["wrong one", "0123456789ABCDEFGHJK"] {
+            let checks = ["another one", "not this one"].map(|new| {
+                let before = secret::CHECKS.get();
+                let answer = service.keep("somebody", secret, new);
+                assert_eq!(answer, Err(Error::WrongSecret));
+                secret::CHECKS.get() - before
+            });
+            assert_eq!(checks[0], checks[1], "{secret}");
+        }
+        let again = service.keep("somebody", "password", "another one");
+        assert_eq!(again, Ok(None));
     }
 
     #[test]
