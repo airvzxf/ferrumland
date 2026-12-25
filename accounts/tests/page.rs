@@ -506,7 +506,7 @@ async fn deletion() {
     for text in [
         "<h1>Your account will be deleted</h1>",
         "Until January 7, 2027 (UTC) you can <a href=\"/keep?lang=en\">cancel it here</a> with",
-        STAYS_CONNECTED,
+        "it stays connected until you leave or the server restarts.",
     ] {
         assert!(answer.body.contains(text), "{text}: {}", answer.body);
     }
@@ -612,6 +612,9 @@ async fn cancellation_with_the_password() {
     let answer = site.keep("SomeBody", PASSWORD, NEW).await;
     assert_eq!(answer.status, StatusCode::OK, "{}", answer.body);
     assert!(answer.body.contains("<h1>You keep your account</h1>"));
+    let warning = "somebody knew your password or your recovery code: change the password \
+                   wherever you use the same one.";
+    assert!(answer.body.contains(warning), "{}", answer.body);
     // Who only has the password does not get what opens the account for ever.
     for text in ["<code>", "Your recovery code"] {
         assert!(!answer.body.contains(text), "{}", answer.body);
@@ -805,6 +808,8 @@ async fn the_wait_in_spanish() {
     let until = "Hasta el 7 de enero de 2027 (hora UTC) puedes <a \
                  href=\"/keep?lang=es\">cancelarlo aquí</a> con";
     assert!(answer.body.contains(until), "{}", answer.body);
+    let connected = "sigue conectado hasta que salgas o se reinicie el servidor.";
+    assert!(answer.body.contains(connected), "{}", answer.body);
     for path in ["/password?lang=es", "/recover?lang=es"] {
         assert_error(
             &site.form(path, &fields).await,
@@ -824,6 +829,9 @@ async fn the_wait_in_spanish() {
     assert_error(&answer, error);
     let answer = site.form("/keep?lang=es", &fields).await;
     assert_eq!(title(&answer), "Conservas tu cuenta");
+    let warning = "alguien sabía tu contraseña o tu código de recuperación: cambia la contraseña \
+                   en todos los sitios donde uses la misma.";
+    assert!(answer.body.contains(warning), "{}", answer.body);
 }
 
 #[tokio::test]

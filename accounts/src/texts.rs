@@ -246,7 +246,7 @@ static EN: Texts = Texts {
         done: "Until {date} (UTC) you can <a href=\"{keep}\">cancel it here</a> with your \
                password or your recovery code. After that day, the account and its characters are \
                deleted for ever. Meanwhile nobody can enter the game with it. If the game is open \
-               with this account, it stays connected until you leave.",
+               with this account, it stays connected until you leave or the server restarts.",
     },
     keep: Section {
         title: "Cancel the deletion of your account",
@@ -256,8 +256,8 @@ static EN: Texts = Texts {
         button: "Keep the account",
         done_title: "You keep your account",
         done: "It will not be deleted. Use the new password to enter the game. If it was not you \
-               who asked to delete it, somebody knew your password: change it wherever you use \
-               the same one.",
+               who asked to delete it, somebody knew your password or your recovery code: change \
+               the password wherever you use the same one.",
     },
     more: "If you already have an account",
     back: "Go to the first page",
@@ -376,7 +376,7 @@ static ES: Texts = Texts {
                contraseña o tu código de recuperación. Después de ese día, la cuenta y sus \
                personajes se borran para siempre. Mientras tanto, nadie puede entrar en el juego \
                con ella. Si el juego está abierto con esta cuenta, sigue conectado hasta que \
-               salgas.",
+               salgas o se reinicie el servidor.",
     },
     keep: Section {
         title: "Cancela el borrado de tu cuenta",
@@ -386,8 +386,8 @@ static ES: Texts = Texts {
         button: "Conservar la cuenta",
         done_title: "Conservas tu cuenta",
         done: "No se va a borrar. Usa la contraseña nueva para entrar en el juego. Si no fuiste \
-               tú quien pidió borrarla, alguien sabía tu contraseña: cámbiala en todos los sitios \
-               donde uses la misma.",
+               tú quien pidió borrarla, alguien sabía tu contraseña o tu código de recuperación: \
+               cambia la contraseña en todos los sitios donde uses la misma.",
     },
     more: "Si ya tienes una cuenta",
     back: "Ir a la primera página",
