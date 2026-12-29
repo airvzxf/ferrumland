@@ -1,0 +1,8 @@
+blank_issues_enabled: true
+contact_links:
+  - name: A security problem
+    url: https://github.com/airvzxf/ferrumland/security/advisories/new
+    about: Report it in private, not in an issue, which everybody can read.
+  - name: A player or a ban
+    url: https://auth.ferrumland.org/rules
+    about: The rules of our server, and how to report a player or ask about a ban.

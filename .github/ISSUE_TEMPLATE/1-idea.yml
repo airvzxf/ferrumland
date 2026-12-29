@@ -1,0 +1,25 @@
+name: An idea
+description: Something that you would like in the game
+labels: [enhancement]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Write in English or in Spanish, as you prefer. / Escribe en inglés o en español, como prefieras.
+
+        Everybody can read this: do not put private data in it.
+  - type: textarea
+    id: problem
+    attributes:
+      label: What happens today
+      description: What bothers you, or what you miss, when you play.
+      placeholder: When my bag is full, I do not know what to throw away...
+    validations:
+      required: true
+  - type: textarea
+    id: idea
+    attributes:
+      label: Your idea
+      description: How it would be better. If another game does it well, say which one.
+    validations:
+      required: true

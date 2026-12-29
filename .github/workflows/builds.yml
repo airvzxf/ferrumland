@@ -67,11 +67,13 @@ jobs:
           - name: macos-aarch64
             runner: macos-26
             target: aarch64-apple-darwin
+            licenses: aarch64-apple-darwin,x86_64-apple-darwin
           # GitHub has Intel machines only until the autumn of 2027, but the
           # others can compile for Intel.
           - name: macos-x86_64
             runner: macos-26
             target: x86_64-apple-darwin
+            licenses: aarch64-apple-darwin,x86_64-apple-darwin
     env:
       FEATURES: default-publish,shaderc-from-source
       # Saves go to the data folder of the user, not next to the program.
@@ -130,7 +132,8 @@ jobs:
               objcopy --compress-debug-sections=zlib programs/veloren-server-cli
           fi
           python="$(command -v python3 || command -v python)"
-          "$python" .github/builds/third-party-licenses.py "${{ matrix.target }}" "$FEATURES" programs/THIRD-PARTY-LICENSES.txt
+          "$python" .github/builds/third-party-licenses.py "${{ matrix.licenses || matrix.target }}" "$FEATURES" \
+              programs/THIRD-PARTY-LICENSES.txt
           ls -l programs
       - uses: actions/upload-artifact@v7
         with:
@@ -237,5 +240,9 @@ jobs:
           # A run by hand has no tag: GitHub makes one only if it is published.
           tag="build-$VERSION"
           if [ "$GITHUB_REF_TYPE" = tag ]; then tag="$GITHUB_REF_NAME"; fi
+          # A second run of the same commit replaces its draft, never a release.
+          if [ "$(gh release view "$tag" --json isDraft --jq .isDraft 2>/dev/null)" = true ]; then
+              gh release delete "$tag" --yes
+          fi
           gh release create "$tag" packages/* --draft --target "$GITHUB_SHA" \
               --title "Ferrumland $VERSION" --notes-file notes.md

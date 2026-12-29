@@ -33,11 +33,20 @@ assets() {
 
 # The texts that go with the programs.
 texts() {
-    local start="$1" saves="$2" text
+    local start="$1" saves="$2" needs="$3" text
+    local server="" credits='the file "credits.ron" of the folder "assets"'
+    if [ "$system" = macos ]; then
+        server=":
+/Applications/Ferrumland.app/Contents/MacOS/ferrumland-server"
+        credits='the game itself, in Credits'
+    fi
     text="$(cat "$here/README.txt")"
     text="${text//@VERSION@/$version}"
     text="${text//@COMMIT@/$(git rev-parse HEAD)}"
     text="${text//@START@/$start}"
+    text="${text//@NEEDS@/$needs}"
+    text="${text//@SERVER@/$server}"
+    text="${text//@CREDITS@/$credits}"
     printf '%s\n' "${text//@SAVES@/$saves}" >"$folder/README.txt"
     cp LICENSE "$folder/LICENSE.txt"
 }
@@ -45,7 +54,10 @@ texts() {
 case "$system" in
 linux-*)
     texts 'Open the program "ferrumland". From a terminal: ./ferrumland' \
-        '    ~/.local/share/ferrumland/userdata'
+        '    ~/.local/share/ferrumland/userdata' \
+        ' Keep the folder "assets" next to the
+programs. They also need these libraries, which most desktops already have:
+ALSA, fontconfig, libudev, libxkbcommon and libxcb.'
     cp "$programs/THIRD-PARTY-LICENSES.txt" "$folder/"
     install -m 755 "$programs/veloren-voxygen" "$folder/ferrumland"
     install -m 755 "$programs/veloren-server-cli" "$folder/ferrumland-server"
@@ -58,7 +70,9 @@ windows-*)
 
 The first time, Windows may say that it protected your PC, because the program
 is not signed: choose "More info" and "Run anyway".' \
-        '    %APPDATA%\ferrumland\ferrumland\data\userdata'
+        '    %APPDATA%\ferrumland\ferrumland\data\userdata' \
+        ' Keep the folder "assets" next to the
+programs.'
     cp "$programs/THIRD-PARTY-LICENSES.txt" "$folder/"
     cp "$programs/veloren-voxygen.exe" "$folder/ferrumland.exe"
     cp "$programs/veloren-server-cli.exe" "$folder/ferrumland-server.exe"
@@ -74,10 +88,7 @@ macos)
 The first time, macOS says that it could not verify it, because the application
 is not signed by a developer registered with Apple. Close that window, go to
 System Settings, Privacy & Security, and choose "Open Anyway" at the end.' \
-        '    ~/Library/Application Support/org.ferrumland.ferrumland/userdata'
-    sed -i '' -e 's/Keep the folder "assets" next to the programs\.//' \
-        -e 's|^The program ferrumland-server starts|The program Ferrumland.app/Contents/MacOS/ferrumland-server starts|' \
-        "$folder/README.txt"
+        '    ~/Library/Application Support/org.ferrumland.ferrumland/userdata' ''
     contents="$folder/Ferrumland.app/Contents"
     mkdir -p "$contents/MacOS" "$contents/Resources"
     # One application for the two processors.
@@ -86,7 +97,7 @@ System Settings, Privacy & Security, and choose "Open Anyway" at the end.' \
     chmod 755 "$contents"/MacOS/*
     lipo -archs "$contents/MacOS/ferrumland" >&2
     # The oldest macOS where both programs open, from the programs themselves.
-    oldest="$(otool -l "$contents/MacOS/ferrumland" | awk '$1 == "minos" { print $2 }' | sort -V | tail -1)"
+    oldest="$(otool -arch all -l "$contents"/MacOS/* | awk '$1 == "minos" { print $2 }' | sort -V | tail -1)"
     # macOS wants numbers here. A build without a tag has none.
     number="$version"
     [[ "$number" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]] || number=0.0.0
@@ -94,8 +105,8 @@ System Settings, Privacy & Security, and choose "Open Anyway" at the end.' \
         "$here/Info.plist" >"$contents/Info.plist"
     plutil -lint "$contents/Info.plist" >&2
     cp docs/logo/island.icns "$contents/Resources/ferrumland.icns"
-    # The two builds use almost the same libraries: one list has them all.
-    cat "$programs"/*/THIRD-PARTY-LICENSES.txt >"$folder/THIRD-PARTY-LICENSES.txt"
+    # Each build writes the list of the two processors.
+    cp "$programs/programs-macos-aarch64/THIRD-PARTY-LICENSES.txt" "$folder/"
     cp "$folder/LICENSE.txt" "$folder/THIRD-PARTY-LICENSES.txt" "$contents/Resources/"
     assets "$contents/Resources"
     # Signed with no identity. Without this macOS says that the application is

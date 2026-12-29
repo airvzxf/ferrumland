@@ -33,6 +33,7 @@ case "$package" in
     saves="$(cygpath "$APPDATA")/ferrumland/ferrumland/data/userdata"
     ;;
 *.dmg)
+    mkdir "$place/disk"
     hdiutil attach -readonly -nobrowse -mountpoint "$place/disk" "$package"
     cp -R "$place/disk/Ferrumland.app" "$place/"
     hdiutil detach "$place/disk" || true
@@ -74,8 +75,19 @@ wait_for() {
 failed=0
 
 echo "== The game"
-RUST_LOG=veloren_voxygen::run=debug NO_COLOR=1 "$programs/ferrumland" >"$out/game.log" 2>&1 &
-game=$!
+export RUST_LOG=veloren_voxygen::run=debug NO_COLOR=1
+if [ "$(uname -s)" = Darwin ]; then
+    # Like the Finder does, which also reads the description of the application.
+    touch "$out/game.log"
+    open -n --env RUST_LOG="$RUST_LOG" --env NO_COLOR=1 \
+        --stdout "$out/game.log" --stderr "$out/game.log" "$place/Ferrumland.app"
+    sleep 5
+    game="$(pgrep -x ferrumland || true)"
+    game="${game:-0}"
+else
+    "$programs/ferrumland" >"$out/game.log" 2>&1 &
+    game=$!
+fi
 if wait_for 'Started game with state' "$out/game.log" "$game" 180; then
     # It keeps preparing things after it shows the menu.
     sleep 45
@@ -90,7 +102,7 @@ else
     failed=1
 fi
 picture "$out/screen.png" || echo "No picture of the screen."
-kill "$game" 2>/dev/null || true
+if [ "$game" != 0 ]; then kill "$game" 2>/dev/null || true; fi
 wait "$game" 2>/dev/null || true
 grep -m 1 'selected graphics device' "$out/game.log" | cut -c 1-200 || true
 if [ ! -d "$saves/voxygen" ]; then
@@ -99,10 +111,16 @@ if [ ! -d "$saves/voxygen" ]; then
 fi
 
 echo "== The server"
-NO_COLOR=1 "$programs/ferrumland-server" --non-interactive --no-auth >"$out/server.log" 2>&1 &
+unset RUST_LOG
+"$programs/ferrumland-server" --non-interactive --no-auth >"$out/server.log" 2>&1 &
 server=$!
 if wait_for 'Server is ready to accept connections' "$out/server.log" "$server" 600; then
-    echo "The server is ready."
+    if (exec 3<>/dev/tcp/127.0.0.1/14004) 2>/dev/null; then
+        echo "The server is ready, and its port is open."
+    else
+        echo "The server is ready, but nobody listens on its port."
+        failed=1
+    fi
 else
     failed=1
 fi
