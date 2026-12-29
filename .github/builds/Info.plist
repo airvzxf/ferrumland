@@ -1,0 +1,34 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+  <key>CFBundleDevelopmentRegion</key>
+  <string>en</string>
+  <key>CFBundleDisplayName</key>
+  <string>Ferrumland</string>
+  <key>CFBundleExecutable</key>
+  <string>ferrumland</string>
+  <key>CFBundleIconFile</key>
+  <string>ferrumland</string>
+  <key>CFBundleIdentifier</key>
+  <string>org.ferrumland.ferrumland</string>
+  <key>CFBundleInfoDictionaryVersion</key>
+  <string>6.0</string>
+  <key>CFBundleName</key>
+  <string>Ferrumland</string>
+  <key>CFBundlePackageType</key>
+  <string>APPL</string>
+  <key>CFBundleShortVersionString</key>
+  <string>@NUMBER@</string>
+  <key>CFBundleVersion</key>
+  <string>@NUMBER@</string>
+  <key>LSApplicationCategoryType</key>
+  <string>public.app-category.role-playing-games</string>
+  <key>LSMinimumSystemVersion</key>
+  <string>@MACOS@</string>
+  <key>NSHighResolutionCapable</key>
+  <true/>
+  <key>NSHumanReadableCopyright</key>
+  <string>© The contributors to Veloren and to Ferrumland. GNU GPL 3 or later.</string>
+</dict>
+</plist>

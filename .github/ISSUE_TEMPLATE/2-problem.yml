@@ -1,0 +1,53 @@
+name: A problem
+description: Something does not work, or the game closes by itself
+labels: [bug]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Write in English or in Spanish, as you prefer. / Escribe en inglés o en español, como prefieras.
+
+        Everybody can read this: do not put private data in it.
+  - type: textarea
+    id: what
+    attributes:
+      label: What happened
+      description: What you did, what happened, and what you expected. A picture helps.
+    validations:
+      required: true
+  - type: input
+    id: version
+    attributes:
+      label: Version
+      description: It is at the top of the main menu, after "Ferrumland".
+    validations:
+      required: true
+  - type: dropdown
+    id: system
+    attributes:
+      label: System
+      options:
+        - Windows
+        - macOS, Apple silicon
+        - macOS, Intel
+        - Linux
+    validations:
+      required: true
+  - type: dropdown
+    id: where
+    attributes:
+      label: Where
+      options:
+        - Playing alone
+        - On play.ferrumland.org
+        - On another server
+        - Before playing (the menu, the download, my account)
+  - type: textarea
+    id: log
+    attributes:
+      label: The log
+      description: |
+        If the game closed by itself or does not open, attach the newest file of the folder "logs". It can have the name of your user of the computer: take it out if you prefer.
+        - Windows: `%APPDATA%\ferrumland\ferrumland\data\userdata\voxygen\logs`
+        - macOS: `~/Library/Application Support/org.ferrumland.ferrumland/userdata/voxygen/logs`
+        - Linux: `~/.local/share/ferrumland/userdata/voxygen/logs`

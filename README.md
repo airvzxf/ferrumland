@@ -5,7 +5,8 @@
 # Ferrumland
 
 Ferrumland is a multiplayer voxel RPG set in a vast fantasy world, written in
-Rust.
+Rust. Its site is [ferrumland.org](https://ferrumland.org), and its players talk on
+[Discord](https://ferrumland.org/discord).
 
 ## Based on Veloren
 
@@ -21,9 +22,24 @@ Ferrumland is a separate project: the Veloren team does not make it or answer
 for it. Please report problems with this game
 [here](https://github.com/airvzxf/ferrumland/issues), not to them.
 
+## Download
+
+The builds for Windows, macOS and Linux are in
+[Releases](https://github.com/airvzxf/ferrumland/releases), with how to open them
+the first time. If there is none yet, the first one is on its way: until then,
+compile the game.
+
+They keep your settings and saves in your own data folder:
+
+| System | Folder |
+|--------|--------|
+| Windows | `%APPDATA%\ferrumland\ferrumland\data\userdata` |
+| macOS | `~/Library/Application Support/org.ferrumland.ferrumland/userdata` |
+| Linux | `~/.local/share/ferrumland/userdata` |
+
 ## Build and play
 
-There are no builds to download yet. To compile the game you need
+To compile the game you need
 [Git LFS](https://git-lfs.com), [rustup](https://rustup.rs) and the
 [system libraries that Veloren lists](https://book.veloren.net/contributors/development-tools.html).
 The right version of Rust installs itself from the `rust-toolchain` file.
@@ -61,8 +77,8 @@ of [Veloren's book](https://book.veloren.net) also applies here.
 
 Run like this, the game keeps your settings and saves in the folder `userdata`,
 in the root of the repository. A program that you move out of the repository
-keeps them next to itself. A build made with `VELOREN_USERDATA_STRATEGY=system`
-uses your own data folder: on Linux, `~/.local/share/ferrumland/userdata`.
+keeps them next to itself. A build made with `VELOREN_USERDATA_STRATEGY=system`,
+like the ones to download, uses your own data folder.
 
 To use another folder, set the variable `VELOREN_USERDATA` when you start the
 game. Veloren reads the same variable, so do not set it for your whole session.
