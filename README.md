@@ -5,7 +5,8 @@
 # Ferrumland
 
 Ferrumland is a multiplayer voxel RPG set in a vast fantasy world, written in
-Rust. Its site is [ferrumland.org](https://ferrumland.org).
+Rust. Its site is [ferrumland.org](https://ferrumland.org), and its players talk on
+[Discord](https://ferrumland.org/discord).
 
 ## Based on Veloren
 
