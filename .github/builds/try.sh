@@ -1,6 +1,6 @@
 #!/bin/bash
 # Opens a package as a player would, on a machine that has nothing of ours: the
-# game has to reach its main menu, and the server has to accept players.
+# game has to reach its main menu, and the server has to open its port.
 #
 #   try.sh PACKAGE OUT
 #
@@ -83,9 +83,13 @@ Darwin)
     touch "$log"
     open -n --env RUST_LOG="$RUST_LOG" --env NO_COLOR=1 \
         --stdout "$log" --stderr "$log" "$place/Ferrumland.app"
-    sleep 5
-    game="$(pgrep -x ferrumland || true)"
-    game="${game:-0}"
+    # Empty if it does not start: then nothing below takes it for open.
+    game=""
+    for _ in $(seq 30); do
+        game="$(pgrep -x ferrumland || true)"
+        [ -z "$game" ] || break
+        sleep 1
+    done
     ;;
 Linux)
     "$programs/ferrumland" >"$log" 2>&1 &
@@ -111,10 +115,17 @@ if wait_for 'Started game with state' "$log" "$game" 180; then
 else
     failed=1
 fi
-picture "$out/screen.png" || echo "No picture of the screen."
+picture "$out/screen.png" || true
+# A screen of one color takes less than 1 KB, and the main menu more than 700.
+if [ ! -f "$out/screen.png" ] || [ "$(wc -c <"$out/screen.png")" -lt 100000 ]; then
+    echo "There is no picture of the screen, or it is blank."
+    failed=1
+fi
 if [ "$log" != "$out/game.log" ]; then cp "$log" "$out/game.log" || true; fi
-if [ "$game" != 0 ]; then kill "$game" 2>/dev/null || true; fi
-wait "$game" 2>/dev/null || true
+if [ -n "$game" ]; then
+    kill "$game" 2>/dev/null || true
+    wait "$game" 2>/dev/null || true
+fi
 grep -m 1 'selected graphics device' "$log" | cut -c 1-200 || true
 if [ ! -d "$saves/voxygen" ]; then
     echo "The saves are not where README.txt says: $saves"
@@ -123,7 +134,7 @@ fi
 
 echo "== The server"
 unset RUST_LOG
-"$programs/ferrumland-server" --non-interactive --no-auth >"$out/server.log" 2>&1 &
+"$programs/ferrumland-server" --non-interactive >"$out/server.log" 2>&1 &
 server=$!
 if wait_for 'Server is ready to accept connections' "$out/server.log" "$server" 600; then
     if (exec 3<>/dev/tcp/127.0.0.1/14004) 2>/dev/null; then

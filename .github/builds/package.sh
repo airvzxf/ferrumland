@@ -17,6 +17,8 @@ mkdir -p "$4"
 out="$(cd "$4" && pwd)"
 cd "$(dirname "$0")/../.."
 here=.github/builds
+# In the newest versions of bash, "&" in the new text would mean the old one.
+shopt -u patsub_replacement 2>/dev/null || true
 name="ferrumland-$version-$system"
 work="$(mktemp -d)"
 folder="$work/ferrumland-$version"
@@ -51,6 +53,33 @@ texts() {
     cp LICENSE "$folder/LICENSE.txt"
 }
 
+fail() {
+    echo "$1" >&2
+    exit 1
+}
+
+# The texts promise systems with these versions, and nothing to install.
+check_linux() {
+    local program="$1" others limit newest
+    others="$(readelf -dW "$program" | sed -n 's/.*(NEEDED).*\[\(.*\)\]/\1/p' |
+        grep -vE '^(ld-linux-.*|lib(c|m|dl|rt|pthread|gcc_s|stdc\+\+|asound|udev)\.so\.[0-9]+)$' || true)"
+    [ -z "$others" ] || fail "$program needs more libraries: $others"
+    for limit in GLIBC_2.34 GLIBCXX_3.4.30; do
+        newest="$(readelf -VW "$program" | { grep -oE "\b${limit%%_*}_[0-9.]+" || true; } |
+            cat - <(echo "$limit") | sort -V | tail -1)"
+        [ "$newest" = "$limit" ] || fail "$program needs $newest, and the limit is $limit"
+    done
+}
+
+# Windows does not bring the libraries of Visual C++.
+check_windows() {
+    local program="$1" all others
+    all="$(objdump -p "$program" | sed -n 's/.*DLL Name: //p')"
+    [ -n "$all" ] || fail "$program says nothing about its libraries"
+    others="$(grep -iE '^(vcruntime|msvc|concrt|ucrt|api-ms-win-crt|dxcompiler|d3dcompiler|vulkan)' <<<"$all" || true)"
+    [ -z "$others" ] || fail "$program needs more libraries: $others"
+}
+
 case "$system" in
 linux-*)
     texts 'Open the program "ferrumland". From a terminal: ./ferrumland' \
@@ -58,11 +87,13 @@ linux-*)
         ' Keep the folder "assets" next to the
 programs. The game also needs these libraries, which most desktops already have:
 ALSA, libstdc++, libudev, libxkbcommon, and a Vulkan or OpenGL driver; on X11,
-also libX11, libXcursor, libXi and libxkbcommon-x11. The server only needs the
-certificates of the system (the package "ca-certificates").'
+also libX11, libX11-xcb, libXcursor, libXi and libxkbcommon-x11. The server only
+needs the certificates of the system (the package "ca-certificates").'
     cp "$programs/THIRD-PARTY-LICENSES.txt" "$folder/"
     install -m 755 "$programs/veloren-voxygen" "$folder/ferrumland"
     install -m 755 "$programs/veloren-server-cli" "$folder/ferrumland-server"
+    check_linux "$folder/ferrumland"
+    check_linux "$folder/ferrumland-server"
     assets "$folder"
     file="$name.tar.xz"
     XZ_OPT="-T0" tar -C "$work" --owner=0 --group=0 -cJf "$out/$file" "ferrumland-$version"
@@ -78,6 +109,8 @@ programs.'
     cp "$programs/THIRD-PARTY-LICENSES.txt" "$folder/"
     cp "$programs/veloren-voxygen.exe" "$folder/ferrumland.exe"
     cp "$programs/veloren-server-cli.exe" "$folder/ferrumland-server.exe"
+    check_windows "$folder/ferrumland.exe"
+    check_windows "$folder/ferrumland-server.exe"
     # So that Notepad, also an old one, shows the lines.
     sed -i 's/$/\r/' "$folder"/*.txt
     assets "$folder"
@@ -100,16 +133,17 @@ System Settings, Privacy & Security, and choose "Open Anyway" at the end.' \
     lipo -archs "$contents/MacOS/ferrumland" >&2
     # The oldest macOS where both programs open, from the programs themselves.
     oldest="$(otool -arch all -l "$contents"/MacOS/* | awk '$1 == "minos" { print $2 }' | sort -V | tail -1)"
+    [ "$oldest" = 11.0 ] || fail "They ask for macOS $oldest, and the texts say 11"
     # macOS wants numbers here. A build without a tag has none.
     number="$version"
     [[ "$number" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]] || number=0.0.0
-    sed -e "s/@NUMBER@/$number/" -e "s/@MACOS@/${oldest:?no minimum macOS in the program}/" \
+    sed -e "s/@NUMBER@/$number/" -e "s/@MACOS@/$oldest/" \
         "$here/Info.plist" >"$contents/Info.plist"
     plutil -lint "$contents/Info.plist" >&2
     cp docs/logo/island.icns "$contents/Resources/ferrumland.icns"
     # Each build writes the list of the two processors.
     cp "$programs/programs-macos-aarch64/THIRD-PARTY-LICENSES.txt" "$folder/"
-    cp "$folder/LICENSE.txt" "$folder/THIRD-PARTY-LICENSES.txt" "$contents/Resources/"
+    cp "$folder"/*.txt "$contents/Resources/"
     assets "$contents/Resources"
     # Signed with no identity. Without this macOS says that the application is
     # damaged, and gives no way to open it.
@@ -126,8 +160,7 @@ System Settings, Privacy & Security, and choose "Open Anyway" at the end.' \
     done
     ;;
 *)
-    echo "Unknown system: $system" >&2
-    exit 1
+    fail "Unknown system: $system"
     ;;
 esac
 

@@ -8,7 +8,7 @@
 | System | File |
 |--------|------|
 | Windows 10 or later | `ferrumland-@VERSION@-windows-x86_64.zip` |
-| macOS, Apple silicon and Intel | `ferrumland-@VERSION@-macos.dmg` |
+| macOS 11 or later, Apple silicon and Intel | `ferrumland-@VERSION@-macos.dmg` |
 | Linux, x86_64 | `ferrumland-@VERSION@-linux-x86_64.tar.xz` |
 | Linux, aarch64 | `ferrumland-@VERSION@-linux-aarch64.tar.xz` |
 
@@ -24,7 +24,8 @@ window, go to System Settings → Privacy & Security, and choose "Open Anyway".
 **Linux:** extract the file and open `ferrumland`. It needs glibc 2.34 or later:
 Debian 12, Ubuntu 22.04, Fedora 35 and anything newer. It also uses ALSA,
 libstdc++, libudev, libxkbcommon, and a Vulkan or OpenGL driver; on X11, also
-libX11, libXcursor, libXi and libxkbcommon-x11. Most desktops already have them.
+libX11, libX11-xcb, libXcursor, libXi and libxkbcommon-x11. Most desktops
+already have them.
 
 `SHA256SUMS.txt` has the checksums. Every file includes the license, the credits
 and a program to start your own server.

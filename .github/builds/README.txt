@@ -28,8 +28,9 @@ its options.
 
 LICENSE
 
-Ferrumland is free software under the GNU GPL, version 3 or later, and comes
-with no warranty: see LICENSE.txt. The libraries that it uses are in
+Ferrumland is a modified version of Veloren (https://veloren.net): its changes
+began on 2026-09-23. It is free software under the GNU GPL, version 3 or later,
+and comes with no warranty: see LICENSE.txt. The libraries that it uses are in
 THIRD-PARTY-LICENSES.txt, and the authors of the music, the sounds, the fonts
 and the art in @CREDITS@.
 

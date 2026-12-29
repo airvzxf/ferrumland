@@ -180,13 +180,16 @@ jobs:
     name: Open it (${{ matrix.machine }})
     needs: package
     runs-on: ${{ matrix.machine }}
+    container: ${{ matrix.container }}
     timeout-minutes: 45
     strategy:
       fail-fast: false
       matrix:
         include:
-          - { system: linux-x86_64, machine: ubuntu-latest }
-          - { system: linux-aarch64, machine: ubuntu-24.04-arm }
+          # The oldest system that the notes of the release promise, and bare:
+          # the machines of GitHub have libraries that ours would hide.
+          - { system: linux-x86_64, machine: ubuntu-latest, container: "ubuntu:22.04" }
+          - { system: linux-aarch64, machine: ubuntu-24.04-arm, container: "ubuntu:22.04" }
           - { system: windows-x86_64, machine: windows-2025 }
           - { system: macos, machine: macos-26 }
           - { system: macos, machine: macos-15-intel }
@@ -196,14 +199,16 @@ jobs:
         with:
           name: package-${{ matrix.system }}
           path: packages
-      # A screen that nobody sees, and a graphics card made of software.
+      # First what README.txt says that the programs need. Then, a screen that
+      # nobody sees, a graphics card made of software, and what try.sh uses.
       - name: Screen
         if: runner.os == 'Linux'
         run: |
-          sudo apt-get update
-          sudo apt-get install -y --no-install-recommends \
-              imagemagick libasound2t64 libx11-xcb1 libxcursor1 libxi6 libxkbcommon-x11-0 \
-              mesa-vulkan-drivers xvfb
+          apt-get update
+          apt-get install -y --no-install-recommends \
+              ca-certificates libasound2 libstdc++6 libudev1 libxkbcommon0 \
+              libx11-6 libx11-xcb1 libxcursor1 libxi6 libxkbcommon-x11-0 \
+              imagemagick mesa-vulkan-drivers xauth xvfb xz-utils
       - name: Open it
         run: |
           with=()
@@ -241,8 +246,12 @@ jobs:
           tag="build-$VERSION"
           if [ "$GITHUB_REF_TYPE" = tag ]; then tag="$GITHUB_REF_NAME"; fi
           # A second run of the same commit replaces its draft, never a release.
-          if [ "$(gh release view "$tag" --json isDraft --jq .isDraft 2>/dev/null)" = true ]; then
-              gh release delete "$tag" --yes
-          fi
+          case "$(gh release view "$tag" --json isDraft --jq .isDraft 2>/dev/null)" in
+              true) gh release delete "$tag" --yes ;;
+              false)
+                  echo "$tag is published already."
+                  exit 1
+                  ;;
+          esac
           gh release create "$tag" packages/* --draft --target "$GITHUB_SHA" \
               --title "Ferrumland $VERSION" --notes-file notes.md
