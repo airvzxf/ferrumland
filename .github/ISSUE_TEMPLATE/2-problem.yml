@@ -19,7 +19,7 @@ body:
     id: version
     attributes:
       label: Version
-      description: It is in a corner of the main menu.
+      description: It is at the top of the main menu, after "Ferrumland".
     validations:
       required: true
   - type: dropdown
