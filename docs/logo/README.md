@@ -6,13 +6,14 @@ orange embers. [`island.svg`](island.svg) is the logo, and
 pixels.
 
 Do not edit the pictures: change [`draw.py`](draw.py) and run it. It writes
-these two files and the ones that the game uses:
+these two files and the ones that the game and its builds use:
 
 | File | Where it is seen |
 |------|------------------|
 | `assets/voxygen/element/v_logo.png` | Main menu |
 | `assets/voxygen/logo.ico` | Icon of the Windows executable |
 | `assets/voxygen/org.ferrumland.ferrumland.png` | Icon on Linux desktops |
+| `docs/logo/island.icns` | Icon of the application on macOS |
 
 ```sh
 python3 docs/logo/draw.py              # the pictures above

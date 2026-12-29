@@ -353,6 +353,15 @@ lazy_static! {
             paths.push(path);
         }
 
+        // The application of macOS: the binary is in `Contents/MacOS`, where only
+        // programs can be, and `assets` in `Contents/Resources`
+        #[cfg(target_os = "macos")]
+        if let Ok(path) = std::env::current_exe()
+            && let Some(contents) = path.parent().and_then(|macos| macos.parent())
+        {
+            paths.push(contents.join("Resources"));
+        }
+
         // 3. Root of the repository
         if let Some(path) = find_root() {
             paths.push(path);

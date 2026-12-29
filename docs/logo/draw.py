@@ -252,6 +252,16 @@ def write_ico(pictures, target):
     target.write_bytes(head + entry + old[end:] + png)
 
 
+def write_icns(pictures, target):
+    """The icon of macOS: a header and the PNG files, each one after its name and its length."""
+    names = {32: b"ic11", 64: b"ic12", 128: b"ic07", 256: b"ic08", 512: b"ic09"}
+    parts = b""
+    for size, picture in pictures.items():
+        png = picture.read_bytes()
+        parts += names[size] + struct.pack(">I", len(png) + 8) + png
+    target.write_bytes(b"icns" + struct.pack(">I", len(parts) + 8) + parts)
+
+
 def main():
     if not (VOXYGEN / "font/Metamorphous-Regular.ttf").read_bytes().startswith(b"\0\1\0\0"):
         sys.exit("The font of the name is not here. Run `git lfs pull` first.")
@@ -278,6 +288,12 @@ def main():
             sizes.append(tmp / f"{size}.png")
             render(icon(small, 4) if size < 48 else icon(whole), size, sizes[-1])
         write_ico(sizes, VOXYGEN / "logo.ico")
+
+        pictures = {}
+        for size in (32, 64, 128, 256, 512):
+            pictures[size] = tmp / f"mac-{size}.png"
+            render(icon(small, 12) if size < 48 else icon(whole, 20), size, pictures[size])
+        write_icns(pictures, HERE / "island.icns")
 
         if extra:
             extra.mkdir(parents=True, exist_ok=True)

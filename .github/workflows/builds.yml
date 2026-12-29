@@ -1,0 +1,241 @@
+# Builds that a player can download and open, for Linux, Windows and macOS. A
+# tag like v1.2.3, or a run by hand, leaves them in a draft release, which only
+# the owner sees until publishing it.
+#
+# What each step does is in .github/builds/. Veloren's recipes (.gitlab/) need
+# images of its GitLab, so here each system compiles its own programs.
+name: Builds
+
+on:
+  push:
+    tags: ["v[0-9]+.[0-9]+.[0-9]+"]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: builds-${{ github.ref }}
+  cancel-in-progress: true
+
+defaults:
+  run:
+    shell: bash
+
+jobs:
+  version:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    outputs:
+      version: ${{ steps.version.outputs.version }}
+    steps:
+      - id: version
+        run: |
+          if [ "$GITHUB_REF_TYPE" = tag ]; then
+              version="${GITHUB_REF_NAME#v}"
+          else
+              version="$(date -u +%Y%m%d)-${GITHUB_SHA::7}"
+          fi
+          echo "version=$version" >>"$GITHUB_OUTPUT"
+
+  programs:
+    name: Programs (${{ matrix.name }})
+    runs-on: ${{ matrix.runner }}
+    container: ${{ matrix.container }}
+    timeout-minutes: 240
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          # An old system on purpose: programs open on the glibc where they were
+          # compiled and on newer ones.
+          - name: linux-x86_64
+            runner: ubuntu-latest
+            container: debian:12
+            target: x86_64-unknown-linux-gnu
+          - name: linux-aarch64
+            runner: ubuntu-24.04-arm
+            container: debian:12
+            target: aarch64-unknown-linux-gnu
+          # Compiled on Windows, and not from Linux like Veloren, to have the
+          # icon in the program and no DLL files next to it.
+          - name: windows-x86_64
+            runner: windows-2025
+            target: x86_64-pc-windows-msvc
+            # The main thread of Linux has 8 MB of stack; the one of Windows, 1.
+            rustflags: -C target-feature=+crt-static -C link-arg=/STACK:8388608
+          - name: macos-aarch64
+            runner: macos-26
+            target: aarch64-apple-darwin
+          # GitHub has Intel machines only until the autumn of 2027, but the
+          # others can compile for Intel.
+          - name: macos-x86_64
+            runner: macos-26
+            target: x86_64-apple-darwin
+    env:
+      FEATURES: default-publish,shaderc-from-source
+      # Saves go to the data folder of the user, not next to the program.
+      VELOREN_USERDATA_STRATEGY: system
+      MACOSX_DEPLOYMENT_TARGET: "11.0"
+      CARGO_INCREMENTAL: "0"
+      CARGO_TERM_COLOR: never
+    steps:
+      - name: Libraries of the system
+        if: matrix.container
+        run: |
+          apt-get update
+          apt-get install -y --no-install-recommends \
+              ca-certificates curl git git-lfs \
+              cmake g++ gcc mold ninja-build pkg-config python3 \
+              libasound2-dev libfontconfig1-dev libssl-dev libudev-dev \
+              libxcb-render0-dev libxcb-shape0-dev libxcb-xfixes0-dev \
+              libxcb-xkb-dev libxkbcommon-x11-dev
+          curl --proto '=https' --tlsv1.2 -sSf https://sh.rustup.rs |
+              sh -s -- -y --profile minimal --default-toolchain none
+          echo "$HOME/.cargo/bin" >>"$GITHUB_PATH"
+          # The build asks git for the version, and git refuses to work in a
+          # folder of another user.
+          git config --global --add safe.directory "$GITHUB_WORKSPACE"
+      - uses: actions/checkout@v7
+      # The rest of the LFS files are not needed to compile.
+      - name: Icon of the program
+        if: runner.os == 'Windows'
+        run: git lfs pull --include assets/voxygen/logo.ico
+      # The version of Rust is the one in the file rust-toolchain.
+      - name: Rust
+        run: |
+          rustup toolchain install --profile minimal --no-self-update
+          rustup target add "${{ matrix.target }}"
+          cargo --version
+      - name: Compile
+        env:
+          FLAGS: ${{ matrix.rustflags }}
+        run: |
+          # An empty RUSTFLAGS would still hide the ones in .cargo/config.toml.
+          if [ -n "$FLAGS" ]; then export RUSTFLAGS="$FLAGS"; fi
+          cargo build --locked --profile release-thinlto --target "${{ matrix.target }}" \
+              --package veloren-voxygen --package veloren-server-cli \
+              --no-default-features --features "$FEATURES"
+          df -h .
+      - name: Gather the programs
+        run: |
+          mkdir programs
+          built="target/${{ matrix.target }}/release-thinlto"
+          for program in veloren-voxygen veloren-server-cli; do
+              if [ "$RUNNER_OS" = Windows ]; then program="$program.exe"; fi
+              cp "$built/$program" programs/
+          done
+          if [ "$RUNNER_OS" = Linux ]; then
+              objcopy --compress-debug-sections=zlib programs/veloren-voxygen
+              objcopy --compress-debug-sections=zlib programs/veloren-server-cli
+          fi
+          python="$(command -v python3 || command -v python)"
+          "$python" .github/builds/third-party-licenses.py "${{ matrix.target }}" "$FEATURES" programs/THIRD-PARTY-LICENSES.txt
+          ls -l programs
+      - uses: actions/upload-artifact@v7
+        with:
+          name: programs-${{ matrix.name }}
+          path: programs
+          retention-days: 7
+
+  package:
+    name: Package (${{ matrix.system }})
+    needs: [version, programs]
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 60
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { system: linux-x86_64, runner: ubuntu-latest }
+          - { system: linux-aarch64, runner: ubuntu-latest }
+          - { system: windows-x86_64, runner: ubuntu-latest }
+          - { system: macos, runner: macos-26 }
+    steps:
+      - uses: actions/checkout@v7
+      - uses: ./.github/actions/lfs-files
+      # For macOS, the two processors, each one in its folder.
+      - uses: actions/download-artifact@v8
+        with:
+          pattern: programs-${{ matrix.system }}*
+          path: programs
+      - name: Package
+        run: |
+          programs=programs
+          if [ "${{ matrix.system }}" != macos ]; then programs="programs/programs-${{ matrix.system }}"; fi
+          ls -l "$programs"
+          .github/builds/package.sh "${{ matrix.system }}" "${{ needs.version.outputs.version }}" "$programs" packages
+          ls -l packages
+      - uses: actions/upload-artifact@v7
+        with:
+          name: package-${{ matrix.system }}
+          path: packages
+          retention-days: 7
+          # They are compressed already.
+          compression-level: 0
+
+  try:
+    name: Open it (${{ matrix.machine }})
+    needs: package
+    runs-on: ${{ matrix.machine }}
+    timeout-minutes: 45
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { system: linux-x86_64, machine: ubuntu-latest }
+          - { system: linux-aarch64, machine: ubuntu-24.04-arm }
+          - { system: windows-x86_64, machine: windows-2025 }
+          - { system: macos, machine: macos-26 }
+          - { system: macos, machine: macos-15-intel }
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/download-artifact@v8
+        with:
+          name: package-${{ matrix.system }}
+          path: packages
+      # A screen that nobody sees, and a graphics card made of software.
+      - name: Screen
+        if: runner.os == 'Linux'
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends \
+              imagemagick libasound2t64 libxcb-xkb1 libxkbcommon-x11-0 mesa-vulkan-drivers xvfb
+      - name: Open it
+        run: |
+          with=()
+          if [ "$RUNNER_OS" = Linux ]; then with=(xvfb-run -a -s "-screen 0 1280x720x24"); fi
+          "${with[@]}" .github/builds/try.sh packages/ferrumland-* tried
+      - uses: actions/upload-artifact@v7
+        if: always()
+        with:
+          name: tried-${{ matrix.machine }}
+          path: tried
+          retention-days: 7
+
+  draft:
+    name: Draft release
+    needs: [version, try]
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    permissions:
+      contents: write
+    env:
+      GH_TOKEN: ${{ github.token }}
+      VERSION: ${{ needs.version.outputs.version }}
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/download-artifact@v8
+        with:
+          pattern: package-*
+          path: packages
+          merge-multiple: true
+      - name: Draft release
+        run: |
+          (cd packages && sha256sum ferrumland-* >SHA256SUMS.txt && cat SHA256SUMS.txt)
+          sed -e "s/@VERSION@/$VERSION/g" -e "s/@COMMIT@/$GITHUB_SHA/g" .github/builds/release.md >notes.md
+          # A run by hand has no tag: GitHub makes one only if it is published.
+          tag="build-$VERSION"
+          if [ "$GITHUB_REF_TYPE" = tag ]; then tag="$GITHUB_REF_NAME"; fi
+          gh release create "$tag" packages/* --draft --target "$GITHUB_SHA" \
+              --title "Ferrumland $VERSION" --notes-file notes.md
