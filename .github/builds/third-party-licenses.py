@@ -54,7 +54,11 @@ def main():
         if (name, version) not in used or not package["source"]:
             continue
         found = False
-        for inside, text in texts(pathlib.Path(package["manifest_path"]).parent):
+        folder = pathlib.Path(package["manifest_path"]).parent
+        # In a git repository with several libraries, the license is above them.
+        if package["source"].startswith("git+") and not any(texts(folder)):
+            folder = folder.parent
+        for inside, text in texts(folder):
             by_text[text].add(f"{name} {version}" + (f" ({inside})" if inside else ""))
             found = True
         if not found:
