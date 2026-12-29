@@ -57,9 +57,9 @@ linux-*)
         '    ~/.local/share/ferrumland/userdata' \
         ' Keep the folder "assets" next to the
 programs. The game also needs these libraries, which most desktops already have:
-ALSA, libstdc++, libudev, libxkbcommon (and libxkbcommon-x11 on X11), and a
-Vulkan or OpenGL driver. The server only needs the certificates of the system
-(the package "ca-certificates").'
+ALSA, libstdc++, libudev, libxkbcommon, and a Vulkan or OpenGL driver; on X11,
+also libX11, libXcursor, libXi and libxkbcommon-x11. The server only needs the
+certificates of the system (the package "ca-certificates").'
     cp "$programs/THIRD-PARTY-LICENSES.txt" "$folder/"
     install -m 755 "$programs/veloren-voxygen" "$folder/ferrumland"
     install -m 755 "$programs/veloren-server-cli" "$folder/ferrumland-server"

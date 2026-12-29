@@ -202,7 +202,8 @@ jobs:
         run: |
           sudo apt-get update
           sudo apt-get install -y --no-install-recommends \
-              imagemagick libasound2t64 libxcb-xkb1 libxkbcommon-x11-0 mesa-vulkan-drivers xvfb
+              imagemagick libasound2t64 libx11-xcb1 libxcursor1 libxi6 libxkbcommon-x11-0 \
+              mesa-vulkan-drivers xvfb
       - name: Open it
         run: |
           with=()

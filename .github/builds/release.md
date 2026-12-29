@@ -23,8 +23,8 @@ window, go to System Settings → Privacy & Security, and choose "Open Anyway".
 
 **Linux:** extract the file and open `ferrumland`. It needs glibc 2.34 or later:
 Debian 12, Ubuntu 22.04, Fedora 35 and anything newer. It also uses ALSA,
-libstdc++, libudev, libxkbcommon (and libxkbcommon-x11 on X11), and a Vulkan or
-OpenGL driver, which most desktops already have.
+libstdc++, libudev, libxkbcommon, and a Vulkan or OpenGL driver; on X11, also
+libX11, libXcursor, libXi and libxkbcommon-x11. Most desktops already have them.
 
 `SHA256SUMS.txt` has the checksums. Every file includes the license, the credits
 and a program to start your own server.
