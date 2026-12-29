@@ -62,8 +62,8 @@ picture() {
 # Waits until a program says something in its log, and fails if it ends before.
 wait_for() {
     local what="$1" log="$2" pid="$3" seconds="$4"
-    until grep -q "$what" "$log"; do
-        if ! kill -0 "$pid" 2>/dev/null || grep -q 'panicked at' "$log" || [ "$((seconds -= 2))" -lt 0 ]; then
+    until grep -qs "$what" "$log"; do
+        if ! kill -0 "$pid" 2>/dev/null || grep -qs 'panicked at' "$log" || [ "$((seconds -= 2))" -lt 0 ]; then
             echo "It did not say \"$what\". The end of its log:"
             tail -n 40 "$log"
             return 1
@@ -76,35 +76,46 @@ failed=0
 
 echo "== The game"
 export RUST_LOG=veloren_voxygen::run=debug NO_COLOR=1
-if [ "$(uname -s)" = Darwin ]; then
+log="$out/game.log"
+case "$(uname -s)" in
+Darwin)
     # Like the Finder does, which also reads the description of the application.
-    touch "$out/game.log"
+    touch "$log"
     open -n --env RUST_LOG="$RUST_LOG" --env NO_COLOR=1 \
-        --stdout "$out/game.log" --stderr "$out/game.log" "$place/Ferrumland.app"
+        --stdout "$log" --stderr "$log" "$place/Ferrumland.app"
     sleep 5
     game="$(pgrep -x ferrumland || true)"
     game="${game:-0}"
-else
-    "$programs/ferrumland" >"$out/game.log" 2>&1 &
+    ;;
+Linux)
+    "$programs/ferrumland" >"$log" 2>&1 &
     game=$!
-fi
-if wait_for 'Started game with state' "$out/game.log" "$game" 180; then
+    ;;
+*)
+    # Like the Explorer does: with no console, so it only writes its own log.
+    log="$saves/voxygen/logs/$(date -u +%F)_voxygen.log"
+    "$programs/ferrumland.exe" <&- >&- 2>&- &
+    game=$!
+    ;;
+esac
+if wait_for 'Started game with state' "$log" "$game" 180; then
     # It keeps preparing things after it shows the menu.
     sleep 45
-    if kill -0 "$game" 2>/dev/null && ! grep -q 'panicked at' "$out/game.log"; then
+    if kill -0 "$game" 2>/dev/null && ! grep -q 'panicked at' "$log"; then
         echo "The game reached its main menu."
     else
         echo "The game closed by itself. The end of its log:"
-        tail -n 40 "$out/game.log"
+        tail -n 40 "$log"
         failed=1
     fi
 else
     failed=1
 fi
 picture "$out/screen.png" || echo "No picture of the screen."
+if [ "$log" != "$out/game.log" ]; then cp "$log" "$out/game.log" || true; fi
 if [ "$game" != 0 ]; then kill "$game" 2>/dev/null || true; fi
 wait "$game" 2>/dev/null || true
-grep -m 1 'selected graphics device' "$out/game.log" | cut -c 1-200 || true
+grep -m 1 'selected graphics device' "$log" | cut -c 1-200 || true
 if [ ! -d "$saves/voxygen" ]; then
     echo "The saves are not where README.txt says: $saves"
     failed=1

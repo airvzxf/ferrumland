@@ -1,5 +1,7 @@
 #![deny(unsafe_code)]
 #![recursion_limit = "2048"]
+// On Windows, no console window next to the game, except while developing it
+#![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
 
 #[cfg(all(
     target_os = "windows",
