@@ -157,17 +157,16 @@ jobs:
     steps:
       - uses: actions/checkout@v7
       - uses: ./.github/actions/lfs-files
-      # For macOS, the two processors, each one in its folder.
+      # For macOS, the two processors, each one in its folder. When there is only
+      # one, the action leaves its files in "programs", with no folder.
       - uses: actions/download-artifact@v8
         with:
           pattern: programs-${{ matrix.system }}*
           path: programs
       - name: Package
         run: |
-          programs=programs
-          if [ "${{ matrix.system }}" != macos ]; then programs="programs/programs-${{ matrix.system }}"; fi
-          ls -l "$programs"
-          .github/builds/package.sh "${{ matrix.system }}" "${{ needs.version.outputs.version }}" "$programs" packages
+          ls -l programs
+          .github/builds/package.sh "${{ matrix.system }}" "${{ needs.version.outputs.version }}" programs packages
           ls -l packages
       - uses: actions/upload-artifact@v7
         with:
