@@ -24,10 +24,9 @@ for it. Please report problems with this game
 
 ## Download
 
-The builds for Windows, macOS and Linux are in
-[Releases](https://github.com/airvzxf/ferrumland/releases), with how to open them
-the first time. If there is none yet, the first one is on its way: until then,
-compile the game.
+The builds for Windows, macOS and Linux are in the
+[latest release](https://github.com/airvzxf/ferrumland/releases/latest), with how to
+open them the first time.
 
 They keep your settings and saves in your own data folder:
 
