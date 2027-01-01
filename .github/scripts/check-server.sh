@@ -1,6 +1,7 @@
 #!/usr/bin/env bash
-# Looks at the server from outside: if the players can use it, and how its last night
-# ended. It needs no secret. deploy/README.md, "Look at it from outside", explains it.
+# Looks at the server from outside: if the players can use it and, without
+# SKIP_NIGHT=true, how its last night ended. It needs no secret. deploy/README.md,
+# "Look at it from outside", explains it.
 set -uo pipefail
 
 accounts=auth.ferrumland.org
@@ -44,16 +45,18 @@ for name in "$accounts" "$files"; do
         || bad "The certificate of $name ends in less than 20 days, or cannot be read."
 done
 
-night="$(get "https://$files/last-night")"
-echo "Last night: ${night:-unknown}"
-read -r when result <<<"$night"
-if ! ended="$(date -d "${when:-unknown}" +%s 2>/dev/null)"; then
-    bad "The server does not say how its last night ended."
-elif ((ended < $(date +%s) - 24 * 60 * 60)); then
-    # The night starts at 10:00 UTC and this comes after it, so the line is of today.
-    bad "The server has not finished a night since $when. See: ferrumland logs nightly"
-elif [[ "$result" != good ]]; then
-    bad "Something was wrong at the end of the last night. See: ferrumland status"
+if [[ "${SKIP_NIGHT:-}" != true ]]; then
+    night="$(get "https://$files/last-night")"
+    echo "Last night: ${night:-unknown}"
+    read -r when result <<<"$night"
+    if ! ended="$(date -d "${when:-unknown}" +%s 2>/dev/null)"; then
+        bad "The server does not say how its last night ended."
+    elif ((ended < $(date +%s) - 24 * 60 * 60)); then
+        # The night starts at 10:00 UTC and this comes after it, so the line is of today.
+        bad "The server has not finished a night since $when. See: ferrumland logs nightly"
+    elif [[ "$result" != good ]]; then
+        bad "Something was wrong at the end of the last night. See: ferrumland status"
+    fi
 fi
 
 if ((failed)); then

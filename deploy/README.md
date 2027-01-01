@@ -51,7 +51,7 @@ and the commands run there. So you can also work inside it, without `--host`.
 | `banned-words.ron` | The words that the chat and the names refuse |
 | `accounts/Caddyfile` | The proxy: the addresses, and who can use what |
 | `accounts/lfs-batch.json` | What the store of LFS files answers |
-| `server/game-settings.ron` | Players, view distance, name, accounts and filter of the chat |
+| `server/game-settings.ron` | Players, view distance, who can hurt whom, name, accounts and filter of the chat |
 | `server/description.ron` | The message of the day and the rules, in each language |
 | `server/process-settings.ron` | How the game closes, and its web service |
 | `server/whitelist.ron` | The list of guests of a new server |
@@ -312,9 +312,9 @@ the ones that they cancelled go on, and nothing says which ones they are.
 A machine that is lost cannot say so. At the end of every night the server leaves one line
 at <https://lfs.ferrumland.org/last-night>: when it ended, and `good`, or `bad` if `status`
 had a `!`. The workflow [`server.yml`](../.github/workflows/server.yml) reads it every day,
-and looks at the game and the accounts as the players do. When something is wrong it fails,
-and GitHub sends an e-mail to whoever changed its schedule last. It has no key of the
-server: to know what is wrong, `status`.
+and looks at the game and the accounts every 3 hours, as the players do. When something is
+wrong it fails, and GitHub sends an e-mail to whoever changed its schedule last. It has no
+key of the server: to know what is wrong, `status`.
 
 GitHub [turns it off](https://docs.github.com/en/actions/reference/workflows-and-actions/events-that-trigger-workflows#schedule)
 when a public repository has no activity in 60 days. For another server, change the names in

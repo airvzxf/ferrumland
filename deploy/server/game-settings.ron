@@ -7,6 +7,13 @@
     // For a machine with 2 processors. ../README.md has the measurements.
     max_players: 20,
     max_view_distance: Some(10),
+    // Nobody can hurt another player until both choose it, in a town, with the
+    // button of the window "Players" or with `/battlemode pvp`. Without this,
+    // everybody can hurt everybody, everywhere.
+    gameplay: (
+        battle_mode: PerPlayer(default: PvE),
+        explosion_burn_marks: true,
+    ),
     // Refuses the messages and the names with those words, and mutes for some
     // minutes who writes too much. Admins and moderators are exempt.
     moderation: (

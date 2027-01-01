@@ -2,8 +2,11 @@
 //! cannot read one: it takes the default values, and with them everybody can
 //! enter.
 
-use super::{Settings, server_description::ServerDescriptionRaw, whitelist::WhitelistRaw};
+use super::{
+    ServerBattleMode, Settings, server_description::ServerDescriptionRaw, whitelist::WhitelistRaw,
+};
 use censor::Censor;
+use common::resources::BattleMode;
 use std::path::Path;
 
 #[test]
@@ -49,6 +52,21 @@ fn accounts_are_the_ones_of_the_game() {
         settings.auth_server_address.as_deref(),
         Some(common_base::branding::ACCOUNTS_URL)
     );
+}
+
+/// The server is open to strangers, and the game lets them hurt each other by
+/// default, also when it does not know a name inside `gameplay`.
+#[test]
+fn players_choose_if_others_can_hurt_them() {
+    let file = include_str!("../../../deploy/server/game-settings.ron");
+    let settings = ron::from_str::<Settings>(file).unwrap();
+
+    assert!(matches!(
+        settings.gameplay.battle_mode,
+        ServerBattleMode::PerPlayer {
+            default: BattleMode::PvE
+        }
+    ));
 }
 
 #[test]
