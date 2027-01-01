@@ -85,8 +85,14 @@ Unless you do, the two games share no files and can be installed side by side.
 
 Versions of the two games do not mix: play on a server built from this
 repository. Online accounts are Ferrumland's own, from `auth.ferrumland.org`; an
-account of Veloren does not work there. Our server, `play.ferrumland.org`, is not
-open to everybody yet: for now, only invited players can enter.
+account of Veloren does not work there.
+
+Our server, `play.ferrumland.org`, is open to everybody: create an account in
+[auth.ferrumland.org](https://auth.ferrumland.org), and choose Multiplayer in the
+game. It has [rules](https://auth.ferrumland.org/rules), and it closes for about a
+minute every day at 10:00 UTC. It runs the
+[latest release](https://github.com/airvzxf/ferrumland/releases/latest), so a newer
+commit may not be able to enter.
 
 If Discord is open, it shows that you are playing and where. You can turn that
 off in the game, in Settings → Networking.
