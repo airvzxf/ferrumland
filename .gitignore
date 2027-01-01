@@ -79,6 +79,9 @@ nix/result*
 ## Bash
 .history
 
+## Python
+__pycache__/
+
 ## Rust
 target
 

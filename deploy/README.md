@@ -51,7 +51,7 @@ and the commands run there. So you can also work inside it, without `--host`.
 | `banned-words.ron` | The words that the chat and the names refuse |
 | `accounts/Caddyfile` | The proxy: the addresses, and who can use what |
 | `accounts/lfs-batch.json` | What the store of LFS files answers |
-| `server/game-settings.ron` | Players, view distance, name, accounts and filter of the chat |
+| `server/game-settings.ron` | Players, view distance, who can hurt whom, name, accounts and filter of the chat |
 | `server/description.ron` | The message of the day and the rules, in each language |
 | `server/process-settings.ron` | How the game closes, and its web service |
 | `server/whitelist.ron` | The list of guests of a new server |
