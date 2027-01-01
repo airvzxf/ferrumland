@@ -312,9 +312,9 @@ the ones that they cancelled go on, and nothing says which ones they are.
 A machine that is lost cannot say so. At the end of every night the server leaves one line
 at <https://lfs.ferrumland.org/last-night>: when it ended, and `good`, or `bad` if `status`
 had a `!`. The workflow [`server.yml`](../.github/workflows/server.yml) reads it every day,
-and looks at the game and the accounts as the players do. When something is wrong it fails,
-and GitHub sends an e-mail to whoever changed its schedule last. It has no key of the
-server: to know what is wrong, `status`.
+and looks at the game and the accounts every 3 hours, as the players do. When something is
+wrong it fails, and GitHub sends an e-mail to whoever changed its schedule last. It has no
+key of the server: to know what is wrong, `status`.
 
 GitHub [turns it off](https://docs.github.com/en/actions/reference/workflows-and-actions/events-that-trigger-workflows#schedule)
 when a public repository has no activity in 60 days. For another server, change the names in
